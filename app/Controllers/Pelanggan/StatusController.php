@@ -4,20 +4,26 @@
  * StatusController - API status pesanan untuk pelanggan.
  *
  * Endpoint:
- *   GET /api/status.php?id=<id>&t=<tok(id)>
+ *   GET /api/pelanggan/status.php?id=<id>&t=<tok(id)>
  *
- * Dirancang untuk di-polling berkala oleh halaman pelanggan.
+ * Di-polling berkala oleh halaman Status Pesanan (public/assets/js/js-pelanggan/status.js).
+ * Pembatasan laju: 30 permintaan / 60 detik per (IP + ID pesanan) -> HTTP 429.
  * Hanya mengembalikan data status (ringan), bukan detail lengkap item pesanan.
  */
 final class StatusController
 {
+    /** Batas permintaan polling per (IP + ID pesanan) dalam jendela RATE_WINDOW detik. */
+    private const RATE_MAX    = 30;
+    private const RATE_WINDOW = 60;
+
     /**
-     * GET /api/status.php?id=<id>&t=<tok(id)>
-     * Mengembalikan status terkini sebuah pesanan beserta data stepper.
+     * GET /api/pelanggan/status.php?id=<id>&t=<tok(id)>
+     * Mengembalikan status terkini sebuah pesanan beserta data stepper (PemesananModel::statusView()).
      */
     public function show(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
 
         if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
             http_response_code(405);
@@ -32,6 +38,16 @@ final class StatusController
         try {
             $id    = (int)    ($_GET['id'] ?? 0);
             $token = (string) ($_GET['t']  ?? '');
+
+            if (!batasi_laju('status_api:' . ip_klien() . ':' . max(0, $id), self::RATE_MAX, self::RATE_WINDOW)) {
+                http_response_code(429);
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Terlalu banyak permintaan. Silakan coba lagi sebentar.',
+                    'data'    => null,
+                ], JSON_UNESCAPED_UNICODE);
+                return;
+            }
 
             // Validasi token (sama seperti PelangganController)
             if ($id <= 0 || !hash_equals(tok($id), $token)) {
@@ -74,6 +90,7 @@ final class StatusController
                         'title' => $view['title'],
                         'desc'  => $view['desc'],
                         'steps' => $view['steps'],
+                        'estimate' => PemesananModel::ESTIMATE_TEXT,
                     ],
                 ],
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -476,6 +476,7 @@ final class PelangganController
             'paymentUrl'   => $order ? url('pembayaran', ['id' => $id, 't' => tok($id)]) : url('menu'),
             'estimate'     => PemesananModel::ESTIMATE_TEXT,
             'tableNumber'  => $this->tableNumber(),
+            'statusApiUrl' => BASE_URL . '/api/pelanggan/status.php', // dipolling status.js
         ]);
     }
 

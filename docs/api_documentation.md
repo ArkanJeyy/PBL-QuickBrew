@@ -271,6 +271,8 @@ GET http://localhost:8000/public/api/pelanggan/pemesanan.php?action=show&id=1&t=
 ### Deskripsi
 Mengembalikan status terkini pesanan beserta data tahapan/stepper (unpaid, progress, done, cancel). Dirancang ringan untuk dipanggil berkala (polling) oleh halaman pelanggan.
 
+Halaman **Status Pesanan** (`status.js`) memanggil endpoint ini setiap 10 detik selama pesanan belum selesai/batal, lalu memperbarui kartu status, stepper, estimasi, dan tombol tanpa memuat ulang halaman. Respons dikirim dengan `Cache-Control: no-store`.
+
 ### Parameter Query
 | Parameter | Tipe | Wajib | Keterangan |
 |-----------|------|-------|------------|
@@ -303,11 +305,21 @@ GET http://localhost:8000/public/api/pelanggan/status.php?id=1&t=091778a481317fd
         { "label": "Menunggu Pembayaran", "icon": "pay", "status": "current", "time": "" },
         { "label": "Diproses", "icon": "process", "status": "todo", "time": "" },
         { "label": "Selesai", "icon": "done", "status": "todo", "time": "" }
-      ]
+      ],
+      "estimate": "10 - 15 menit"
     }
   }
 }
 ```
+
+### Respons Error
+| Kode | Kondisi | Keterangan |
+|------|---------|------------|
+| `403` | `id`/`t` tidak cocok | Akses ditolak. Token tidak valid |
+| `404` | Pesanan tidak ditemukan | — |
+| `405` | Method bukan GET | Method tidak diizinkan |
+| `429` | Terlalu banyak permintaan | Maksimal 30 permintaan / 60 detik per (IP + ID pesanan) |
+| `500` | Kesalahan server | — |
 
 ---
 
