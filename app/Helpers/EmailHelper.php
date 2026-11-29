@@ -44,6 +44,12 @@ function kirim_invoice_email(array $pesanan): bool
             . number_format($pesanan['total_harga'], 0, ',', '.')
             . '. Status pembayaran: Lunas.';
 
+        $mail->addEmbeddedImage(
+            APP_ROOT . '/public/assets/images/logo.png',
+            'quickbrew_logo',
+            'logo.png'
+        );
+        
         $mail->send();
 
         return true;
