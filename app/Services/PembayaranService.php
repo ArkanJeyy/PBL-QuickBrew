@@ -1,4 +1,6 @@
 <?php
+require_once APP_ROOT . '/app/Services/InvoiceEmailService.php';
+
 /**
  * PembayaranService — sentralisasi integrasi Midtrans Core API QRIS, verifikasi webhook,
  * sinkronisasi status cadangan, dan pelunasan pesanan QuickBrew.
@@ -260,7 +262,41 @@ final class PembayaranService
             ));
         }
 
-        $this->terapkanStatus($status);
+        $hasil = $this->terapkanStatus($status);
+
+        $isPaidMidtrans =
+            ($status['transaction_status'] ?? '') === 'settlement'
+            || (
+                ($status['transaction_status'] ?? '') === 'capture'
+                && ($status['fraud_status'] ?? 'accept') === 'accept'
+            );
+
+        if (
+            in_array($hasil, ['paid', 'already_processed'], true)
+            && $isPaidMidtrans
+        ) {
+            try {
+                $stmt = db()->prepare("
+                    SELECT pemesanan_id
+                    FROM pembayaran
+                    WHERE midtrans_order_id = ?
+                    AND status_pembayaran = 'paid'
+                ");
+
+                $stmt->execute([$midtrans_order_id]);
+                $pemesananId = (int) $stmt->fetchColumn();
+
+                if ($pemesananId > 0) {
+                    InvoiceEmailService::kirim($pemesananId);
+                }
+            } catch (Throwable $e) {
+                error_log(
+                    '[QuickBrew Invoice] Gagal memproses invoice setelah sinkron: '
+                    . $e->getMessage()
+                );
+            }
+        }
+
         return $status;
     }
 
@@ -412,14 +448,36 @@ final class PembayaranService
         return (string) $cek->fetchColumn() === 'diproses';
     }
 
-    /** Fallback simulasi: lunasi di database lokal karena simulator Midtrans tidak terjangkau. */
     private function simulasiLokal(int $pemesananId, string $alasan): bool
     {
-        error_log(sprintf('[SIMULASI LOKAL] pemesanan_id=%d simulator Midtrans tidak terjangkau (%s); pelunasan dilakukan di database lokal', $pemesananId, $alasan));
-        error_log(sprintf('[SIMULASI] pemesanan_id=%d jalur=lokal', $pemesananId));
-        return $this->tandaiLunas($pemesananId, 'qris');
-    }
+        error_log(sprintf(
+            '[SIMULASI LOKAL] pemesanan_id=%d simulator Midtrans tidak terjangkau (%s); pelunasan dilakukan di database lokal',
+            $pemesananId,
+            $alasan
+        ));
 
+        error_log(sprintf(
+            '[SIMULASI] pemesanan_id=%d jalur=lokal',
+            $pemesananId
+        ));
+
+        $berhasil = $this->tandaiLunas($pemesananId, 'qris');
+
+        if ($berhasil) {
+            try {
+                InvoiceEmailService::kirim($pemesananId);
+            } catch (Throwable $e) {
+                error_log(sprintf(
+                    '[QuickBrew Invoice] Gagal mengirim invoice dari simulasi lokal pemesanan_id=%d: %s',
+                    $pemesananId,
+                    $e->getMessage()
+                ));
+            }
+        }
+
+        return $berhasil;
+    }
+    
     /**
      * Kirim form POST ke simulator Midtrans Sandbox (transport terinjeksi atau cURL native).
      * "Tidak terjangkau" = error koneksi/cURL, tanpa respons (HTTP 0), atau HTTP 5xx.
