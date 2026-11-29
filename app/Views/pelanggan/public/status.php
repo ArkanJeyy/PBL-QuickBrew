@@ -1,6 +1,8 @@
 <?php
 /**
  * Halaman Status Pesanan (data dari database). Kartu status + stepper 4 langkah + ringkasan pesanan.
+ * Tampilan awal dirender server; status.js lalu memanggil API GET /api/pelanggan/status.php berkala
+ * (selama belum selesai/batal) dan memperbarui kartu, stepper, estimasi, serta tombol tanpa memuat ulang.
  * Variabel dari PelangganController::status():
  *   $order       array|null  Hasil PemesananModel::find(); null bila id/token tidak cocok
  *   $view        array|null  PemesananModel::statusView(): state (unpaid|progress|done|cancel), title, desc, steps
@@ -8,13 +10,14 @@
  *   $paymentUrl  string      URL halaman Pembayaran (tombol "Selesaikan Pembayaran")
  *   $estimate    string      Teks estimasi, mis. "10 - 15 menit"
  *   $tableNumber string|null Nomor meja dari QR
+ *   $statusApiUrl string     URL API status pesanan (mis. /public/api/pelanggan/status.php)
  */
 require_once __DIR__ . '/../component/status-stepper.php';
 require_once __DIR__ . '/../component/order-summary.php';
 
 $pageTitle       = 'Status Pesanan - ' . APP_NAME;
 $pageStyles      = ['cart', 'checkout', 'status'];
-$pageScripts     = [];
+$pageScripts     = ['status'];
 $pageClass       = 'page--checkout page--status';
 $withBrandHeader = false;
 $withBottomBar   = false;
@@ -29,7 +32,9 @@ require __DIR__ . '/../../layouts/header.php';
 require __DIR__ . '/../component/cart-header.php';
 ?>
 
-  <main class="checkout-main status-main main-panel">
+  <main class="checkout-main status-main main-panel"<?php if ($order): ?>
+        data-status-api="<?= e($statusApiUrl . '?' . http_build_query(['id' => (int) $order['id'], 't' => tok((int) $order['id'])])) ?>"
+        data-status-state="<?= e($state) ?>"<?php endif; ?>>
 <?php if (!$order): ?>
     <section class="checkout-card checkout-notice">
       <h2 class="checkout-card__title">Pesanan tidak ditemukan</h2>
@@ -37,10 +42,10 @@ require __DIR__ . '/../component/cart-header.php';
       <a class="btn btn--block" href="<?= e(url('menu')) ?>">Kembali ke Menu</a>
     </section>
 <?php else: ?>
-    <section class="status-card status-card--<?= e($state) ?>" aria-labelledby="status-title">
+    <section class="status-card status-card--<?= e($state) ?>" aria-labelledby="status-title" data-status-card>
       <span class="status-card__icon" aria-hidden="true"><?php render_status_icon('cup'); ?></span>
-      <h2 class="status-card__title" id="status-title"><?= e($view['title']) ?></h2>
-      <p class="status-card__desc" role="status"><?= e($view['desc']) ?></p>
+      <h2 class="status-card__title" id="status-title" data-status-title><?= e($view['title']) ?></h2>
+      <p class="status-card__desc" role="status" data-status-desc><?= e($view['desc']) ?></p>
 <?php render_status_stepper($view['steps']); ?>
     </section>
 
@@ -49,24 +54,19 @@ require __DIR__ . '/../component/cart-header.php';
 <?php render_order_summary($order, true); ?>
     </section>
 
-<?php if ($state === 'progress'): ?>
-    <section class="checkout-card status-estimate" aria-label="Estimasi waktu">
+    <section class="checkout-card status-estimate" aria-label="Estimasi waktu" data-status-estimate<?= $state === 'progress' ? '' : ' hidden' ?>>
       <span class="status-estimate__icon" aria-hidden="true"><?php render_status_icon('clock'); ?></span>
       <div>
         <p class="status-estimate__label">Estimasi setelah bayar</p>
-        <p class="status-estimate__value"><?= e($estimate) ?></p>
+        <p class="status-estimate__value" data-status-estimate-value><?= e($estimate) ?></p>
       </div>
     </section>
-<?php endif; ?>
 
+    <!-- Tombol bawah per keadaan; status.js menampilkan yang sesuai saat status berubah -->
     <div class="checkout-submit">
-<?php if ($state === 'unpaid'): ?>
-      <a class="btn btn--block checkout-submit__btn" href="<?= e($paymentUrl) ?>">Selesaikan Pembayaran</a>
-<?php elseif ($state === 'progress'): ?>
-      <a class="btn btn--block checkout-submit__btn" href="<?= e($statusUrl) ?>">Lihat Status Pesanan</a>
-<?php else: ?>
-      <a class="btn btn--block checkout-submit__btn" href="<?= e(url()) ?>">Kembali ke Beranda</a>
-<?php endif; ?>
+      <a class="btn btn--block checkout-submit__btn" href="<?= e($paymentUrl) ?>" data-status-action="unpaid"<?= $state === 'unpaid' ? '' : ' hidden' ?>>Selesaikan Pembayaran</a>
+      <a class="btn btn--block checkout-submit__btn" href="<?= e($statusUrl) ?>" data-status-action="progress"<?= $state === 'progress' ? '' : ' hidden' ?>>Lihat Status Pesanan</a>
+      <a class="btn btn--block checkout-submit__btn" href="<?= e(url()) ?>" data-status-action="final"<?= in_array($state, ['unpaid', 'progress'], true) ? ' hidden' : '' ?>>Kembali ke Beranda</a>
     </div>
 <?php endif; ?>
   </main>
