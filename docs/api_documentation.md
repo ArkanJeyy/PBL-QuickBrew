@@ -463,17 +463,13 @@ curl -X POST "http://localhost:8000/public/api/auth.php?action=logout"
 
 **Base URL**: `http://localhost:8000/public/api/admin/menu.php`
 
-Endpoint ini digunakan untuk operasi CRUD manajemen data menu oleh **Admin**. Seluruh endpoint dilindungi oleh guard `wajib_admin_api()` yang mewajibkan sesi login staf aktif dengan role `admin` (melalui `POST /auth.php?action=login`) atau header `Authorization: Bearer <token>`.
+Endpoint ini digunakan untuk operasi manajemen data menu oleh **Admin**, serta membaca data menu oleh **Kasir**.
 
-> Jika diakses tanpa autentikasi atau oleh akun selain `admin` (misalnya `kasir`), server akan menolak permintaan dengan status **403 Forbidden**:
-> ```json
-> {
->   "success": false,
->   "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.",
->   "data": null
-> }
-> ```
+Seluruh endpoint memerlukan sesi login staf aktif. Hak akses ditentukan berdasarkan role pengguna.
 
+> Endpoint GET dapat diakses oleh `admin` dan `kasir`.
+> Endpoint POST, PUT/PATCH, dan DELETE hanya dapat diakses oleh `admin`.
+> Pengguna yang belum login atau tidak memiliki role yang sesuai akan ditolak.
 ---
 
 ### 5.1 Daftar Semua Menu
@@ -482,12 +478,13 @@ Endpoint ini digunakan untuk operasi CRUD manajemen data menu oleh **Admin**. Se
 `GET /admin/menu.php`
 
 #### Deskripsi
-Mengembalikan seluruh daftar menu yang tersimpan di database untuk keperluan pengelolaan admin.
+Endpoint ini dapat diakses oleh role `admin` dan `kasir`.
 
 #### Contoh Request
 ```bash
+# Login sebagai Admin atau Kasir
 curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
-  -b "PHPSESSID=<session_id_admin>"
+  -b "PHPSESSID=<session_id_staf>"
 ```
 
 #### Respons Berhasil (200 OK)
@@ -516,7 +513,8 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
 #### Respons Error
 | Kode | Kondisi | Contoh Body |
 |---|---|---|
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
+| `401` | Belum login atau sesi berakhir | `{"success": false, "message": "Belum login.", "data": null}` |
+| `403` | Role bukan `admin` atau `kasir` | `{"success": false, "message": "Akses ditolak.", "data": null}` |
 | `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
 
 ---
@@ -529,6 +527,8 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
 #### Deskripsi
 Mengembalikan detail satu item menu berdasarkan ID menu.
 
+Endpoint ini dapat diakses oleh role `admin` dan `kasir`.
+
 #### Parameter Query
 | Parameter | Tipe | Wajib | Keterangan |
 |---|---|---|---|
@@ -538,7 +538,7 @@ Mengembalikan detail satu item menu berdasarkan ID menu.
 #### Contoh Request
 ```bash
 curl -X GET "http://localhost:8000/public/api/admin/menu.php?action=show&id=1" \
-  -b "PHPSESSID=<session_id_admin>"
+  -b "PHPSESSID=<session_id_staf>"
 ```
 
 #### Respons Berhasil (200 OK)
@@ -566,7 +566,8 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php?action=show&id=1" \
 | Kode | Kondisi | Contoh Body |
 |---|---|---|
 | `400` | Parameter `id` tidak valid | `{"success": false, "message": "Parameter id tidak valid.", "data": null}` |
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
+| `401` | Belum login atau sesi berakhir | `{"success": false, "message": "Belum login.", "data": null}` |
+| `403` | Role bukan `admin` atau `kasir` | `{"success": false, "message": "Akses ditolak.", "data": null}` |
 | `404` | Menu tidak ditemukan | `{"success": false, "message": "Menu tidak ditemukan.", "data": null}` |
 | `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
 
