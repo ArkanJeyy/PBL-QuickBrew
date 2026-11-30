@@ -18,9 +18,12 @@ final class AdminMenuController
     public function index(): void
     {
         header('Content-Type: application/json; charset=utf-8');
-        // Ensure admin access
-        if (!wajib_admin_api()) {
-            return; // guard already sent response
+        
+        // Pastikan hanya Admin dan Kasir yang dapat mengakses daftar menu
+        $staf = wajib_staf(['admin', 'kasir']);
+
+        if (empty($staf)) {
+            return;
         }
 
         try {
@@ -46,7 +49,10 @@ final class AdminMenuController
     public function show(): void
     {
         header('Content-Type: application/json; charset=utf-8');
-        if (!wajib_admin_api()) {
+         
+        $staf = wajib_staf(['admin', 'kasir']);
+
+        if (empty($staf)) {
             return;
         }
 
