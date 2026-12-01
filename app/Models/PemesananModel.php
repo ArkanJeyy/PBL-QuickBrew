@@ -1,4 +1,5 @@
 <?php
+require_once APP_ROOT . '/app/Models/ResepMenuModel.php';
 require_once APP_ROOT . '/app/Services/PembayaranService.php';
 require_once APP_ROOT . '/app/Services/InvoiceEmailService.php';
 
@@ -166,6 +167,21 @@ final class PemesananModel
                 'subtotal'  => $unitPrice * $quantity,
                 'catatan'   => $notes ? text_cut(implode(', ', $notes), 255) : null,
             ];
+        }
+
+        $cekBahan = ResepMenuModel::cekKetersediaanUntukLines($lines);
+        if (!$cekBahan['cukup']) {
+            $kurang     = $cekBahan['kekurangan'][0];
+            $daftarMenu = $kurang['menu'] !== [] ? implode(', ', $kurang['menu']) : 'pesanan Anda';
+            return $fail(sprintf(
+                'Bahan untuk %s sedang habis atau tidak mencukupi (%s tersisa %.2f %s, dibutuhkan %.2f %s). Kurangi jumlah atau pilih menu lain.',
+                $daftarMenu,
+                $kurang['nama_bahan'],
+                $kurang['tersedia'],
+                $kurang['satuan'],
+                $kurang['dibutuhkan'],
+                $kurang['satuan']
+            ));
         }
 
         $subtotal = array_sum(array_column($lines, 'subtotal'));
@@ -533,12 +549,90 @@ final class PemesananModel
     }
 
     /**
+     * Periksa apakah stok barang jadi (menu.stok) dan agregat bahan baku (dasar + add-on)
+     * masih mencukupi untuk pesanan berstatus menunggu_pembayaran.
+     *
+     * @return array{tersedia:bool, alasan:string}
+     */
+    public static function cekKetersediaanStokPesanan(int $pemesananId): array
+    {
+        if ($pemesananId <= 0) {
+            return ['tersedia' => false, 'alasan' => 'Pesanan tidak valid.'];
+        }
+
+        $stmt = db()->prepare("
+            SELECT d.menu_id, d.jumlah, d.catatan, mn.nama_menu, mn.stok, mn.aktif
+              FROM detail_pemesanan d
+              JOIN menu mn ON mn.id = d.menu_id
+             WHERE d.pemesanan_id = ?
+             ORDER BY d.id ASC
+        ");
+        $stmt->execute([$pemesananId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if ($rows === []) {
+            return ['tersedia' => false, 'alasan' => 'Detail pesanan tidak ditemukan.'];
+        }
+
+        $qtyPerMenu = [];
+        $menuMeta   = [];
+        $lines      = [];
+        foreach ($rows as $r) {
+            $mid = (int) $r['menu_id'];
+            $qty = (int) $r['jumlah'];
+            $qtyPerMenu[$mid] = ($qtyPerMenu[$mid] ?? 0) + $qty;
+            $menuMeta[$mid]   = [
+                'nama'  => (string) $r['nama_menu'],
+                'stok'  => (int) $r['stok'],
+                'aktif' => (bool) $r['aktif'],
+            ];
+            $lines[] = [
+                'menu_id'   => $mid,
+                'nama_menu' => (string) $r['nama_menu'],
+                'jumlah'    => $qty,
+                'catatan'   => $r['catatan'],
+            ];
+        }
+
+        foreach ($qtyPerMenu as $mid => $butuhQty) {
+            $meta = $menuMeta[$mid];
+            if (!$meta['aktif'] || $butuhQty > $meta['stok']) {
+                return [
+                    'tersedia' => false,
+                    'alasan'   => sprintf('Stok %s tidak mencukupi (tersedia %d, dibutuhkan %d).', $meta['nama'], $meta['stok'], $butuhQty),
+                ];
+            }
+        }
+
+        $cekBahan = ResepMenuModel::cekKetersediaanUntukLines($lines);
+        if (!$cekBahan['cukup']) {
+            $kurang = $cekBahan['kekurangan'][0];
+            $menuStr = $kurang['menu'] !== [] ? implode(', ', $kurang['menu']) : 'menu';
+            return [
+                'tersedia' => false,
+                'alasan'   => sprintf(
+                    'Bahan %s untuk %s tidak mencukupi (tersisa %.2f %s, dibutuhkan %.2f %s).',
+                    $kurang['nama_bahan'],
+                    $menuStr,
+                    $kurang['tersedia'],
+                    $kurang['satuan'],
+                    $kurang['dibutuhkan'],
+                    $kurang['satuan']
+                ),
+            ];
+        }
+
+        return ['tersedia' => true, 'alasan' => ''];
+    }
+
+    /**
      * Konfirmasi pembayaran tunai oleh kasir secara idempotent.
-     * Hanya untuk pesanan bermetode 'tunai'. Memanggil PembayaranService::tandaiLunas($id, 'tunai', $kasirId)
+     * Hanya untuk pesanan bermetode 'tunai'. Memeriksa ketersediaan stok jadi & bahan mentah terlebih dahulu,
+     * lalu memanggil PembayaranService::tandaiLunas($id, 'tunai', $kasirId)
      * sehingga stok berkurang tepat satu kali dan status berubah menjadi 'diproses'.
      *
      * @return array{ok:bool, kode:string, pesan:string}
-     *         kode: 'lunas' | 'sudah_lunas' | 'tidak_ditemukan' | 'bukan_tunai' | 'status_tidak_valid'
+     *         kode: 'lunas' | 'sudah_lunas' | 'tidak_ditemukan' | 'bukan_tunai' | 'status_tidak_valid' | 'stok_habis'
      */
     public static function bayarTunai(int $id, int $kasirId, ?PembayaranService $service = null): array
     {
@@ -571,6 +665,15 @@ final class PemesananModel
 
         if ($statusPesanan !== 'menunggu_pembayaran') {
             return ['ok' => false, 'kode' => 'status_tidak_valid', 'pesan' => 'Pesanan tidak dalam status menunggu pembayaran.'];
+        }
+
+        $cekStok = self::cekKetersediaanStokPesanan($id);
+        if (!$cekStok['tersedia']) {
+            return [
+                'ok'    => false,
+                'kode'  => 'stok_habis',
+                'pesan' => 'Stok menu/bahan untuk pesanan ini sudah habis. Arahkan pelanggan memesan menu lain. (' . $cekStok['alasan'] . ')',
+            ];
         }
 
         $berhasil = ($service ?? new PembayaranService())->tandaiLunas($id, 'tunai', $kasirId);
