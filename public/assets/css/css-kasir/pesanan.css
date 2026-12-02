@@ -3,14 +3,156 @@
    Tambahan khusus halaman Pesanan, Modal Verifikasi Pembayaran, & Detail Hasil
    ========================================================================== */
 
-/* Date filter di header pesanan */
+/* Date filter & dropdown kalender di header pesanan */
+.date-dropdown-wrapper {
+    position: relative;
+}
+
 .pesanan-date-filter {
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
+    font-family: var(--font-family);
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 .pesanan-date-filter:hover {
     background: #F8F3ED;
     border-color: #C4A882;
+}
+
+.date-chevron-icon {
+    transition: transform 0.2s ease;
+}
+.date-dropdown-wrapper.active .date-chevron-icon {
+    transform: rotate(180deg);
+}
+
+.date-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 252px;
+    background: #FFFFFF;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 12px 28px -6px rgba(45, 35, 28, 0.14);
+    z-index: 250;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+}
+.date-dropdown-wrapper.active .date-dropdown-menu {
+    display: flex;
+}
+
+.date-dropdown-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    padding: 2px 6px;
+    display: block;
+}
+
+.date-preset-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-text-main);
+    text-decoration: none;
+    transition: background 0.16s, color 0.16s;
+}
+.date-preset-item small {
+    font-size: 11px;
+    color: var(--color-text-muted);
+}
+.date-preset-item:hover {
+    background-color: #FAF6F0;
+    color: #4A3525;
+}
+.date-preset-item.active {
+    background-color: #F4ECE1;
+    color: #4A3525;
+    font-weight: 600;
+}
+.date-preset-item.active small {
+    color: #4A3525;
+}
+
+.date-dropdown-divider {
+    height: 1px;
+    background-color: var(--color-border);
+    margin: 4px 0;
+}
+
+.date-picker-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.date-picker-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #D5C8BD;
+    border-radius: 9px;
+    font-family: var(--font-family);
+    font-size: 12.5px;
+    color: var(--color-text-main);
+    background-color: #FFFFFF;
+    outline: none;
+    cursor: pointer;
+}
+.date-picker-input:focus {
+    border-color: #4A3525;
+    box-shadow: 0 0 0 2px rgba(74, 53, 37, 0.08);
+}
+
+.btn-apply-date {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 9999px;
+    border: 1.5px solid #4A3525;
+    background-color: #4A3525;
+    color: #FFFFFF;
+    font-family: var(--font-family);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s, border-color 0.18s;
+}
+.btn-apply-date:hover {
+    background-color: #362417;
+    border-color: #362417;
+}
+
+.antrean-header-flex {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.btn-reset-today {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    border: 1px solid #D5C8BD;
+    background-color: #FAF6F0;
+    color: #4A3525;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.18s ease;
+}
+.btn-reset-today:hover {
+    background-color: #4A3525;
+    border-color: #4A3525;
+    color: #FFFFFF;
 }
 
 /* Empty state di dalam tabel */
@@ -1059,5 +1201,77 @@
     .verify-modal-grid {
         grid-template-columns: 1fr;
         gap: 20px;
+    }
+}
+
+@media print {
+    .struk-toast,
+    .verify-modal-close,
+    .verify-modal-actions {
+        display: none !important;
+    }
+
+    .verify-modal-box,
+    .struk-modal-box {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        animation: none !important;
+        background: #FFFFFF !important;
+    }
+
+    .struk-modal-box .verify-modal-grid {
+        grid-template-columns: 1fr !important;
+        gap: 20px !important;
+    }
+
+    .struk-modal-box .verify-modal-title {
+        font-size: 28pt !important;
+        line-height: 1.25 !important;
+    }
+
+    .struk-modal-box .verify-order-title {
+        font-size: 22pt !important;
+        margin-bottom: 14px !important;
+    }
+
+    .struk-modal-box .verify-info-list,
+    .struk-modal-box .verify-info-line {
+        font-size: 16pt !important;
+        line-height: 1.55 !important;
+    }
+
+    .struk-modal-box .verify-badge-row {
+        font-size: 16pt !important;
+    }
+
+    .struk-modal-box .verify-item-title {
+        font-size: 20pt !important;
+        font-weight: 700 !important;
+    }
+
+    .struk-modal-box .verify-item-vars {
+        font-size: 16pt !important;
+        color: #1F1712 !important;
+        line-height: 1.5 !important;
+    }
+
+    .struk-modal-box .verify-section-heading {
+        font-size: 19pt !important;
+    }
+
+    .struk-modal-box .verify-note-line {
+        font-size: 17pt !important;
+        font-weight: 600 !important;
+        line-height: 1.55 !important;
+    }
+
+    .verify-total-row {
+        margin-bottom: 0 !important;
     }
 }

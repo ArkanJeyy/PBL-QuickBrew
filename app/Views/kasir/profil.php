@@ -75,7 +75,7 @@
                 </svg>
                 <span>Menu</span>
             </a>
-            <a href="#" class="nav-link">
+            <a href="<?= e(url('kasir-stok')) ?>" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
                     <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
@@ -103,11 +103,32 @@
     <!-- ==================== MAIN CONTENT ==================== -->
     <main class="kasir-main">
 
+        <?php
+            $backProfilUrl = url('kasir');
+            $refHeader     = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+            if ($refHeader !== '' && strpos($refHeader, 'kasir-profil') === false && strpos($refHeader, 'page=login') === false) {
+                $refHost  = (string) (parse_url($refHeader, PHP_URL_HOST) ?? '');
+                $currHost = (string) (parse_url((string) ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST) ?: preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+                if ($refHost !== '' && strcasecmp($refHost, $currHost) === 0) {
+                    $backProfilUrl = $refHeader;
+                }
+            }
+        ?>
         <!-- ===== Top Header ===== -->
         <header class="top-header">
             <div class="top-header-left">
-                <h1>Profil Akun</h1>
-                <p>Kelola informasi pribadi dan keamanan akun Anda.</p>
+                <div class="detail-title-row">
+                    <a href="<?= e($backProfilUrl) ?>" class="btn-back-header" title="Kembali" aria-label="Kembali">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </a>
+                    <div>
+                        <h1>Profil Akun</h1>
+                        <p>Kelola informasi pribadi dan keamanan akun Anda.</p>
+                    </div>
+                </div>
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
