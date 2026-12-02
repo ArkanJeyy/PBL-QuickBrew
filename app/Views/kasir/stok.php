@@ -118,7 +118,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                 </svg>
                 <span>Dashboard</span>
             </a>
-            <a href="#" class="nav-link">
+            <a href="<?= e(url('kasir-pesanan')) ?>" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
@@ -221,18 +221,57 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                     <h1 id="stok-heading" class="tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
                     <p class="tw-mt-1 tw-text-sm tw-text-muted">Stok unit jual per menu</p>
                 </div>
+                <?php
+                    $stokHariIniIso = date('Y-m-d');
+                    $stokKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $stokBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+                    $stokFmtTgl = static function (string $iso) use ($stokBulanSingk): string {
+                        $ts = strtotime($iso);
+                        return $ts ? (date('d', $ts) . ' ' . ($stokBulanSingk[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts)) : $iso;
+                    };
+                ?>
                 <div class="tw-self-start sm:tw-self-auto">
-                    <div class="date-badge">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                        <span><?= e($tanggalHariIni) ?></span>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
+                    <div class="date-dropdown-wrapper" id="dateDropdownWrapper">
+                        <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" data-live-date="1" aria-expanded="false" title="Pintasan tanggal pesanan">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                                <line x1="16" y1="2" x2="16" y2="6"></line>
+                                <line x1="8" y1="2" x2="8" y2="6"></line>
+                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                            </svg>
+                            <span><?= e($tanggalHariIni) ?></span>
+                            <svg class="date-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+
+                        <div class="date-dropdown-menu" id="dateDropdownMenu">
+                            <div class="date-dropdown-label">Pintasan Tanggal Pesanan</div>
+                            <a href="<?= e(url('kasir-pesanan')) ?>" class="date-preset-item active">
+                                <span>Hari Ini</span>
+                                <small><?= e($stokFmtTgl($stokHariIniIso)) ?></small>
+                            </a>
+                            <a href="<?= e(url('kasir-pesanan', ['tanggal' => $stokKemarinIso])) ?>" class="date-preset-item">
+                                <span>Kemarin</span>
+                                <small><?= e($stokFmtTgl($stokKemarinIso)) ?></small>
+                            </a>
+
+                            <div class="date-dropdown-divider"></div>
+
+                            <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
+                                <input type="hidden" name="page" value="kasir-pesanan">
+                                <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                <input
+                                    type="date"
+                                    id="inputFilterTanggal"
+                                    name="tanggal"
+                                    class="date-picker-input"
+                                    value="<?= e($stokHariIniIso) ?>"
+                                    max="<?= e($stokHariIniIso) ?>"
+                                >
+                                <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
+                            </form>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -217,9 +217,64 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
 
         <div class="tw-px-8 tw-pt-6 tw-pb-10">
             <section aria-labelledby="menu-heading">
-                <div class="tw-mb-5">
-                    <h1 id="menu-heading" class="tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Menu</h1>
-                    <p class="tw-mt-1 tw-text-sm tw-text-muted">Pantau menu dan ketersediaan di kafe.</p>
+                <?php
+                    $menuHariIniIso = date('Y-m-d');
+                    $menuKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $menuBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+                    $menuFmtTgl = static function (string $iso) use ($menuBulanSingk): string {
+                        $ts = strtotime($iso);
+                        return $ts ? (date('d', $ts) . ' ' . ($menuBulanSingk[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts)) : $iso;
+                    };
+                ?>
+                <div class="tw-mb-5 tw-flex tw-flex-col tw-gap-3 sm:tw-flex-row sm:tw-items-center sm:tw-justify-between">
+                    <div>
+                        <h1 id="menu-heading" class="tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Menu</h1>
+                        <p class="tw-mt-1 tw-text-sm tw-text-muted">Pantau menu dan ketersediaan di kafe.</p>
+                    </div>
+                    <div class="tw-self-start sm:tw-self-auto">
+                        <div class="date-dropdown-wrapper" id="dateDropdownWrapper">
+                            <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" data-live-date="1" aria-expanded="false" title="Pintasan tanggal pesanan">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                                </svg>
+                                <span>Hari Ini, <?= e($menuFmtTgl($menuHariIniIso)) ?></span>
+                                <svg class="date-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </button>
+
+                            <div class="date-dropdown-menu" id="dateDropdownMenu">
+                                <div class="date-dropdown-label">Pintasan Tanggal Pesanan</div>
+                                <a href="<?= e(url('kasir-pesanan')) ?>" class="date-preset-item active">
+                                    <span>Hari Ini</span>
+                                    <small><?= e($menuFmtTgl($menuHariIniIso)) ?></small>
+                                </a>
+                                <a href="<?= e(url('kasir-pesanan', ['tanggal' => $menuKemarinIso])) ?>" class="date-preset-item">
+                                    <span>Kemarin</span>
+                                    <small><?= e($menuFmtTgl($menuKemarinIso)) ?></small>
+                                </a>
+
+                                <div class="date-dropdown-divider"></div>
+
+                                <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
+                                    <input type="hidden" name="page" value="kasir-pesanan">
+                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                    <input
+                                        type="date"
+                                        id="inputFilterTanggal"
+                                        name="tanggal"
+                                        class="date-picker-input"
+                                        value="<?= e($menuHariIniIso) ?>"
+                                        max="<?= e($menuHariIniIso) ?>"
+                                    >
+                                    <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
             <div class="tw-mb-5 tw-flex tw-flex-wrap tw-items-center tw-gap-3">
