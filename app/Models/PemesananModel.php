@@ -23,6 +23,9 @@ final class PemesananModel
     /** Panjang maksimal catatan umum dari form Checkout (karakter). */
     public const NOTE_MAX = 150;
 
+    /** Panjang maksimal catatan tambahan per item (karakter). */
+    public const ITEM_NOTE_MAX = 150;
+
     /** Pajak 10% (sama dengan TAX_RATE di cart.js). total_harga yang disimpan sudah termasuk pajak. */
     public const TAX_RATE = 0.1;
 
@@ -132,6 +135,28 @@ final class PemesananModel
             if (!$menu || !$menu['active']) return $fail('Ada menu di keranjang yang sudah tidak tersedia. Hapus dari keranjang lalu coba lagi.');
             if ($quantity === false) return $fail('Jumlah pesanan ' . $menu['name'] . ' tidak valid.');
 
+            // Validasi catatan tambahan pelanggan per item.
+            $catatanItem = $raw['catatan_item'] ?? '';
+
+            if (!is_string($catatanItem)) {
+                return $fail(
+                    'Catatan untuk ' . $menu['name'] . ' harus berupa teks.'
+                );
+            }
+
+            $catatanItem = trim($catatanItem);
+
+            if (text_length($catatanItem) > self::ITEM_NOTE_MAX) {
+                return $fail(
+                    'Catatan untuk ' . $menu['name']
+                    . ' maksimal ' . self::ITEM_NOTE_MAX . ' karakter.'
+                );
+            }
+
+            if (strpos($catatanItem, "\0") !== false) {
+                return $fail('Catatan mengandung karakter tidak valid.');
+            }
+
             $unitPrice = $menu['price'];
             $notes     = [];
             if ($menu['customizable']) {
@@ -160,12 +185,13 @@ final class PemesananModel
             }
 
             $lines[] = [
-                'menu_id'   => $menuId,
-                'nama_menu' => $menu['name'],
-                'harga'     => $unitPrice,
-                'jumlah'    => $quantity,
-                'subtotal'  => $unitPrice * $quantity,
-                'catatan'   => $notes ? text_cut(implode(', ', $notes), 255) : null,
+                'menu_id'      => $menuId,
+                'nama_menu'    => $menu['name'],
+                'harga'        => $unitPrice,
+                'jumlah'       => $quantity,
+                'subtotal'     => $unitPrice * $quantity,
+                'catatan'      => $notes ? text_cut(implode(', ', $notes), 255) : null,
+                'catatan_item' => $catatanItem !== '' ? $catatanItem : null,
             ];
         }
 
@@ -209,11 +235,28 @@ final class PemesananModel
             $id = (int) $s->fetchColumn();
 
             $detail = $db->prepare(
-                "INSERT INTO detail_pemesanan (menu_id, pemesanan_id, harga, jumlah, subtotal, catatan)
-                 VALUES (?, ?, ?, ?, ?, ?)"
+                "INSERT INTO detail_pemesanan (
+                    menu_id,
+                    pemesanan_id,
+                    harga,
+                    jumlah,
+                    subtotal,
+                    catatan,
+                    catatan_item
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)"
             );
+
             foreach ($lines as $line) {
-                $detail->execute([$line['menu_id'], $id, $line['harga'], $line['jumlah'], $line['subtotal'], $line['catatan']]);
+                $detail->execute([
+                    $line['menu_id'],
+                    $id,
+                    $line['harga'],
+                    $line['jumlah'],
+                    $line['subtotal'],
+                    $line['catatan'],
+                    $line['catatan_item'] ?? null
+                ]);
             }
 
             $db->prepare(
@@ -273,28 +316,29 @@ final class PemesananModel
                     p.status_pemesanan, p.waktu_pemesanan, p.diperbarui_pada, m.no_meja,
                     b.metode_pembayaran, b.status_pembayaran, b.midtrans_order_id, b.qris_data,
                     b.waktu_pembayaran
-               FROM pemesanan p
-               JOIN meja m ON m.id = p.meja_id
-               LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
-              WHERE p.id = ?"
+            FROM pemesanan p
+            JOIN meja m ON m.id = p.meja_id
+            LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
+            WHERE p.id = ?"
         );
         $s->execute([$id]);
         $order = $s->fetch();
         if (!$order) return null;
 
         $s = db()->prepare(
-            "SELECT d.jumlah, d.harga, d.subtotal, d.catatan, mn.nama_menu, mn.gambar
-               FROM detail_pemesanan d
-               JOIN menu mn ON mn.id = d.menu_id
-              WHERE d.pemesanan_id = ?
-              ORDER BY d.id"
+            "SELECT d.jumlah, d.harga, d.subtotal, d.catatan,
+                    d.catatan_item, mn.nama_menu, mn.gambar
+            FROM detail_pemesanan d
+            JOIN menu mn ON mn.id = d.menu_id
+            WHERE d.pemesanan_id = ?
+            ORDER BY d.id"
         );
         $s->execute([$id]);
         $order['items'] = array_map(static fn (array $row): array => $row + [
             'image' => MenuModel::image($row['gambar'], $row['nama_menu']),
         ], $s->fetchAll());
 
-        // Pilihan minuman untuk ringkasan: ukuran di nama, tipe | gula | es, dan add-on
+        // Pilihan minuman untuk ringkasan
         foreach ($order['items'] as &$item) {
             $item['options'] = self::parseOptions($item['catatan']);
         }
@@ -305,6 +349,7 @@ final class PemesananModel
         $order['tax']      = (int) $order['total_harga'] - $subtotal;
         $order['number']   = self::displayNumber((int) $order['id']);
         $order['deadline'] = self::paymentDeadline((string) $order['waktu_pemesanan']);
+
         return $order;
     }
 

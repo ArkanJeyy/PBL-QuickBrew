@@ -94,6 +94,7 @@ CREATE TABLE pemesanan (
 --    harga = snapshot harga menu saat dipesan (tidak ikut berubah
 --    walau harga menu diubah kemudian).
 --    catatan = kustomisasi pelanggan (mis. "Less sugar, Ice, Extra shot").
+-- catatan_item = catatan tambahan per item.
 -- ---------------------------------------------------------------------
 CREATE TABLE detail_pemesanan (
     id           SERIAL PRIMARY KEY,
@@ -103,6 +104,7 @@ CREATE TABLE detail_pemesanan (
     jumlah       INT NOT NULL CHECK (jumlah > 0),
     subtotal     INT NOT NULL,
     catatan      VARCHAR(255),
+    catatan_item VARCHAR(150),
     CHECK (subtotal = harga * jumlah),
     FOREIGN KEY (menu_id)      REFERENCES menu(id)      ON UPDATE CASCADE ON DELETE RESTRICT,
     FOREIGN KEY (pemesanan_id) REFERENCES pemesanan(id) ON DELETE CASCADE
