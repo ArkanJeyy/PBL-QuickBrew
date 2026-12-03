@@ -10,6 +10,10 @@
   background: linear-gradient(var(--color-placeholder) 0 170px, transparent 170px);
 }
 
+.status-main--paid { --checkout-submit-height: 128px; }
+
+.status-invoice-action { margin-bottom: 8px; }
+
 /* ===== Kartu status ===== */
 .status-card {
   position: relative;

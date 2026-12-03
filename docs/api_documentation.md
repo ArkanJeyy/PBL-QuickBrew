@@ -98,8 +98,8 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 |-------|------|-------|------------|
 | `csrf_token` | string | ✅ | Token CSRF dari form Checkout (`input[name="csrf_token"]`) |
 | `meja` | string | ❌ | Kode QR meja, hanya dipakai bila session belum punya meja dari scan QR (`?meja=MEJA01`) |
-| `nama` | string | ✅ | Nama pelanggan (maks. 100 karakter) |
-| `email` | string | ✅ | Email pelanggan yang valid (maks. 150 karakter) |
+| `nama` | string | ❌ | Nama yang dicantumkan pada invoice, jika diisi (maks. 100 karakter) |
+| `email` | string | ❌ | Alamat tujuan invoice, jika diisi (maks. 150 karakter dan harus valid) |
 | `metode` | string | ✅ | Metode pembayaran: `"tunai"` atau `"qris"` |
 | `catatan` | string | ❌ | Catatan umum pesanan (maks. 150 karakter) |
 | `items` | array | ✅ | Array item pesanan (lihat tabel di bawah) |
@@ -209,7 +209,7 @@ Semua respons gagal memuat `errors`: kunci `nama`, `email`, `metode`, `catatan` 
   "success": false,
   "message": "Periksa kembali data pesanan.",
   "errors": {
-    "nama" : "Nama wajib diisi (maksimal 100 karakter).",
+    "nama" : "Masukkan nama maksimal 100 karakter.",
     "email": "Masukkan alamat email yang valid."
   },
   "data": null

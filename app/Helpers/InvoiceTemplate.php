@@ -7,6 +7,7 @@ function buat_template_invoice(array $pesanan): string
         ENT_QUOTES,
         'UTF-8'
     );
+    $sapaan = $nama === '' ? 'Halo!' : "Halo, {$nama}!";
 
     $nomor = htmlspecialchars(
         $pesanan['nomor'],
@@ -143,7 +144,7 @@ function buat_template_invoice(array $pesanan): string
                                 </p>
 
                                 <h2 style='margin:0 0 15px;color:#2E1F1A;font-size:22px;font-weight:600'>
-                                    Halo, {$nama}!
+                                    {$sapaan}
                                 </h2>
 
                                 <p style='margin:0;color:#6F4E37;font-size:14px;line-height:1.8'>

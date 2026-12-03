@@ -55,6 +55,12 @@
         return a.label;
       }).join(', ');
     }
+    var note = node.querySelector('[data-item-note]');
+    if (item.catatan) {
+      note.textContent = 'Catatan item: ' + item.catatan;
+    } else {
+      note.remove();
+    }
 
     node.querySelector('[data-price]').textContent = formatRupiah(item.unitPrice * item.quantity);
 
