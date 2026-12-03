@@ -77,13 +77,14 @@ curl -X GET "http://localhost:8000/public/api/pelanggan/menu.php?category=minuma
 > `GET /pelanggan/pemesanan.php` tanpa `action=show` sudah tidak tersedia dan dibalas `405`.
 > Daftar semua pesanan untuk kasir/admin ada di **bagian 6**.
 
+
 ### 2.1 Buat Pesanan Baru
 
 #### URL
 `POST /pelanggan/pemesanan.php`
 
 #### Deskripsi
-Membuat pesanan baru dari keranjang pelanggan. Dipakai halaman Checkout (`checkout.js`) lewat `fetch`. Server akan menghitung ulang harga & memvalidasi stok secara server-side (tidak percaya data harga dari client).
+Membuat pesanan baru dari keranjang pelanggan. Dipakai halaman Checkout (`checkout.js`) lewat `fetch`. Server akan menghitung ulang harga & memvalidasi stok secara server-side (tidak percaya data harga dari client). Setiap item pesanan dapat memiliki catatan tambahan (`catatan_item`) yang bersifat opsional. Catatan ini digunakan untuk menyampaikan permintaan khusus pelanggan di luar pilihan kustomisasi menu dan tidak memengaruhi perhitungan harga pesanan.
 
 Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 - Wajib `csrf_token` dari halaman Checkout (sesi yang sama).
@@ -113,8 +114,14 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 | `sugar` | string | ✅ hanya minuman | Level gula: `"Normal Sugar"`, `"Less Sugar"`, `"Extra Sugar"` |
 | `ice` | string | ✅ hanya minuman | Level es: `"Normal Ice"`, `"Less Ice"`, `"Extra Ice"` |
 | `addons` | array | ✅ hanya minuman | Add-on: `[]`, `["extra-shot"]` (+Rp 4.000), `["grass-jelly"]` (+Rp 3.000), `["boba"]` (+Rp 3.000) |
+| `catatan_item` | string / null | ❌ | Catatan tambahan pelanggan untuk setiap item menu (maks. 150 karakter). |
 
 > `size`, `type`, `sugar`, `ice`, `addons` **hanya berlaku untuk menu kategori Minuman** (`customizable: true`). Untuk Makanan & Dessert, field-field ini diabaikan — boleh tidak diisi.
+> `catatan_item` berlaku untuk seluruh kategori menu (Minuman, Makanan, dan Dessert).
+> Field ini bersifat opsional dan tidak memengaruhi harga pesanan.
+> Jika tidak dikirim, bernilai `null`, atau berupa string kosong, catatan disimpan sebagai `NULL`.
+> Catatan per item berbeda dari `catatan` pada request utama yang digunakan sebagai catatan umum pesanan.
+> Menu yang sama dengan catatan berbeda harus dikirim sebagai objek item terpisah.
 
 #### Contoh Request
 
@@ -122,19 +129,20 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 ```json
 {
   "csrf_token": "9f1c...e2",
-  "nama"   : "Budi Santoso",
-  "email"  : "budi@email.com",
-  "metode" : "tunai",
-  "catatan": "Minta gula sedikit",
-  "items"  : [
+  "nama": "Budi Santoso",
+  "email": "budi@email.com",
+  "metode": "tunai",
+  "catatan": "Tolong antar bersamaan",
+  "items": [
     {
-      "id"      : 1,
+      "id": 1,
       "quantity": 2,
-      "size"    : "M",
-      "type"    : "Ice",
-      "sugar"   : "Normal Sugar",
-      "ice"     : "Normal Ice",
-      "addons"  : ["extra-shot"]
+      "size": "M",
+      "type": "Ice",
+      "sugar": "Normal Sugar",
+      "ice": "Normal Ice",
+      "addons": [],
+      "catatan_item": "Es batu dipisah"
     }
   ]
 }
@@ -144,13 +152,17 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 ```json
 {
   "csrf_token": "9f1c...e2",
-  "meja"   : "MEJA02",
-  "nama"   : "Siti",
-  "email"  : "siti@email.com",
-  "metode" : "qris",
+  "meja": "MEJA02",
+  "nama": "Siti",
+  "email": "siti@email.com",
+  "metode": "qris",
   "catatan": "",
-  "items"  : [
-    { "id": 14, "quantity": 1 }
+  "items": [
+    {
+      "id": 14,
+      "quantity": 1,
+      "catatan_item": "Jangan terlalu pedas"
+    }
   ]
 }
 ```
@@ -184,6 +196,7 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 | `409` | Ada pesanan belum dibayar | Selesaikan pembayaran pesanan sebelumnya di sesi ini |
 | `422` | Validasi gagal | Field tidak lengkap / tidak valid — lihat field `errors` |
 | `422` | Item tidak valid | Keranjang kosong, stok habis, menu nonaktif, pilihan kustomisasi salah |
+| `422` | Catatan per item tidak valid | `catatan_item` bukan string maupun null, mengandung karakter tidak valid, atau melebihi 150 karakter |
 | `429` | Terlalu banyak percobaan | Melebihi batas checkout per IP |
 | `502` | QRIS Midtrans gagal | Pesanan ditandai batal; coba lagi atau pilih Tunai |
 | `500` | Kesalahan server | Lihat `errors.form` |
@@ -211,7 +224,7 @@ Semua respons gagal memuat `errors`: kunci `nama`, `email`, `metode`, `catatan` 
 `GET /pelanggan/pemesanan.php?action=show&id={id}&t={token}`
 
 #### Deskripsi
-Mengembalikan detail lengkap satu pesanan beserta daftar item yang dipesan. Memerlukan **token** dari respons endpoint 2.1 untuk keamanan (mencegah akses pesanan orang lain).
+Mengembalikan detail lengkap satu pesanan beserta daftar item yang dipesan. Memerlukan **token** dari respons endpoint 2.1 untuk keamanan (mencegah akses pesanan orang lain). Setiap objek dalam `data.items` memuat field `catatan_item` yang berisi catatan tambahan pelanggan pada item tersebut. Field bernilai `null` apabila pelanggan tidak memberikan catatan tambahan.
 
 #### Parameter Query
 | Parameter | Tipe | Wajib | Keterangan |
@@ -249,22 +262,35 @@ GET http://localhost:8000/public/api/pelanggan/pemesanan.php?action=show&id=1&t=
     "items": [
       {
         "nama_menu": "Americano",
-        "gambar"   : "images/menu/americano.png",
-        "harga"    : 23000,
-        "jumlah"   : 2,
-        "subtotal" : 46000,
-        "catatan"  : "M, Ice, Normal Sugar, Normal Ice, Extra Shot",
-        "options"  : {
-          "size"    : "M",
-          "variants": ["Ice", "Normal Sugar", "Normal Ice"],
-          "addons"  : [{ "label": "Extra Shot", "price": 4000 }],
-          "raw"     : null
+        "gambar": "images/menu/americano.png",
+        "harga": 23000,
+        "jumlah": 2,
+        "subtotal": 46000,
+        "catatan": "M, Ice, Normal Sugar, Normal Ice",
+        "catatan_item": "Es batu dipisah",
+        "options": {
+          "size": "M",
+          "variants": [
+            "Ice",
+            "Normal Sugar",
+            "Normal Ice"
+          ],
+          "addons": [],
+          "raw": null
         }
       }
     ]
   }
 }
 ```
+
+**Keterangan field catatan:**
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.catatan` | string / null | Catatan umum untuk keseluruhan pesanan. |
+| `data.items[].catatan` | string / null | Ringkasan kustomisasi setiap item menu. |
+| `data.items[].catatan_item` | string / null | Catatan tambahan pelanggan untuk setiap item menu (maks. 150 karakter). |
 
 #### Respons Error
 | Kode | Kondisi |
@@ -825,7 +851,7 @@ GET http://localhost:8000/public/api/kasir/pemesanan.php?limit=50&offset=50
 `GET /kasir/pemesanan.php?action=show&id={id}`
 
 #### Deskripsi
-Mengembalikan detail lengkap satu pesanan: data pelanggan, rincian item beserta kustomisasinya, informasi pembayaran, dan kasir yang memproses. Tidak memerlukan token `t` karena diamankan dengan login staf.
+Mengembalikan detail lengkap satu pesanan: data pelanggan, rincian item beserta kustomisasi dan catatan tambahan per item, informasi pembayaran, dan kasir yang memproses. Tidak memerlukan token `t` karena diamankan dengan login staf.
 
 #### Parameter Query
 | Parameter | Tipe | Wajib | Keterangan |
@@ -849,9 +875,60 @@ Nama field mengikuti `PemesananModel::detail()`:
 | `status_pemesanan`, `label_status` | Status pesanan dan labelnya |
 | `label_pembayaran`, `lunas` | Status pembayaran (label dan boolean) |
 | `waktu_pemesanan`, `diperbarui_pada`, `deadline` | Waktu terkait pesanan |
-| `items[]` | Daftar item: nama menu, harga, jumlah, subtotal, catatan, `options` (ukuran, varian, add-on) |
+| `items[]` | Daftar item: nama menu, harga, jumlah, subtotal, catatan kustomisasi, `catatan_item`, dan `options` (ukuran, varian, add-on) |
 | `pengguna_id`, `nama_kasir` | Kasir yang memproses (dapat `null`) |
 | `pembayaran_id`, `total_bayar`, `kasir_pembayaran_id` | Data pembayaran |
+
+#### Keterangan Catatan Pesanan
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.catatan` | string / null | Catatan umum untuk keseluruhan pesanan. |
+| `data.items[].catatan` | string / null | Ringkasan kustomisasi setiap item menu. |
+| `data.items[].catatan_item` | string / null | Catatan tambahan pelanggan untuk setiap item menu (maks. 150 karakter). |
+
+#### Contoh Respons Item (200 OK)
+
+Contoh potongan `data.items` pada respons detail pesanan:
+
+```json
+[
+  {
+    "jumlah": 1,
+    "harga": 23000,
+    "subtotal": 23000,
+    "catatan": "M, Ice, Less Sugar, Normal Ice",
+    "catatan_item": "Es batu dipisah",
+    "nama_menu": "Americano",
+    "gambar": "americano.png",
+    "image": "images/menu/americano.png",
+    "options": {
+      "size": "M",
+      "variants": ["Ice", "Less Sugar", "Normal Ice"],
+      "addons": [],
+      "raw": null
+    }
+  },
+  {
+    "jumlah": 1,
+    "harga": 26000,
+    "subtotal": 26000,
+    "catatan": null,
+    "catatan_item": "Jangan terlalu pedas",
+    "nama_menu": "French Fries",
+    "gambar": "french-fries.png",
+    "image": "images/menu/french-fries.png",
+    "options": {
+      "size": "",
+      "variants": [],
+      "addons": [],
+      "raw": null
+    }
+  }
+]
+```
+
+> Frontend kasir dapat menampilkan `catatan_item` secara terpisah dari kustomisasi menu. Jika nilainya `null`, bagian catatan tambahan tidak perlu ditampilkan. Catatan harus ditampilkan sebagai teks biasa, bukan HTML.
 
 #### Respons Error (tambahan)
 | Kode | Kondisi |
