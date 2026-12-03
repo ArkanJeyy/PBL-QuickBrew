@@ -144,6 +144,10 @@ final class PemesananModel
                 );
             }
 
+            if (strpos($catatanItem, "\0") !== false) {
+                return $fail('Catatan mengandung karakter tidak valid.');
+            }
+
             $catatanItem = trim($catatanItem);
 
             if (text_length($catatanItem) > self::ITEM_NOTE_MAX) {
@@ -152,11 +156,7 @@ final class PemesananModel
                     . ' maksimal ' . self::ITEM_NOTE_MAX . ' karakter.'
                 );
             }
-
-            if (strpos($catatanItem, "\0") !== false) {
-                return $fail('Catatan mengandung karakter tidak valid.');
-            }
-
+            
             $unitPrice = $menu['price'];
             $notes     = [];
             if ($menu['customizable']) {
