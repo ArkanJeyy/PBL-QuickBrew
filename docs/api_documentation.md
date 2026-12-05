@@ -1140,3 +1140,514 @@ curl -X DELETE "http://localhost:8000/public/api/admin/pengguna.php?action=delet
 | `409` | Username sudah digunakan |
 | `422` | Validasi input gagal |
 | `500` | Kesalahan server |
+---
+
+## 8. Endpoint Admin Laporan Penjualan
+
+**Base URL endpoint:** `http://localhost:8000/public/api/admin/laporan.php`
+
+### Autentikasi
+
+Endpoint ini wajib menggunakan sesi login dengan role `admin`.
+
+1. Login melalui endpoint autentikasi (bagian 4.1).
+2. Kirim cookie sesi `PHPSESSID` pada request berikutnya.
+3. Untuk frontend yang menggunakan `fetch`, gunakan `credentials: 'same-origin'`.
+
+Akses tanpa login ditolak dengan HTTP `401`, sedangkan akses menggunakan role selain admin ditolak dengan HTTP `403`.
+
+### URL
+
+`GET /admin/laporan.php`
+
+### Deskripsi
+
+Mengambil laporan penjualan berdasarkan periode tanggal tertentu untuk kebutuhan dashboard admin. Endpoint bersifat read-only dan menggunakan `LaporanModel` untuk pengolahan data.
+
+Laporan hanya menghitung transaksi dengan `status_pembayaran = 'paid'` berdasarkan `waktu_pembayaran`, bukan waktu pembuatan pesanan.
+
+### Parameter Query
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+|-----------|------|-------|---------|------------|
+| `action` | string | Tidak | `dashboard` | Jenis laporan yang ingin diambil |
+| `dari` | string | Ya | - | Tanggal awal dengan format `YYYY-MM-DD` |
+| `sampai` | string | Ya | - | Tanggal akhir dengan format `YYYY-MM-DD` |
+| `limit` | integer | Tidak | `10` | Jumlah maksimal menu terlaris (1–100) |
+| `kategori_id` | integer | Tidak | - | Filter menu berdasarkan ID kategori positif |
+
+### Daftar Action
+
+| Action | Deskripsi |
+|--------|-----------|
+| `ringkasan` | Ringkasan pendapatan, transaksi, item terjual, dan rata-rata nilai transaksi |
+| `harian` | Rekap penjualan setiap tanggal dalam periode |
+| `menu_terlaris` | Peringkat menu berdasarkan jumlah terjual dan pendapatan |
+| `per_jam` | Rekap transaksi dan pendapatan berdasarkan jam pembayaran |
+| `per_metode` | Rekap penjualan berdasarkan metode pembayaran |
+| `per_kategori` | Rekap penjualan berdasarkan kategori menu |
+| `dashboard` | Menggabungkan seluruh enam jenis laporan |
+
+### Ketentuan Laporan
+
+- Format tanggal wajib `YYYY-MM-DD` dan harus merupakan tanggal kalender yang valid.
+- Tanggal awal tidak boleh melebihi tanggal akhir.
+- Rentang periode maksimal 366 hari, termasuk tanggal awal dan akhir.
+- Perhitungan tanggal dan jam menggunakan zona waktu WIB.
+- Parameter `limit` dan `kategori_id` hanya berlaku pada action `menu_terlaris` dan bagian menu terlaris pada action `dashboard`.
+- Seluruh nilai nominal menggunakan satuan rupiah.
+- Total pendapatan menggunakan `pembayaran.total_bayar`, termasuk pajak 10%.
+- Pendapatan menu dan kategori menggunakan subtotal item sebelum pajak.
+- Pendapatan tidak sama dengan laba atau keuntungan bersih.
+
+---
+
+### 8.1 Ringkasan Penjualan
+
+#### URL
+
+`GET /admin/laporan.php?action=ringkasan&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan ringkasan penjualan pada periode yang dipilih beserta perbandingan terhadap periode sebelumnya dengan durasi yang sama.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=ringkasan&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Respons Berhasil (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": {
+    "periode": {
+      "dari": "2026-12-01",
+      "sampai": "2026-12-05",
+      "jumlah_hari": 5
+    },
+    "total_pendapatan": 88000,
+    "jumlah_transaksi": 1,
+    "item_terjual": 3,
+    "rata_rata_nilai": 88000,
+    "periode_sebelumnya": {
+      "dari": "2026-11-26",
+      "sampai": "2026-11-30",
+      "total_pendapatan": 193600,
+      "jumlah_transaksi": 4,
+      "item_terjual": 7,
+      "rata_rata_nilai": 48400
+    },
+    "perbandingan": {
+      "total_pendapatan": {
+        "selisih": -105600,
+        "persen": -54.5
+      },
+      "jumlah_transaksi": {
+        "selisih": -3,
+        "persen": -75
+      },
+      "item_terjual": {
+        "selisih": -4,
+        "persen": -57.1
+      },
+      "rata_rata_nilai": {
+        "selisih": 39600,
+        "persen": 81.8
+      }
+    }
+  }
+}
+```
+
+#### Keterangan Field
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `periode` | object | Informasi rentang tanggal laporan |
+| `total_pendapatan` | integer | Total pembayaran lunas termasuk pajak |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `rata_rata_nilai` | number | Rata-rata nilai per transaksi |
+| `periode_sebelumnya` | object | Ringkasan periode pembanding |
+| `perbandingan` | object | Selisih dan persentase perubahan setiap indikator |
+
+> Jika nilai periode sebelumnya dan periode sekarang sama-sama nol, persentase bernilai `0`. Jika nilai sebelumnya nol tetapi nilai sekarang positif, persentase bernilai `null`.
+
+---
+
+### 8.2 Penjualan Harian
+
+#### URL
+
+`GET /admin/laporan.php?action=harian&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap penjualan untuk setiap tanggal dalam periode. Tanggal tanpa transaksi tetap ditampilkan dengan nilai nol.
+
+Cocok untuk grafik tren penjualan harian.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=harian&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+`data` berupa array objek dengan field berikut:
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `tanggal` | string | Tanggal penjualan (`YYYY-MM-DD`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+
+#### Contoh Respons
+
+Contoh ilustrasi periode satu hari:
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "tanggal": "2026-12-01",
+      "jumlah_transaksi": 1,
+      "item_terjual": 3,
+      "total_pendapatan": 88000
+    }
+  ]
+}
+```
+
+---
+
+### 8.3 Menu Terlaris
+
+#### URL
+
+`GET /admin/laporan.php?action=menu_terlaris&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan peringkat menu berdasarkan jumlah item terjual, kemudian berdasarkan pendapatan menu.
+
+Menu dengan jumlah terjual dan pendapatan yang sama dapat memiliki peringkat yang sama.
+
+#### Parameter Tambahan
+
+| Parameter | Tipe | Default | Keterangan |
+|-----------|------|---------|------------|
+| `limit` | integer | `10` | Maksimal jumlah menu (1–100) |
+| `kategori_id` | integer | - | Filter berdasarkan ID kategori |
+
+#### Contoh Request
+
+```bash
+# Top 5 menu terlaris
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=menu_terlaris&dari=2026-12-01&sampai=2026-12-05&limit=5" \
+  -b "PHPSESSID=<session_id_admin>"
+
+# Top 5 menu terlaris pada kategori ID 1
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=menu_terlaris&dari=2026-12-01&sampai=2026-12-05&limit=5&kategori_id=1" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+`data` berupa array objek dengan field berikut:
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `menu_id` | integer | ID menu |
+| `nama_menu` | string | Nama menu |
+| `kategori` | string | Nama kategori |
+| `total_terjual` | integer | Total kuantitas menu terjual |
+| `pendapatan_menu` | integer | Total subtotal menu sebelum pajak |
+| `peringkat` | integer | Peringkat menu |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "menu_id": 1,
+      "nama_menu": "Americano",
+      "kategori": "Minuman",
+      "total_terjual": 3,
+      "pendapatan_menu": 60000,
+      "peringkat": 1
+    }
+  ]
+}
+```
+
+> Jika tidak terdapat penjualan yang sesuai dengan filter, `data` berupa array kosong.
+
+---
+
+### 8.4 Penjualan Per Jam
+
+#### URL
+
+`GET /admin/laporan.php?action=per_jam&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap transaksi berdasarkan jam pembayaran selama periode yang dipilih.
+
+Selalu menghasilkan 24 baris, mulai pukul 00:00 sampai 23:00, termasuk jam tanpa transaksi.
+
+Cocok untuk mengetahui jam ramai penjualan.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_jam&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `jam` | integer | Jam pembayaran (0–23) |
+| `label` | string | Label jam (`HH:00`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+
+Contoh satu objek dalam array `data`:
+
+```json
+{
+  "jam": 10,
+  "label": "10:00",
+  "jumlah_transaksi": 1,
+  "total_pendapatan": 88000
+}
+```
+
+---
+
+### 8.5 Penjualan Per Metode Pembayaran
+
+#### URL
+
+`GET /admin/laporan.php?action=per_metode&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap transaksi berdasarkan metode pembayaran, seperti tunai dan QRIS, beserta persentase kontribusinya.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_metode&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `metode` | string | Metode pembayaran (`tunai` atau `qris`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+| `persen_transaksi` | number | Persentase jumlah transaksi |
+| `persen_pendapatan` | number | Persentase pendapatan |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "metode": "tunai",
+      "jumlah_transaksi": 1,
+      "total_pendapatan": 88000,
+      "persen_transaksi": 100,
+      "persen_pendapatan": 100
+    }
+  ]
+}
+```
+
+> Metode tanpa transaksi lunas tidak ditampilkan. Jika tidak ada transaksi lunas, `data` berupa array kosong.
+
+---
+
+### 8.6 Penjualan Per Kategori
+
+#### URL
+
+`GET /admin/laporan.php?action=per_kategori&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap penjualan berdasarkan kategori menu. Seluruh kategori tetap ditampilkan, termasuk kategori tanpa penjualan.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_kategori&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `kategori_id` | integer | ID kategori |
+| `kategori` | string | Nama kategori |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `pendapatan_menu` | integer | Total subtotal item sebelum pajak |
+| `persen_pendapatan` | number | Persentase pendapatan kategori terhadap total subtotal item |
+
+Contoh satu objek dalam array `data`:
+
+```json
+{
+  "kategori_id": 1,
+  "kategori": "Minuman",
+  "item_terjual": 3,
+  "pendapatan_menu": 80000,
+  "persen_pendapatan": 100
+}
+```
+
+---
+
+### 8.7 Dashboard Laporan
+
+#### URL
+
+`GET /admin/laporan.php?action=dashboard&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan seluruh jenis laporan penjualan dalam satu request. Direkomendasikan untuk pemuatan awal halaman dashboard laporan admin.
+
+Action `dashboard` digunakan secara otomatis jika parameter `action` tidak dikirim.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=dashboard&dari=2026-12-01&sampai=2026-12-05&limit=5" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.ringkasan` | object | Ringkasan penjualan (bagian 8.1) |
+| `data.harian` | array | Penjualan harian (bagian 8.2) |
+| `data.menu_terlaris` | array | Menu terlaris (bagian 8.3) |
+| `data.per_jam` | array | Penjualan per jam (bagian 8.4) |
+| `data.per_metode` | array | Penjualan per metode (bagian 8.5) |
+| `data.per_kategori` | array | Penjualan per kategori (bagian 8.6) |
+
+#### Contoh Integrasi Frontend
+
+```javascript
+async function ambilLaporan(dari, sampai) {
+    const params = new URLSearchParams({
+        action: 'dashboard',
+        dari: dari,
+        sampai: sampai,
+        limit: '5'
+    });
+
+    const response = await fetch(
+        `/public/api/admin/laporan.php?${params}`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+```
+
+---
+
+### 8.8 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Parameter tanggal kosong, format salah, tanggal tidak valid, rentang tanggal terbalik, rentang melebihi 366 hari, action tidak valid, limit tidak valid, atau kategori ID tidak valid |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role pengguna bukan admin |
+| `405` | HTTP method selain GET |
+| `500` | Kesalahan internal server |
+
+#### Contoh Respons Error (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Parameter dari dan sampai wajib diisi.",
+  "data": null
+}
+```
+
+#### Contoh Respons Error (405 Method Not Allowed)
+
+```json
+{
+  "success": false,
+  "message": "Method tidak diizinkan, gunakan GET.",
+  "data": null
+}
+```
+
+> Periode tanpa transaksi bukan merupakan error. Endpoint tetap mengembalikan HTTP `200` dengan nilai nol atau array kosong sesuai jenis laporan.
+
+---
+
+### 8.9 Pengujian API Laporan
+
+Automated test tersedia pada:
+
+- `tests/laporan_api_test.php`
+- `tests/laporan_model_test.php`
+
+Pengujian mencakup autentikasi, otorisasi role, action laporan, konsistensi respons, validasi parameter, HTTP method, dan filter laporan.
+
+Jalankan pengujian menggunakan database khusus `quickbrew_test`.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/laporan_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME
+```
+
+Dokumentasi teknis pengolahan data laporan tersedia pada [LAPORAN_MODEL.md](LAPORAN_MODEL.md).
