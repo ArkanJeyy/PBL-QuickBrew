@@ -33,6 +33,7 @@
       type: raw.type ? String(raw.type) : '',
       sugar: raw.sugar ? String(raw.sugar) : '',
       ice: raw.ice ? String(raw.ice) : '',
+      catatan: typeof raw.catatan === 'string' ? raw.catatan.trim() : '',
       addons: Array.isArray(raw.addons) ? raw.addons.map(function (a) {
         return { id: String(a.id), label: String(a.label), price: Number(a.price) || 0 };
       }) : [],
@@ -63,12 +64,13 @@
     document.dispatchEvent(new CustomEvent('cart:change', { detail: { items: items.slice() } }));
   };
 
-  /* Pesanan identik (menu + semua pilihan sama) digabung menjadi satu baris. */
+  /* Menu dengan pilihan dan catatan yang sama digabung menjadi satu baris. */
   var signature = function (item) {
-    return [
+    return JSON.stringify([
       item.id, item.size, item.type, item.sugar, item.ice,
-      item.addons.map(function (a) { return a.id; }).sort().join('+')
-    ].join('|');
+      item.addons.map(function (a) { return a.id; }).sort(),
+      item.catatan
+    ]);
   };
 
   var cart = {

@@ -12,9 +12,28 @@ final class MenuModel
     /** Kategori yang memakai pop-up kustomisasi (ukuran, gula, es, add-on). */
     private const CUSTOMIZABLE_CATEGORIES = ['minuman'];
 
-    private const SELECT = "SELECT m.id, m.nama_menu, m.harga, m.gambar, m.deskripsi, m.stok, k.nama_kategori
-                              FROM menu m
-                              JOIN kategori k ON k.id = m.kategori_id";
+    private const SELECT = "SELECT m.id,
+                                 m.nama_menu,
+                                 m.harga,
+                                 m.gambar,
+                                 m.deskripsi,
+                                 m.stok AS stok_jadi,
+                                 LEAST(m.stok, COALESCE(kap.maks_porsi_bahan, m.stok))::int AS stok,
+                                 k.nama_kategori
+                            FROM menu m
+                            JOIN kategori k ON k.id = m.kategori_id
+                            LEFT JOIN (
+                                SELECT r.menu_id,
+                                       MIN(
+                                           CASE
+                                               WHEN bb.aktif = FALSE THEN 0
+                                               ELSE FLOOR(bb.stok / r.takaran)::int
+                                           END
+                                       ) AS maks_porsi_bahan
+                                  FROM resep_menu r
+                                  JOIN bahan_baku bb ON bb.id = r.bahan_baku_id
+                                 GROUP BY r.menu_id
+                            ) kap ON kap.menu_id = m.id";
 
     /**
      * Data menu dari database untuk menghitung ulang harga & mengecek stok saat Checkout.
@@ -22,7 +41,7 @@ final class MenuModel
      * (PDOException diteruskan ke front controller).
      *
      * @param  int[] $ids
-     * @return array<int, array{id:int, name:string, price:int, stock:int, active:bool, customizable:bool}> kunci = id menu
+     * @return array<int, array{id:int, name:string, price:int, stock:int, finished_stock:int, active:bool, customizable:bool}> kunci = id menu
      */
     public static function findByIds(array $ids): array
     {
@@ -31,8 +50,30 @@ final class MenuModel
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $s = db()->prepare(
-            "SELECT m.id, m.nama_menu, m.harga, m.gambar, m.deskripsi, m.stok, m.aktif, k.nama_kategori
-\n               FROM menu m\r\n               JOIN kategori k ON k.id = m.kategori_id\r\n              WHERE m.id IN ($placeholders)"
+            "SELECT m.id,
+                    m.nama_menu,
+                    m.harga,
+                    m.gambar,
+                    m.deskripsi,
+                    m.stok AS stok_jadi,
+                    LEAST(m.stok, COALESCE(kap.maks_porsi_bahan, m.stok))::int AS stok,
+                    m.aktif,
+                    k.nama_kategori
+               FROM menu m
+               JOIN kategori k ON k.id = m.kategori_id
+               LEFT JOIN (
+                    SELECT r.menu_id,
+                           MIN(
+                               CASE
+                                   WHEN bb.aktif = FALSE THEN 0
+                                   ELSE FLOOR(bb.stok / r.takaran)::int
+                               END
+                           ) AS maks_porsi_bahan
+                      FROM resep_menu r
+                      JOIN bahan_baku bb ON bb.id = r.bahan_baku_id
+                     GROUP BY r.menu_id
+               ) kap ON kap.menu_id = m.id
+              WHERE m.id IN ($placeholders)"
         );
         $s->execute($ids);
 
@@ -79,7 +120,7 @@ final class MenuModel
                         GROUP BY d.menu_id
                  ) t ON t.menu_id = m.id
                  WHERE m.aktif
-                 ORDER BY COALESCE(t.terjual, 0) DESC, (m.stok > 0) DESC, k.id, m.id
+                 ORDER BY COALESCE(t.terjual, 0) DESC, (LEAST(m.stok, COALESCE(kap.maks_porsi_bahan, m.stok)) > 0) DESC, k.id, m.id
                  LIMIT ?");
             $s->bindValue(1, $limit, PDO::PARAM_INT);
             $s->execute();
@@ -149,22 +190,25 @@ final class MenuModel
 
     private static function map(array $row): array
     {
-        $category = slugify($row['nama_kategori']);
+        $category    = slugify($row['nama_kategori']);
+        $stokEfektif = (int) $row['stok'];
+        $stokJadi    = isset($row['stok_jadi']) ? (int) $row['stok_jadi'] : $stokEfektif;
+
         return [
-            'id'           => (int) $row['id'],
-            'name'         => $row['nama_menu'],
-            'price'        => (int) $row['harga'],
-            'description'  => (string) $row['deskripsi'],
-            'status'       => (int) $row['stok'] > 0 ? 'available' : 'soldout',
-            'stock'        => (int) $row['stok'],
-            'active'       => isset($row['aktif']) ? (bool) $row['aktif'] : true,
-            'category'     => $category,
-            'image'        => self::image($row['gambar'], $row['nama_menu']),
-            'dim'          => false,
-            'customizable' => in_array($category, self::CUSTOMIZABLE_CATEGORIES, true),
+            'id'             => (int) $row['id'],
+            'name'           => $row['nama_menu'],
+            'price'          => (int) $row['harga'],
+            'description'    => (string) $row['deskripsi'],
+            'status'         => $stokEfektif > 0 ? 'available' : 'soldout',
+            'stock'          => $stokEfektif,
+            'finished_stock' => $stokJadi,
+            'category'       => $category,
+            'image'          => self::image($row['gambar'], $row['nama_menu']),
+            'dim'            => false,
+            'customizable'   => in_array($category, self::CUSTOMIZABLE_CATEGORIES, true),
             // Dipakai Checkout (PemesananModel::price) untuk menolak menu nonaktif. Query all()/favorites()
             // sudah memfilter "WHERE m.aktif" dan data seed tidak punya kolom ini, jadi default true.
-            'active'       => (bool) ($row['aktif'] ?? true),
+            'active'         => (bool) ($row['aktif'] ?? true),
         ];
     }
 

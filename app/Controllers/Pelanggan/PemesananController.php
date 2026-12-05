@@ -219,8 +219,9 @@ final class PemesananController
                 'harga'     => (int) $item['harga'],
                 'jumlah'    => (int) $item['jumlah'],
                 'subtotal'  => (int) $item['subtotal'],
-                'catatan'   => $item['catatan'],
-                'options'   => $item['options'],
+                'catatan'      => $item['catatan'],
+                'catatan_item' => $item['catatan_item'] ?? null,
+                'options'      => $item['options'],
             ], $order['items']),
         ];
     }

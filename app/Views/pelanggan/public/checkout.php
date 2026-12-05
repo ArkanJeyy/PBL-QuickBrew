@@ -72,19 +72,20 @@ require __DIR__ . '/../component/cart-header.php';
         </div>
       </section>
 
-      <section class="checkout-card" aria-labelledby="customer-title">
-        <h2 class="checkout-card__title checkout-card__title--ruled" id="customer-title">Informasi Pemesan</h2>
+      <section class="checkout-card" aria-labelledby="customer-title" aria-describedby="customer-help">
+        <h2 class="checkout-card__title checkout-card__title--ruled" id="customer-title">Informasi Pemesan (Opsional)</h2>
+        <p class="checkout-customer-help" id="customer-help">Isi email untuk menerima invoice setelah pembayaran lunas. Jika diisi, nama Anda akan tercantum pada invoice.</p>
         <div class="field">
           <label class="field__label" for="checkout-nama">Nama</label>
           <input class="field__input" type="text" id="checkout-nama" name="nama" value="<?= e($old['nama']) ?>"
-                 placeholder="Masukkan nama" maxlength="100" autocomplete="name" required
+                 placeholder="Masukkan nama" maxlength="100" autocomplete="name"
                  <?= !empty($errors['nama']) ? 'aria-invalid="true" aria-describedby="error-nama"' : '' ?>>
 <?php $fieldError('nama'); ?>
         </div>
         <div class="field">
           <label class="field__label" for="checkout-email">Email</label>
           <input class="field__input" type="email" id="checkout-email" name="email" value="<?= e($old['email']) ?>"
-                 placeholder="Masukkan email" maxlength="150" autocomplete="email" inputmode="email" required
+                 placeholder="Masukkan email" maxlength="150" autocomplete="email" inputmode="email"
                  <?= !empty($errors['email']) ? 'aria-invalid="true" aria-describedby="error-email"' : '' ?>>
 <?php $fieldError('email'); ?>
         </div>
@@ -109,7 +110,7 @@ require __DIR__ . '/../component/cart-header.php';
           <label for="checkout-catatan">Catatan</label>
         </h2>
         <textarea class="field__input field__input--area" id="checkout-catatan" name="catatan" rows="4" maxlength="<?= (int) $noteMax ?>"
-                  placeholder="Tambahkan catatan..."
+                  placeholder="contoh: minta tisu atau tambah sedotan"
                   <?= !empty($errors['catatan']) ? 'aria-invalid="true" aria-describedby="error-catatan"' : '' ?>><?= e($old['catatan']) ?></textarea>
 <?php $fieldError('catatan'); ?>
       </section>
@@ -179,6 +180,7 @@ require __DIR__ . '/../component/cart-header.php';
         </div>
         <p class="checkout-item__meta" data-variants></p>
         <p class="checkout-item__meta" data-addons></p>
+        <p class="checkout-item__meta checkout-item__note" data-item-note></p>
       </li>
     </template>
 <?php endif; ?>

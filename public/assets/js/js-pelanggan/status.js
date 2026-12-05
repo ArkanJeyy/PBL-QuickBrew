@@ -24,6 +24,7 @@
   var estimateEl = main.querySelector('[data-status-estimate]');
   var estimateValueEl = main.querySelector('[data-status-estimate-value]');
   var actionEls = main.querySelectorAll('[data-status-action]');
+  var invoiceAction = main.querySelector('[data-status-invoice]');
 
   var timer = null;
   var loading = false;
@@ -46,7 +47,8 @@
     timeEl.hidden = !step.time;
   };
 
-  var render = function (view) {
+  var render = function (data) {
+    var view = data.view;
     var newState = STATES.indexOf(view.state) !== -1 ? view.state : state;
 
     STATES.forEach(function (s) { card.classList.toggle('status-card--' + s, s === newState); });
@@ -67,6 +69,9 @@
     Array.prototype.forEach.call(actionEls, function (el) {
       el.hidden = el.getAttribute('data-status-action') !== action;
     });
+    var invoiceReady = data.status_pembayaran === 'paid';
+    if (invoiceAction) invoiceAction.hidden = !invoiceReady;
+    main.classList.toggle('status-main--paid', invoiceReady);
 
     state = newState;
     main.setAttribute('data-status-state', state);
@@ -95,7 +100,7 @@
         return res.ok ? res.json() : null; // 429 / 5xx: coba lagi di siklus berikutnya
       })
       .then(function (body) {
-        if (body && body.success && body.data && body.data.view) render(body.data.view);
+        if (body && body.success && body.data && body.data.view) render(body.data);
       })
       .catch(function () { /* jaringan putus: coba lagi di siklus berikutnya */ })
       .then(function () {

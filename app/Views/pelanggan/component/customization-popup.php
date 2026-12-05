@@ -36,7 +36,7 @@ function render_customization_popup(array $options): void
           <button type="button" class="sheet__back" data-popup-close aria-label="Kembali ke menu">
             <img src="<?= e(asset('images/icons/icon-arrow-back.svg')) ?>" alt="">
           </button>
-          <h2 class="sheet__title" id="popup-title">Custom</h2>
+          <h2 class="sheet__title" id="popup-title">Kustomisasi</h2>
         </div>
 
         <div class="product">
@@ -67,6 +67,14 @@ function render_customization_popup(array $options): void
             </div>
           </section>
         </div>
+
+        <section class="note-card cust-note-card" aria-labelledby="cust-note-title">
+          <h3 class="note-card__title" id="cust-note-title">
+            <label for="cust-item-note">Catatan item (opsional)</label>
+          </h3>
+          <textarea class="field__input field__input--area" id="cust-item-note" rows="4" maxlength="150"
+                    placeholder="Contoh: es dipisah" data-popup-note></textarea>
+        </section>
       </div>
 
       <div class="sheet__footer">

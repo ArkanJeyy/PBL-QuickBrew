@@ -13,6 +13,7 @@
  *   $brandTable      string|null  Nomor meja di kanan header merek (opsional).
  */
 require_once __DIR__ . '/../pelanggan/component/table-badge.php';
+require_once __DIR__ . '/../pelanggan/component/invoice-shortcuts.php';
 
 $pageTitle       = $pageTitle ?? APP_NAME;
 $assetGroup      = $assetGroup ?? 'pelanggan';
@@ -22,6 +23,12 @@ $pageClass       = $pageClass ?? '';
 $withBrandHeader = $withBrandHeader ?? true;
 $brandCta        = $brandCta ?? null;
 $brandTable      = $brandTable ?? null;
+$invoiceOrderIds = $assetGroup === 'pelanggan' && class_exists('CheckoutService', false)
+    ? CheckoutService::pesananSayaIds()
+    : [];
+if ($invoiceOrderIds) {
+    $pageScripts[] = 'invoice-shortcuts';
+}
 
 $cssDir = 'css/css-' . $assetGroup . '/';
 $jsDir  = 'js/js-' . $assetGroup . '/';
@@ -58,7 +65,7 @@ $jsDir  = 'js/js-' . $assetGroup . '/';
       </span>
       <span class="brand__name"><?= e(APP_NAME) ?></span>
     </a>
-<?php render_table_badge($brandTable); ?>
+<?php render_header_order_actions($brandTable, $invoiceOrderIds); ?>
 <?php if ($brandCta): ?>
     <a class="btn" href="<?= e($brandCta['href']) ?>"><?= e($brandCta['label']) ?></a>
 <?php endif; ?>

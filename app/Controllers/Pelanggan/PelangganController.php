@@ -259,6 +259,16 @@ final class PelangganController
             }
         }
 
+        if ($order && (string) ($order['status_pemesanan'] ?? '') === 'menunggu_pembayaran') {
+            $resHabis = $this->batalkanJikaStokHabis($order);
+            if ($resHabis['dibatalkan']) {
+                unset($_SESSION['pesanan_baru']);
+                $this->redirectTo(url('status', ['id' => $id, 't' => tok($id), 'alasan' => 'stok_habis']));
+                return;
+            }
+            $order = $resHabis['order'];
+        }
+
         // Siapkan SVG inline & data URI dari qr_string; bila gagal, gunakan qr_url sebagai cadangan <img>
         $qrSvg          = null;
         $qrImgSrc       = null;
@@ -346,7 +356,36 @@ final class PelangganController
             'estimate'     => PemesananModel::ESTIMATE_TEXT,
             'tableNumber'  => $this->tableNumber(),
             'statusApiUrl' => BASE_URL . '/api/pelanggan/status.php', // dipolling status.js
+            'stokHabis'    => (($_GET['alasan'] ?? '') === 'stok_habis'),
         ]);
+    }
+
+    /**
+     * Cek ketersediaan stok jadi & bahan untuk pesanan menunggu_pembayaran;
+     * bila habis, batalkan otomatis (termasuk /cancel ke Midtrans bila QRIS).
+     *
+     * @return array{order:array, dibatalkan:bool}
+     */
+    private function batalkanJikaStokHabis(array $order): array
+    {
+        $id = (int) ($order['id'] ?? 0);
+        if ($id <= 0 || (string) ($order['status_pemesanan'] ?? '') !== 'menunggu_pembayaran') {
+            return ['order' => $order, 'dibatalkan' => false];
+        }
+
+        $cek = PemesananModel::cekKetersediaanStokPesanan($id);
+        if ($cek['tersedia']) {
+            return ['order' => $order, 'dibatalkan' => false];
+        }
+
+        $service = $this->pembayaranService ??= new PembayaranService();
+        $hasil   = PemesananModel::ubahStatus($id, 'batal', null, $service);
+        $updated = PemesananModel::find($id) ?? $order;
+
+        return [
+            'order'      => $updated,
+            'dibatalkan' => ($hasil === 'ok' || (string) ($updated['status_pemesanan'] ?? '') === 'batal'),
+        ];
     }
 
     /**
@@ -411,20 +450,33 @@ final class PelangganController
             }
         }
 
+        $dibatalkanStokHabis = false;
+        if ((string) ($order['status_pemesanan'] ?? '') === 'menunggu_pembayaran') {
+            $resHabis = $this->batalkanJikaStokHabis($order);
+            $order = $resHabis['order'];
+            $dibatalkanStokHabis = $resHabis['dibatalkan'];
+        }
+
         $statusView = PemesananModel::statusView($order);
+        $data = [
+            'id'          => $id,
+            'nomor'       => (string) $order['number'],
+            'status'      => (string) $order['status_pemesanan'],
+            'label'       => (string) $statusView['title'],
+            'lunas'       => PemesananModel::isPaid($order),
+            'metode'      => (string) ($order['metode_pembayaran'] ?? ''),
+            'kedaluwarsa' => (string) ($order['deadline'] ?? ''),
+            'diperbarui'  => (string) ($order['diperbarui_pada'] ?? $order['waktu_pemesanan'] ?? ''),
+            'stok_habis'  => $dibatalkanStokHabis,
+        ];
+        if ($dibatalkanStokHabis) {
+            $data['pesan'] = 'Maaf, stok menu atau bahan yang Anda pesan baru saja habis. Silakan pesan menu lain.';
+        }
+
         http_response_code(200);
         echo json_encode([
             'ok'   => true,
-            'data' => [
-                'id'          => $id,
-                'nomor'       => (string) $order['number'],
-                'status'      => (string) $order['status_pemesanan'],
-                'label'       => (string) $statusView['title'],
-                'lunas'       => PemesananModel::isPaid($order),
-                'metode'      => (string) ($order['metode_pembayaran'] ?? ''),
-                'kedaluwarsa' => (string) ($order['deadline'] ?? ''),
-                'diperbarui'  => (string) ($order['diperbarui_pada'] ?? $order['waktu_pemesanan'] ?? ''),
-            ],
+            'data' => $data,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 

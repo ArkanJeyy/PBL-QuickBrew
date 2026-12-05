@@ -24,6 +24,7 @@
   var popupName = popup.querySelector('[data-popup-name]');
   var popupDesc = popup.querySelector('[data-popup-desc]');
   var popupPrice = popup.querySelector('[data-popup-price]');
+  var popupNote = popup.querySelector('[data-popup-note]');
   var qtyEl = popup.querySelector('[data-popup-qty]');
   var totalEl = popup.querySelector('[data-popup-total]');
   var submitBtn = popup.querySelector('[data-popup-submit]');
@@ -72,6 +73,7 @@
   var fillOptions = function (line) {
     radios().forEach(function (radio) { radio.checked = radio.defaultChecked; });
     addonBoxes().forEach(function (box) { box.checked = false; });
+    popupNote.value = line ? line.catatan || '' : '';
     if (!line) return;
 
     ['size', 'type', 'sugar', 'ice'].forEach(function (name) {
@@ -150,6 +152,7 @@
       type: selectedValue('type'),
       sugar: selectedValue('sugar'),
       ice: selectedValue('ice'),
+      catatan: popupNote.value.trim(),
       addons: checkedAddons().map(function (box) {
         return {
           id: box.value,
@@ -177,7 +180,7 @@
     }
     if (event.key !== 'Tab') return;
     // Jaga fokus tetap di dalam pop-up (lewati elemen yang tidak terlihat)
-    var focusable = Array.prototype.filter.call(popup.querySelectorAll('button, input'), function (el) {
+    var focusable = Array.prototype.filter.call(popup.querySelectorAll('button, input, textarea'), function (el) {
       return el.offsetParent !== null;
     });
     var first = focusable[0];

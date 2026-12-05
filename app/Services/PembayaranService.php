@@ -1,4 +1,5 @@
 <?php
+require_once APP_ROOT . '/app/Models/ResepMenuModel.php';
 require_once APP_ROOT . '/app/Services/InvoiceEmailService.php';
 
 /**
@@ -98,6 +99,10 @@ final class PembayaranService
     public function buatQris(array $pesanan, array $detail): array
     {
         [$orderId, $items, $grossAmount] = $this->siapkanTransaksi($pesanan, $detail);
+        $customerDetails = array_filter([
+            'first_name' => self::potong((string) ($pesanan['nama_pelanggan'] ?? ''), 50),
+            'email'      => (string) ($pesanan['email_pelanggan'] ?? ''),
+        ], static fn (string $v): bool => $v !== '');
 
         // Payload Core API QRIS sesuai dokumentasi resmi Midtrans (POST /v2/charge)
         $payload = [
@@ -107,10 +112,6 @@ final class PembayaranService
                 'gross_amount' => $grossAmount,
             ],
             'item_details'     => $items,
-            'customer_details' => array_filter([
-                'first_name' => self::potong((string) ($pesanan['nama_pelanggan'] ?? ''), 50),
-                'email'      => (string) ($pesanan['email_pelanggan'] ?? ''),
-            ], static fn (string $v): bool => $v !== ''),
             'qris' => [
                 'acquirer' => 'gopay',
             ],
@@ -119,6 +120,9 @@ final class PembayaranService
                 'unit'            => 'minute',
             ],
         ];
+        if ($customerDetails !== []) {
+            $payload['customer_details'] = $customerDetails;
+        }
 
         try {
             ['data' => $response] = $this->request('POST', $this->apiUrl() . '/charge', $payload);
@@ -614,6 +618,74 @@ final class PembayaranService
                 }
 
                 $stmtUpdateStok->execute([$stokBaru, $menuId]);
+            }
+
+            // Kurangi stok bahan baku mentah sesuai resep dasar (ukuran L) + add-on yang dipilih
+            $stmtDetailLines = $db->prepare("
+                SELECT d.menu_id, d.jumlah, d.catatan, mn.nama_menu
+                  FROM detail_pemesanan d
+                  JOIN menu mn ON mn.id = d.menu_id
+                 WHERE d.pemesanan_id = ?
+                 ORDER BY d.id ASC
+            ");
+            $stmtDetailLines->execute([$pemesananId]);
+            $detailLines = $stmtDetailLines->fetchAll(PDO::FETCH_ASSOC);
+
+            $agregatBahan   = ResepMenuModel::hitungKebutuhanPesanan($detailLines);
+            $kebutuhanBahan = $agregatBahan['kebutuhan']; // terurut menaik per bahan_baku_id (anti-deadlock)
+
+            if ($kebutuhanBahan !== []) {
+                $stmtLockBahan = $db->prepare("SELECT id, nama_bahan, satuan, stok FROM bahan_baku WHERE id = ? FOR UPDATE");
+                $stmtUpdBahan  = $db->prepare("UPDATE bahan_baku SET stok = ? WHERE id = ?");
+                $stmtMutasi    = $db->prepare("
+                    INSERT INTO mutasi_stok_bahan
+                        (bahan_baku_id, jenis, perubahan, stok_sebelum, stok_sesudah, pemesanan_id, pengguna_id, catatan)
+                    VALUES (?, 'keluar_penjualan', ?, ?, ?, ?, ?, ?)
+                ");
+                $nomorPesanan = '#A' . str_pad((string) $pemesananId, 4, '0', STR_PAD_LEFT);
+
+                foreach ($kebutuhanBahan as $bahanId => $jumlahButuh) {
+                    $stmtLockBahan->execute([$bahanId]);
+                    $bahanRow = $stmtLockBahan->fetch(PDO::FETCH_ASSOC);
+                    if (!$bahanRow) {
+                        continue;
+                    }
+
+                    $stokSebelum = round((float) $bahanRow['stok'], 2);
+                    if ((int) round($stokSebelum * 100) < (int) round($jumlahButuh * 100)) {
+                        $stokSesudah   = 0.0;
+                        $catatanMutasi = sprintf(
+                            'Stok bahan kurang saat pelunasan %s (butuh %.2f %s, tersedia %.2f %s)',
+                            $nomorPesanan,
+                            $jumlahButuh,
+                            (string) $bahanRow['satuan'],
+                            $stokSebelum,
+                            (string) $bahanRow['satuan']
+                        );
+                        error_log(sprintf(
+                            '[QuickBrew Pembayaran] Bahan #%d (%s) kurang saat pelunasan pemesanan_id=%d (%s). Stok diset menjadi 0.',
+                            $bahanId,
+                            (string) $bahanRow['nama_bahan'],
+                            $pemesananId,
+                            $catatanMutasi
+                        ));
+                    } else {
+                        $stokSesudah   = round($stokSebelum - $jumlahButuh, 2);
+                        $catatanMutasi = 'Pemakaian pesanan ' . $nomorPesanan;
+                    }
+
+                    $perubahan = round($stokSesudah - $stokSebelum, 2);
+                    $stmtUpdBahan->execute([number_format($stokSesudah, 2, '.', ''), $bahanId]);
+                    $stmtMutasi->execute([
+                        $bahanId,
+                        number_format($perubahan, 2, '.', ''),
+                        number_format($stokSebelum, 2, '.', ''),
+                        number_format($stokSesudah, 2, '.', ''),
+                        $pemesananId,
+                        $penggunaId,
+                        text_cut($catatanMutasi, 255),
+                    ]);
+                }
             }
 
             // Pesanan yang sudah lunas langsung berstatus 'diproses'

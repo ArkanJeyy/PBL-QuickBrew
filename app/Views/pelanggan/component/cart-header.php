@@ -18,5 +18,5 @@ $backLabel   = $backLabel ?? 'Kembali ke menu';
       <img src="<?= e(asset('images/icons/icon-arrow-back.svg')) ?>" alt="">
     </a>
     <h1 class="cart-header__title"><?= e($headerTitle) ?></h1>
-<?php render_table_badge($tableNumber ?? null); ?>
+<?php render_header_order_actions($tableNumber ?? null, $invoiceOrderIds); ?>
   </header>
