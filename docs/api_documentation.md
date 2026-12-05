@@ -1651,3 +1651,664 @@ Remove-Item Env:DB_NAME
 ```
 
 Dokumentasi teknis pengolahan data laporan tersedia pada [LAPORAN_MODEL.md](LAPORAN_MODEL.md).
+
+---
+
+## 9. Endpoint Bahan Baku dan Restok (Kasir & Admin)
+
+### Autentikasi
+
+Endpoint hanya dapat diakses oleh staf dengan role `kasir` atau `admin`
+yang memiliki session login aktif.
+
+Request POST dan PATCH wajib menyertakan header:
+
+- `Content-Type: application/json`
+- `X-CSRF-Token: <token_csrf>`
+
+Token CSRF diperoleh melalui action `dashboard` dan harus digunakan
+dengan session login yang sama.
+
+### URL
+
+`/kasir/bahan.php`
+
+Contoh base URL lokal:
+
+`http://localhost:8000/public/api/kasir/bahan.php`
+
+### Deskripsi
+
+Endpoint untuk mengelola master bahan baku, memantau ketersediaan stok,
+melakukan restok, dan melihat riwayat mutasi stok.
+
+### Daftar Action
+
+| Method | Action | Keterangan |
+|--------|--------|------------|
+| GET | `dashboard` | Mengambil seluruh data dashboard |
+| GET | `list` | Mengambil daftar bahan baku |
+| GET | `show` | Mengambil detail bahan baku |
+| GET | `ringkasan` | Mengambil ringkasan status stok |
+| GET | `mutasi` | Mengambil riwayat mutasi stok |
+| POST | `create` | Menambahkan bahan baku |
+| PATCH | `update` | Memperbarui metadata bahan baku |
+| POST | `restok` | Menambahkan stok bahan baku |
+
+Action default:
+
+- GET: `dashboard`
+- POST: `create`
+- PATCH: `update`
+
+### Ketentuan Batas Restok Harian
+
+Batas restok berlaku untuk setiap bahan baku berdasarkan satuannya.
+
+| Satuan | Batas Restok per Hari |
+|--------|----------------------|
+| `gram` | 5000 |
+| `ml` | 5000 |
+| `pcs` | 200 |
+| `loyang` | 10 |
+
+Ketentuan:
+
+- Kuota dihitung berdasarkan akumulasi mutasi stok masuk pada hari berjalan.
+- Perhitungan tanggal menggunakan zona waktu Asia/Jakarta (WIB).
+- Stok awal bahan baku baru termasuk dalam kuota restok harian.
+- Kuota kembali penuh pada pergantian tanggal.
+- Sisa kuota tidak diakumulasikan ke hari berikutnya.
+- Batas restok harian bukan batas maksimum penyimpanan stok.
+- Pengurangan stok akibat penjualan tidak mengembalikan kuota restok.
+- Mutasi opname dan koreksi tidak dihitung sebagai restok.
+- Satuan bahan baku yang sudah terdaftar tidak dapat diubah.
+- Stok tidak dapat diubah langsung melalui action update.
+- Restok yang melebihi sisa kuota ditolak dengan HTTP 400.
+- Perubahan stok dan pencatatan mutasi dilakukan dalam satu transaksi.
+- Penguncian baris bahan baku menggunakan SELECT FOR UPDATE.
+
+### Struktur Data Bahan Baku
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `id` | integer | ID bahan baku |
+| `nama_bahan` | string | Nama bahan baku |
+| `satuan` | string | gram, ml, pcs, atau loyang |
+| `stok` | number | Stok saat ini |
+| `stok_minimum` | number | Batas minimum stok |
+| `aktif` | boolean | Status aktif bahan baku |
+| `status` | string | tersedia, menipis, atau habis |
+| `diperbarui_pada` | string | Waktu pembaruan terakhir |
+| `batas_restok_harian` | number | Batas restok berdasarkan satuan |
+| `restok_hari_ini` | number | Total stok masuk hari ini |
+| `sisa_restok_harian` | number | Sisa kuota restok hari ini |
+
+Ketentuan status stok:
+
+- `tersedia`: bahan aktif dan stok lebih besar dari stok minimum.
+- `menipis`: bahan aktif, stok lebih besar dari nol, dan stok kurang
+  dari atau sama dengan stok minimum.
+- `habis`: stok nol atau bahan tidak aktif.
+
+---
+
+### 9.1 Dashboard Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=dashboard`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `hanya_aktif` | boolean | Tidak | Filter daftar bahan aktif, default false |
+| `limit` | integer | Tidak | Jumlah mutasi terbaru, 1-200, default 50 |
+
+Parameter hanya_aktif menerima nilai true, false, 1, atau 0.
+
+Filter hanya_aktif hanya memengaruhi daftar bahan baku,
+bukan ringkasan dan riwayat mutasi.
+
+#### Struktur Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.bahan_baku` | array | Daftar bahan baku |
+| `data.ringkasan` | object | Ringkasan status stok |
+| `data.mutasi` | array | Riwayat mutasi terbaru |
+| `data.csrf_token` | string | Token CSRF untuk POST dan PATCH |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Dashboard bahan baku berhasil diambil.",
+  "data": {
+    "bahan_baku": [
+      {
+        "id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "stok_minimum": 200,
+        "aktif": true,
+        "status": "tersedia",
+        "diperbarui_pada": "2026-12-05 10:00:00",
+        "batas_restok_harian": 5000,
+        "restok_hari_ini": 0,
+        "sisa_restok_harian": 5000
+      }
+    ],
+    "ringkasan": {
+      "total": 1,
+      "tersedia": 1,
+      "menipis": 0,
+      "habis": 0
+    },
+    "mutasi": [],
+    "csrf_token": "<token_csrf>"
+  }
+}
+```
+
+Contoh di atas menggunakan data ilustrasi.
+
+---
+
+### 9.2 Daftar Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=list`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `hanya_aktif` | boolean | Tidak | Filter bahan aktif, default false |
+
+#### Contoh Request
+
+```text
+GET /kasir/bahan.php?action=list&hanya_aktif=true
+```
+
+#### Respons Berhasil (200 OK)
+
+Field `data` berisi array bahan baku yang diurutkan berdasarkan nama.
+
+---
+
+### 9.3 Detail Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=show&id={id}`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `id` | integer | Ya | ID bahan baku |
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail bahan baku berhasil diambil.",
+  "data": {
+    "id": 1,
+    "nama_bahan": "Espresso Beans",
+    "satuan": "gram",
+    "stok": 3000,
+    "stok_minimum": 200,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 10:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 0,
+    "sisa_restok_harian": 5000
+  }
+}
+```
+
+Jika bahan baku tidak ditemukan, endpoint mengembalikan HTTP 404.
+
+---
+
+### 9.4 Ringkasan Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=ringkasan`
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Ringkasan bahan baku berhasil diambil.",
+  "data": {
+    "total": 27,
+    "tersedia": 25,
+    "menipis": 1,
+    "habis": 1
+  }
+}
+```
+
+Ringkasan mencakup seluruh bahan baku, termasuk bahan tidak aktif.
+
+---
+
+### 9.5 Riwayat Mutasi Stok
+
+#### URL
+
+`GET /kasir/bahan.php?action=mutasi`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `id` | integer | Tidak | Filter ID bahan baku |
+| `limit` | integer | Tidak | Jumlah data, 1-200, default 50 |
+
+#### Contoh Request
+
+```text
+GET /kasir/bahan.php?action=mutasi&id=1&limit=10
+```
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Riwayat mutasi berhasil diambil.",
+  "data": [
+    {
+      "id": 1,
+      "bahan_baku_id": 1,
+      "nama_bahan": "Espresso Beans",
+      "satuan": "gram",
+      "jenis": "masuk",
+      "perubahan": 1000,
+      "stok_sebelum": 3000,
+      "stok_sesudah": 4000,
+      "pemesanan_id": null,
+      "stok_opname_id": null,
+      "pengguna_id": 1,
+      "nama_pengguna": "Admin",
+      "catatan": "Restok bahan masuk",
+      "waktu": "2026-12-05 10:00:00"
+    }
+  ]
+}
+```
+
+Jenis mutasi:
+
+- `masuk`
+- `keluar_penjualan`
+- `opname`
+- `koreksi`
+- `rusak`
+
+Riwayat diurutkan dari mutasi terbaru.
+
+---
+
+### 9.6 Tambah Bahan Baku
+
+#### URL
+
+`POST /kasir/bahan.php?action=create`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `nama_bahan` | string | Ya | Nama unik, maksimal 120 karakter |
+| `satuan` | string | Ya | gram, ml, pcs, atau loyang |
+| `stok` | number | Tidak | Stok awal, default 0 |
+| `stok_minimum` | number | Tidak | Batas minimum, default 0 |
+| `aktif` | boolean | Tidak | Status aktif, default true |
+
+Stok awal dan stok minimum tidak boleh negatif.
+Nilai stok maksimal memiliki dua angka desimal.
+
+#### Contoh Request Body
+
+```json
+{
+  "nama_bahan": "Bubuk Cokelat",
+  "satuan": "gram",
+  "stok": 1000,
+  "stok_minimum": 200,
+  "aktif": true
+}
+```
+
+#### Contoh Respons (201 Created)
+
+```json
+{
+  "success": true,
+  "message": "Bahan baku berhasil ditambahkan.",
+  "data": {
+    "id": 28,
+    "nama_bahan": "Bubuk Cokelat",
+    "satuan": "gram",
+    "stok": 1000,
+    "stok_minimum": 200,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 10:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 1000,
+    "sisa_restok_harian": 4000
+  }
+}
+```
+
+Stok awal positif dicatat sebagai mutasi masuk.
+Nama bahan baku duplikat ditolak dengan HTTP 409.
+
+---
+
+### 9.7 Perbarui Metadata Bahan Baku
+
+#### URL
+
+`PATCH /kasir/bahan.php?action=update&id={id}`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `nama_bahan` | string | Tidak | Nama unik, maksimal 120 karakter |
+| `stok_minimum` | number | Tidak | Batas minimum stok |
+| `aktif` | boolean | Tidak | Status aktif bahan baku |
+
+Minimal satu field metadata harus dikirimkan.
+
+Field satuan dapat dikirimkan jika nilainya sama dengan satuan
+yang sudah tersimpan. Perubahan satuan tidak diizinkan.
+
+Field stok tidak boleh dikirimkan melalui action update.
+
+#### Contoh Request Body
+
+```json
+{
+  "nama_bahan": "Bubuk Cokelat Premium",
+  "stok_minimum": 300
+}
+```
+
+#### Respons Berhasil (200 OK)
+
+Field `data` berisi objek bahan baku terbaru.
+
+Pesan respons:
+
+`Bahan baku berhasil diperbarui.`
+
+---
+
+### 9.8 Restok Bahan Baku
+
+#### URL
+
+`POST /kasir/bahan.php?action=restok&id={id}`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `jumlah_tambah` | number | Ya | Lebih besar dari nol, maksimal dua desimal |
+| `catatan` | string | Tidak | Maksimal 255 karakter, boleh null |
+
+#### Contoh Request Body
+
+```json
+{
+  "jumlah_tambah": 2500,
+  "catatan": "Restok bahan dari supplier"
+}
+```
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Restok bahan baku berhasil.",
+  "data": {
+    "id": 28,
+    "nama_bahan": "Bubuk Cokelat Premium",
+    "satuan": "gram",
+    "stok": 3500,
+    "stok_minimum": 300,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 11:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 3500,
+    "sisa_restok_harian": 1500
+  }
+}
+```
+
+#### Contoh Restok Melebihi Kuota (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Restok melebihi batas harian. Batas: 5000.00 gram, restok hari ini: 3500.00 gram, sisa kuota: 1500.00 gram.",
+  "data": null
+}
+```
+
+Request restok yang ditolak karena kuota tidak mencukupi
+tidak mengubah stok dan tidak menghasilkan mutasi baru.
+
+Setiap request restok yang berhasil merupakan transaksi baru.
+Frontend tidak boleh mengirim ulang request secara otomatis
+tanpa memastikan hasil transaksi sebelumnya.
+
+---
+
+### 9.9 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Action, parameter, JSON, satuan, atau nilai input tidak valid; kuota restok tidak mencukupi |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role tidak diizinkan atau token CSRF tidak valid |
+| `404` | Bahan baku tidak ditemukan |
+| `405` | HTTP method tidak diizinkan atau method tidak sesuai dengan action perubahan data |
+| `409` | Nama bahan baku sudah digunakan |
+| `415` | Content-Type bukan application/json pada POST/PATCH |
+| `500` | Kesalahan internal server |
+
+#### Contoh Respons Error CSRF (403 Forbidden)
+
+```json
+{
+  "success": false,
+  "message": "Token CSRF tidak valid atau tidak tersedia.",
+  "data": null
+}
+```
+
+#### Contoh Respons Error Duplikat (409 Conflict)
+
+```json
+{
+  "success": false,
+  "message": "Nama bahan baku sudah digunakan.",
+  "data": null
+}
+```
+
+---
+
+### 9.10 Contoh Integrasi Frontend
+
+```javascript
+const bahanApi = '/public/api/kasir/bahan.php';
+
+let csrfToken = null;
+
+async function ambilDashboardBahan() {
+    const response = await fetch(
+        `${bahanApi}?action=dashboard`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    csrfToken = result.data.csrf_token;
+
+    return result.data;
+}
+
+async function requestBahan(action, method, body, id = null) {
+    if (!csrfToken) {
+        await ambilDashboardBahan();
+    }
+
+    const params = new URLSearchParams({ action });
+
+    if (id !== null) {
+        params.set('id', String(id));
+    }
+
+    const response = await fetch(
+        `${bahanApi}?${params}`,
+        {
+            method,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify(body)
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+// Tambah bahan baku.
+async function tambahBahan(data) {
+    return requestBahan('create', 'POST', data);
+}
+
+// Perbarui metadata bahan baku.
+async function updateBahan(id, data) {
+    return requestBahan('update', 'PATCH', data, id);
+}
+
+// Restok bahan baku.
+async function restokBahan(id, jumlah, catatan = null) {
+    return requestBahan(
+        'restok',
+        'POST',
+        {
+            jumlah_tambah: jumlah,
+            catatan
+        },
+        id
+    );
+}
+```
+
+Frontend disarankan menampilkan informasi:
+
+- Stok bahan baku saat ini.
+- Status ketersediaan bahan baku.
+- Batas restok harian.
+- Total restok hari ini.
+- Sisa kuota restok harian.
+- Pesan validasi dari backend.
+
+Jika sisa kuota nol, tombol restok dapat dinonaktifkan sampai
+kuota tersedia kembali.
+
+Informasi kuota perlu diperbarui setelah create atau restok.
+Validasi backend tetap menjadi sumber keputusan akhir karena
+kuota dapat berubah akibat transaksi staf lain.
+
+---
+
+### 9.11 Pengujian API Bahan Baku
+
+Automated test tersedia pada:
+
+- `tests/bahan_baku_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup:
+
+- Autentikasi dan otorisasi.
+- Validasi satuan bahan baku.
+- Pembuatan bahan baku dan stok awal.
+- Perubahan metadata.
+- Akumulasi batas restok harian.
+- Integritas riwayat mutasi.
+- Endpoint GET.
+- Validasi parameter dan HTTP method.
+- Validasi token CSRF.
+- Simulasi pergantian tanggal.
+
+Jalankan pengujian menggunakan database khusus quickbrew_test.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/bahan_baku_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME
+```
+
+Hasil pengujian lokal (5 Desember 2026):
+
+| Pengujian | Lulus | Gagal |
+|-----------|-------|-------|
+| API Bahan Baku | 65 | 0 |
+| Regression Testing | 389 | 0 |
+
+Regression testing mencakup 14 file pengujian dengan durasi
+69,97 detik pada PHP 8.2.12.
+
+Pengujian request POST dan PATCH dengan JSON valid juga dilakukan
+secara manual melalui Postman. Pengujian konkurensi dengan dua
+koneksi database terpisah belum tercakup.
+
+Dokumentasi teknis model bahan baku dan stok opname tersedia pada
+[STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
