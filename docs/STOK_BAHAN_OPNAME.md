@@ -72,10 +72,10 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
 ## 4. Panduan untuk Rekan API & Front-End
 
 - **Guard Akses (`kasir` dan `admin`):** gunakan `wajib_role_api(['kasir', 'admin'])` pada seluruh endpoint API stok/resep/opname, dan `wajib_staf(['kasir', 'admin'])` pada route web.
-- **Usulan Endpoint API (`public/api/Kasir/`):**
-  1. `GET|POST /api/Kasir/bahan.php` — daftar bahan (`all()` + `ringkasan()` + `mutasiTerbaru()`), tambah/edit master, dan aksi `restok` / `koreksi`.
-  2. `GET|PUT /api/Kasir/resep.php?menu_id=...` — baca & simpan `resep_menu` dan `resep_addon`.
-  3. `GET|POST /api/Kasir/opname.php` — daftar sesi opname, buat draft (`buatDraft`), simpan hitung fisik (`simpanHitungFisik`), batalkan, dan finalisasi (`selesaikan`).
+- **Usulan Endpoint API (`public/api/kasir/`):**
+  1. `GET|POST /api/kasir/bahan.php` — daftar bahan (`all()` + `ringkasan()` + `mutasiTerbaru()`), tambah/edit master, dan aksi `restok` / `koreksi`.
+  2. `GET|PUT /api/kasir/resep.php?menu_id=...` — baca & simpan `resep_menu` dan `resep_addon`.
+  3. `GET|POST /api/kasir/opname.php` — daftar sesi opname, buat draft (`buatDraft`), simpan hitung fisik (`simpanHitungFisik`), batalkan, dan finalisasi (`selesaikan`).
 - **Front-End Pelanggan (`pembayaran.js` / `status.php`):**
   - Jika respons `?page=status-json` memuat `data.stok_habis === true` (atau URL status membawa `?alasan=stok_habis`), sembunyikan QRIS dan tampilkan `data.pesan` (*"Maaf, stok menu atau bahan yang Anda pesan baru saja habis. Silakan pesan menu lain."*) beserta tombol kembali ke `?page=menu`.
 - **Front-End Kasir (`app/Views/kasir/stok.php`):**
