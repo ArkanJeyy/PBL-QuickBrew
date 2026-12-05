@@ -12,6 +12,53 @@ final class BahanBakuModel
         'rusak',
     ];
 
+    public const BATAS_RESTOK_HARIAN = [
+        'gram'   => 5000.00,
+        'ml'     => 5000.00,
+        'pcs'    => 200.00,
+        'loyang' => 10.00,
+    ];
+
+    public static function batasRestokHarian(string $satuan): float
+    {
+        $satuan = strtolower(trim($satuan));
+
+        if (!array_key_exists($satuan, self::BATAS_RESTOK_HARIAN)) {
+            throw new InvalidArgumentException(
+                'Satuan bahan baku harus gram, ml, pcs, atau loyang.'
+            );
+        }
+
+        return self::BATAS_RESTOK_HARIAN[$satuan];
+    }
+
+    /**
+     * Hitung total penambahan stok bahan baku pada hari ini (WIB).
+     * Stok awal bahan baru juga termasuk dalam perhitungan.
+     */
+    public static function totalRestokHariIni(int $bahanId): float
+    {
+        if ($bahanId <= 0) {
+            throw new InvalidArgumentException(
+                'ID bahan baku tidak valid.'
+            );
+        }
+
+        $stmt = db()->prepare("
+            SELECT COALESCE(SUM(perubahan), 0)
+            FROM mutasi_stok_bahan
+            WHERE bahan_baku_id = ?
+            AND jenis = 'masuk'
+            AND perubahan > 0
+            AND waktu >= CURRENT_DATE
+            AND waktu < CURRENT_DATE + INTERVAL '1 day'
+        ");
+
+        $stmt->execute([$bahanId]);
+
+        return round((float) $stmt->fetchColumn(), 2);
+    }
+
     /**
      * Hitung status ketersediaan bahan baku: 'habis' | 'menipis' | 'tersedia'.
      */
@@ -37,7 +84,10 @@ final class BahanBakuModel
      *   stok_minimum:float,
      *   aktif:bool,
      *   status:string,
-     *   diperbarui_pada:string
+     *   diperbarui_pada:string,
+     *   batas_restok_harian?:float,
+     *   restok_hari_ini?:float,
+     *   sisa_restok_harian?:float
      * }
      */
     private static function mapRow(array $row): array
@@ -46,7 +96,7 @@ final class BahanBakuModel
         $stokMin = round((float) $row['stok_minimum'], 2);
         $aktif   = (bool) $row['aktif'];
 
-        return [
+        $hasil = [
             'id'              => (int) $row['id'],
             'nama_bahan'      => (string) $row['nama_bahan'],
             'satuan'          => (string) $row['satuan'],
@@ -56,6 +106,21 @@ final class BahanBakuModel
             'status'          => self::hitungStatus($stok, $stokMin, $aktif),
             'diperbarui_pada' => (string) ($row['diperbarui_pada'] ?? ''),
         ];
+
+        // Tambahkan informasi kuota jika tersedia dari query.
+        if (array_key_exists('restok_hari_ini', $row)) {
+            $batasRestok = self::batasRestokHarian($hasil['satuan']);
+            $restokHariIni = round((float) $row['restok_hari_ini'], 2);
+
+            $hasil['batas_restok_harian'] = $batasRestok;
+            $hasil['restok_hari_ini'] = $restokHariIni;
+            $hasil['sisa_restok_harian'] = max(
+                0,
+                round($batasRestok - $restokHariIni, 2)
+            );
+        }
+
+        return $hasil;
     }
 
     /**
@@ -65,12 +130,30 @@ final class BahanBakuModel
      */
     public static function all(bool $hanyaAktif = false): array
     {
-        $where = $hanyaAktif ? 'WHERE aktif = TRUE' : '';
+        $where = $hanyaAktif ? 'WHERE b.aktif = TRUE' : '';
+
         $rows = db()->query(
-            "SELECT id, nama_bahan, satuan, stok, stok_minimum, aktif, diperbarui_pada
-               FROM bahan_baku
-              {$where}
-              ORDER BY nama_bahan ASC, id ASC"
+            "SELECT b.id,
+                    b.nama_bahan,
+                    b.satuan,
+                    b.stok,
+                    b.stok_minimum,
+                    b.aktif,
+                    b.diperbarui_pada,
+                    COALESCE(m.total_restok, 0) AS restok_hari_ini
+            FROM bahan_baku b
+            LEFT JOIN (
+                SELECT bahan_baku_id,
+                        SUM(perubahan) AS total_restok
+                    FROM mutasi_stok_bahan
+                    WHERE jenis = 'masuk'
+                    AND perubahan > 0
+                    AND waktu >= CURRENT_DATE
+                    AND waktu < CURRENT_DATE + INTERVAL '1 day'
+                    GROUP BY bahan_baku_id
+            ) m ON m.bahan_baku_id = b.id
+            {$where}
+            ORDER BY b.nama_bahan ASC, b.id ASC"
         )->fetchAll();
 
         return array_map([self::class, 'mapRow'], $rows);
@@ -84,17 +167,33 @@ final class BahanBakuModel
         if ($id <= 0) {
             return null;
         }
+
         $stmt = db()->prepare(
-            "SELECT id, nama_bahan, satuan, stok, stok_minimum, aktif, diperbarui_pada
-               FROM bahan_baku
-              WHERE id = ?"
+            "SELECT b.id,
+                    b.nama_bahan,
+                    b.satuan,
+                    b.stok,
+                    b.stok_minimum,
+                    b.aktif,
+                    b.diperbarui_pada,
+                    (
+                        SELECT COALESCE(SUM(m.perubahan), 0)
+                        FROM mutasi_stok_bahan m
+                        WHERE m.bahan_baku_id = b.id
+                        AND m.jenis = 'masuk'
+                        AND m.perubahan > 0
+                        AND m.waktu >= CURRENT_DATE
+                        AND m.waktu < CURRENT_DATE + INTERVAL '1 day'
+                    ) AS restok_hari_ini
+            FROM bahan_baku b
+            WHERE b.id = ?"
         );
+
         $stmt->execute([$id]);
         $row = $stmt->fetch();
 
         return $row ? self::mapRow($row) : null;
     }
-
     /**
      * Ambil beberapa bahan baku sekaligus dalam satu query (key = id).
      *
@@ -134,7 +233,7 @@ final class BahanBakuModel
     public static function create(array $data, ?int $penggunaId = null): int
     {
         $nama    = trim((string) ($data['nama_bahan'] ?? ''));
-        $satuan  = trim((string) ($data['satuan'] ?? ''));
+        $satuan  = strtolower(trim((string) ($data['satuan'] ?? '')));
         $stok    = round((float) ($data['stok'] ?? 0), 2);
         $stokMin = round((float) ($data['stok_minimum'] ?? 0), 2);
         $aktif   = array_key_exists('aktif', $data) ? (bool) $data['aktif'] : true;
@@ -147,6 +246,16 @@ final class BahanBakuModel
         }
         if ($stok < 0 || $stokMin < 0) {
             throw new InvalidArgumentException('Stok dan stok minimum tidak boleh bernilai negatif.');
+        }
+
+        $batasRestok = self::batasRestokHarian($satuan);
+
+        if ($stok > $batasRestok) {
+            throw new InvalidArgumentException(sprintf(
+                'Stok awal tidak boleh melebihi batas restok harian %.2f %s.',
+                $batasRestok,
+                $satuan
+            ));
         }
 
         $db    = db();
@@ -206,7 +315,17 @@ final class BahanBakuModel
         }
 
         $nama    = array_key_exists('nama_bahan', $data) ? trim((string) $data['nama_bahan']) : $saatIni['nama_bahan'];
-        $satuan  = array_key_exists('satuan', $data) ? trim((string) $data['satuan']) : $saatIni['satuan'];
+        $satuan = array_key_exists('satuan', $data)
+            ? strtolower(trim((string) $data['satuan']))
+            : $saatIni['satuan'];
+
+        self::batasRestokHarian($satuan);
+
+        if ($satuan !== $saatIni['satuan']) {
+            throw new InvalidArgumentException(
+                'Satuan bahan baku yang sudah terdaftar tidak dapat diubah.'
+            );
+        }
         $stokMin = array_key_exists('stok_minimum', $data) ? round((float) $data['stok_minimum'], 2) : $saatIni['stok_minimum'];
         $aktif   = array_key_exists('aktif', $data) ? (bool) $data['aktif'] : $saatIni['aktif'];
 
@@ -311,6 +430,31 @@ final class BahanBakuModel
 
             if (!$row) {
                 throw new RuntimeException('Bahan baku tidak ditemukan.');
+            }
+
+            // Validasi batas restok harian.
+            if ($jenis === 'masuk') {
+                $satuan = (string) $row['satuan'];
+                $batasRestok = self::batasRestokHarian($satuan);
+                $restokHariIni = self::totalRestokHariIni($bahanId);
+
+                $sisaRestok = max(
+                    0,
+                    round($batasRestok - $restokHariIni, 2)
+                );
+
+                if ((int) round($delta * 100) > (int) round($sisaRestok * 100)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Restok melebihi batas harian. Batas: %.2f %s, '
+                        . 'restok hari ini: %.2f %s, sisa kuota: %.2f %s.',
+                        $batasRestok,
+                        $satuan,
+                        $restokHariIni,
+                        $satuan,
+                        $sisaRestok,
+                        $satuan
+                    ));
+                }
             }
 
             $stokSebelum = round((float) $row['stok'], 2);
