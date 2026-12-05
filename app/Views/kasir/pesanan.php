@@ -22,10 +22,18 @@ $belumBayarCnt = (int) ($ringkas['belum_bayar'] ?? 0);
 $pesananUrl    = url('kasir-pesanan');
 $detailBaseUrl = url('kasir-pesanan-detail');
 
+$hariIniIso     = date('Y-m-d');
+$kemarinIso     = date('Y-m-d', strtotime('-1 day'));
+$minTanggalIso  = kasir_batas_tanggal_min();
+$tanggalAktif   = is_string($tanggalDipilih ?? null) && $tanggalDipilih !== '' ? $tanggalDipilih : $hariIniIso;
+$isHariIni      = ($tanggalAktif === $hariIniIso);
+$isKemarin      = ($tanggalAktif === $kemarinIso);
+$inputDateValue = $tanggalAktif;
+
 $tabCounts = kasir_hitung_tab($ringkas);
 
-$pesananTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null): string
-    => kasir_url_antrean('kasir-pesanan', $status, $q, $hal, $per ?? $perHalaman);
+$pesananTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null, ?string $tgl = null): string
+    => kasir_url_antrean('kasir-pesanan', $status, $q, $hal, $per ?? $perHalaman, $tgl ?? $tanggalAktif);
 
 $halAktif     = max(1, (int) ($paginasi['halaman'] ?? 1));
 $totalHalaman = max(1, (int) ($paginasi['total_halaman'] ?? 1));
@@ -34,12 +42,6 @@ $dariBaris    = max(0, (int) ($paginasi['dari'] ?? 0));
 $sampaiBaris  = max(0, (int) ($paginasi['sampai'] ?? 0));
 
 $pageSlots = kasir_slot_paginasi($halAktif, $totalHalaman);
-
-$hariIniIso   = date('Y-m-d');
-$kemarinIso   = date('Y-m-d', strtotime('-1 day'));
-$tanggalAktif = is_string($tanggalDipilih ?? null) && $tanggalDipilih !== '' ? $tanggalDipilih : $hariIniIso;
-$isHariIni    = ($tanggalAktif === $hariIniIso);
-$isKemarin    = ($tanggalAktif === $kemarinIso);
 
 $bulanIndo = [
     1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
@@ -244,11 +246,11 @@ if ($isHariIni) {
 
                     <div class="date-dropdown-menu" id="dateDropdownMenu">
                         <div class="date-dropdown-label">Pintasan Tanggal</div>
-                        <a href="<?= e($pesananUrl) ?>" class="date-preset-item <?= $isHariIni ? 'active' : '' ?>">
+                        <a href="<?= e($pesananUrl) ?>" class="date-preset-item <?= $isHariIni ? 'active' : '' ?>" data-date-preset="hari_ini" data-date-value="<?= e($hariIniIso) ?>">
                             <span>Hari Ini</span>
                             <small><?= e($formatTglIndo($hariIniIso)) ?></small>
                         </a>
-                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $kemarinIso])) ?>" class="date-preset-item <?= $isKemarin ? 'active' : '' ?>">
+                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $kemarinIso])) ?>" class="date-preset-item <?= $isKemarin ? 'active' : '' ?>" data-date-preset="kemarin" data-date-value="<?= e($kemarinIso) ?>">
                             <span>Kemarin</span>
                             <small><?= e($formatTglIndo($kemarinIso)) ?></small>
                         </a>
@@ -257,13 +259,14 @@ if ($isHariIni) {
 
                         <form action="<?= e($pesananUrl) ?>" method="GET" class="date-picker-form">
                             <input type="hidden" name="page" value="kasir-pesanan">
-                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal Kalender</label>
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal (maks. <?= KASIR_BATAS_RIWAYAT_HARI ?> hari)</label>
                             <input
                                 type="date"
                                 id="inputFilterTanggal"
                                 name="tanggal"
                                 class="date-picker-input"
-                                value="<?= e($tanggalAktif) ?>"
+                                value="<?= e($inputDateValue) ?>"
+                                min="<?= e($minTanggalIso) ?>"
                                 max="<?= e($hariIniIso) ?>"
                             >
                             <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -290,6 +293,8 @@ if ($isHariIni) {
                  data-assets-url="<?= e(asset('')) ?>"
                  data-status="<?= e($statusFilter) ?>"
                  data-q="<?= e($cari) ?>"
+                 data-tanggal="<?= e($tanggalAktif) ?>"
+                 data-hari-ini="<?= e($hariIniIso) ?>"
                  data-per="<?= $perHalaman ?>"
                  data-hal="<?= $halAktif ?>"
                  data-counts="<?= e(json_encode($tabCounts, JSON_UNESCAPED_UNICODE) ?: '{}') ?>">
@@ -300,6 +305,9 @@ if ($isHariIni) {
                 </div>
                 <form class="per-page-control" id="perPageForm" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection">
                     <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if (!$isHariIni): ?>
+                        <input type="hidden" name="tanggal" value="<?= e($tanggalAktif) ?>">
+                    <?php endif; ?>
                     <?php if ($statusFilter !== 'semua'): ?>
                         <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
                     <?php endif; ?>
@@ -320,6 +328,9 @@ if ($isHariIni) {
             <div class="antrean-toolbar">
                 <form class="search-wrapper" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection" id="searchPesananForm">
                     <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if (!$isHariIni): ?>
+                        <input type="hidden" name="tanggal" value="<?= e($tanggalAktif) ?>">
+                    <?php endif; ?>
                     <?php if ($statusFilter !== 'semua'): ?>
                         <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
                     <?php endif; ?>
@@ -369,7 +380,7 @@ if ($isHariIni) {
                                     <td colspan="8" class="empty-table-cell">
                                         <?= ($statusFilter !== 'semua' || $cari !== '')
                                             ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
-                                            : 'Belum ada pesanan yang masuk di basis data.' ?>
+                                            : 'Belum ada pesanan pada tanggal ini.' ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -496,6 +507,7 @@ if ($isHariIni) {
                     <input type="hidden" name="return_q" value="<?= e($cari) ?>">
                     <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
                     <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+                    <input type="hidden" name="return_tanggal" value="<?= e($tanggalAktif) ?>">
 
                     <h4 class="verify-section-heading">Ringkasan Pembayaran</h4>
                     <div class="verify-note-line">Catatan: <span id="tvCatatan">Tidak ada</span></div>
@@ -601,6 +613,7 @@ if ($isHariIni) {
                     <input type="hidden" name="return_q" value="<?= e($cari) ?>">
                     <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
                     <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+                    <input type="hidden" name="return_tanggal" value="<?= e($tanggalAktif) ?>">
 
                     <h4 class="verify-section-heading">Detail Tagihan QRIS</h4>
                     <div class="verify-note-line">Catatan: <span id="qvCatatan">Tidak ada</span></div>
@@ -696,6 +709,7 @@ if ($isHariIni) {
             <input type="hidden" name="return_q" value="<?= e($cari) ?>">
             <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
             <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+            <input type="hidden" name="return_tanggal" value="<?= e($tanggalAktif) ?>">
             <div class="modal-icon-wrapper">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -711,8 +725,8 @@ if ($isHariIni) {
         </form>
     </div>
 
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/pesanan.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/pesanan.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/pesanan.js')) ?>"></script>
 
 </body>
 </html>

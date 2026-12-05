@@ -276,6 +276,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 <?php
                     $dashHariIniIso = date('Y-m-d');
                     $dashKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $dashMinTglIso  = kasir_batas_tanggal_min();
                     $dashBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $dashFmtTgl = static function (string $iso) use ($dashBulanSingk): string {
                         $ts = strtotime($iso);
@@ -312,13 +313,14 @@ foreach ($itemPerKategori as $idx => $kat) {
 
                         <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                             <input type="hidden" name="page" value="kasir-pesanan">
-                            <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. <?= KASIR_BATAS_RIWAYAT_HARI ?> hari)</label>
                             <input
                                 type="date"
                                 id="inputFilterTanggal"
                                 name="tanggal"
                                 class="date-picker-input"
                                 value="<?= e($dashHariIniIso) ?>"
+                                min="<?= e($dashMinTglIso) ?>"
                                 max="<?= e($dashHariIniIso) ?>"
                             >
                             <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -487,7 +489,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                                     <td colspan="8" class="empty-table-cell">
                                         <?= ($statusFilter !== 'semua' || $cari !== '')
                                             ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
-                                            : 'Belum ada pesanan yang masuk di basis data.' ?>
+                                            : 'Belum ada pesanan yang masuk hari ini.' ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -766,8 +768,8 @@ foreach ($itemPerKategori as $idx => $kat) {
     </div>
 
     <!-- Script -->
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/dashboard.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/dashboard.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/dashboard.js')) ?>"></script>
 
 </body>
 </html>

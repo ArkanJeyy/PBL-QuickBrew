@@ -306,6 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 const inp = document.getElementById('inputFilterTanggal');
                 if (inp) {
+                    const minD = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13);
+                    inp.min = toIso(minD);
                     inp.max = tIso;
                     if (lastIso !== '') inp.value = tIso;
                 }

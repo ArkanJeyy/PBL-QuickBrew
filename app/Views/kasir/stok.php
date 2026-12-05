@@ -224,6 +224,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                 <?php
                     $stokHariIniIso = date('Y-m-d');
                     $stokKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $stokMinTglIso  = date('Y-m-d', strtotime('-13 days'));
                     $stokBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $stokFmtTgl = static function (string $iso) use ($stokBulanSingk): string {
                         $ts = strtotime($iso);
@@ -260,13 +261,14 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
 
                             <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                                 <input type="hidden" name="page" value="kasir-pesanan">
-                                <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. 14 hari)</label>
                                 <input
                                     type="date"
                                     id="inputFilterTanggal"
                                     name="tanggal"
                                     class="date-picker-input"
                                     value="<?= e($stokHariIniIso) ?>"
+                                    min="<?= e($stokMinTglIso) ?>"
                                     max="<?= e($stokHariIniIso) ?>"
                                 >
                                 <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -418,6 +420,6 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </div>
     </main>
 
-    <script src="<?= e(asset('js/js-kasir/stok.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/stok.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/stok.js')) ?>"></script>
 </body>
 </html>

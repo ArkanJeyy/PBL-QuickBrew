@@ -220,6 +220,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 <?php
                     $menuHariIniIso = date('Y-m-d');
                     $menuKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $menuMinTglIso  = date('Y-m-d', strtotime('-13 days'));
                     $menuBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $menuFmtTgl = static function (string $iso) use ($menuBulanSingk): string {
                         $ts = strtotime($iso);
@@ -261,13 +262,14 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
 
                                 <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                                     <input type="hidden" name="page" value="kasir-pesanan">
-                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. 14 hari)</label>
                                     <input
                                         type="date"
                                         id="inputFilterTanggal"
                                         name="tanggal"
                                         class="date-picker-input"
                                         value="<?= e($menuHariIniIso) ?>"
+                                        min="<?= e($menuMinTglIso) ?>"
                                         max="<?= e($menuHariIniIso) ?>"
                                     >
                                     <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -475,6 +477,6 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
         </div>
     </div>
 
-    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 </body>
 </html>
