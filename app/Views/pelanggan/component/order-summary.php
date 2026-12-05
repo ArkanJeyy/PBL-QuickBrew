@@ -34,6 +34,9 @@ function render_order_summary(array $order, bool $withSubtotal = false): void
 <?php if ($opt['raw'] !== null): ?>
           <p class="checkout-item__meta"><?= e($opt['raw']) ?></p>
 <?php endif; ?>
+<?php if (($item['catatan_item'] ?? '') !== ''): ?>
+          <p class="checkout-item__meta checkout-item__note">Catatan item: <?= e($item['catatan_item']) ?></p>
+<?php endif; ?>
         </li>
 <?php endforeach; ?>
       </ul>

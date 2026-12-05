@@ -99,6 +99,10 @@ final class PembayaranService
     public function buatQris(array $pesanan, array $detail): array
     {
         [$orderId, $items, $grossAmount] = $this->siapkanTransaksi($pesanan, $detail);
+        $customerDetails = array_filter([
+            'first_name' => self::potong((string) ($pesanan['nama_pelanggan'] ?? ''), 50),
+            'email'      => (string) ($pesanan['email_pelanggan'] ?? ''),
+        ], static fn (string $v): bool => $v !== '');
 
         // Payload Core API QRIS sesuai dokumentasi resmi Midtrans (POST /v2/charge)
         $payload = [
@@ -108,10 +112,6 @@ final class PembayaranService
                 'gross_amount' => $grossAmount,
             ],
             'item_details'     => $items,
-            'customer_details' => array_filter([
-                'first_name' => self::potong((string) ($pesanan['nama_pelanggan'] ?? ''), 50),
-                'email'      => (string) ($pesanan['email_pelanggan'] ?? ''),
-            ], static fn (string $v): bool => $v !== ''),
             'qris' => [
                 'acquirer' => 'gopay',
             ],
@@ -120,6 +120,9 @@ final class PembayaranService
                 'unit'            => 'minute',
             ],
         ];
+        if ($customerDetails !== []) {
+            $payload['customer_details'] = $customerDetails;
+        }
 
         try {
             ['data' => $response] = $this->request('POST', $this->apiUrl() . '/charge', $payload);

@@ -38,6 +38,7 @@
     var img = node.querySelector('[data-image]');
     var variants = node.querySelector('[data-variants]');
     var addons = node.querySelector('[data-addons]');
+    var note = node.querySelector('[data-item-note]');
 
     node.querySelector('[data-name]').textContent = item.name + (item.size ? ' (' + item.size + ')' : '');
     node.querySelector('[data-qty]').textContent = item.quantity + 'x';
@@ -63,6 +64,11 @@
       }).join(', ');
     } else {
       addons.remove();
+    }
+    if (item.catatan) {
+      note.textContent = 'Catatan item: ' + item.catatan;
+    } else {
+      note.remove();
     }
     return node;
   };
@@ -90,7 +96,7 @@
     submitTotal.textContent = formatRupiah(total);
     submitBtn.disabled = items.length === 0;
 
-    // Data yang dikirim ke server: hanya pilihan, bukan harga (harga dihitung ulang di server)
+    // Kirim pilihan dan catatan item. Harga dihitung ulang di server.
     itemsInput.value = JSON.stringify(items.map(function (item) {
       return {
         id: item.id,
@@ -99,7 +105,8 @@
         type: item.type,
         sugar: item.sugar,
         ice: item.ice,
-        addons: item.addons.map(function (a) { return a.id; })
+        addons: item.addons.map(function (a) { return a.id; }),
+        catatan_item: item.catatan || null
       };
     }));
   };
@@ -122,8 +129,8 @@
     var metode = form.querySelector('input[name="metode"]:checked');
     var metodeLabel = metode ? metode.parentNode.querySelector('.pay-option__label') : null;
 
-    dialog.querySelector('[data-confirm-nama]').textContent = fieldValue('nama');
-    dialog.querySelector('[data-confirm-email]').textContent = fieldValue('email');
+    dialog.querySelector('[data-confirm-nama]').textContent = fieldValue('nama') || 'Tidak diisi';
+    dialog.querySelector('[data-confirm-email]').textContent = fieldValue('email') || 'Tidak diisi';
     dialog.querySelector('[data-confirm-metode]').textContent = metodeLabel ? metodeLabel.textContent : '';
 
     // Catatan (opsional): kosong -> "Tidak diisi" berwarna abu-abu

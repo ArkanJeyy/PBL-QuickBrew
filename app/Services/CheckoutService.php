@@ -119,10 +119,11 @@ final class CheckoutService
         if (!$csrfValid) {
             $errors['form'] = 'Sesi formulir sudah kedaluwarsa. Silakan coba lagi.';
         }
-        if ($old['nama'] === '' || text_length($old['nama']) > 100) {
-            $errors['nama'] = 'Nama wajib diisi (maksimal 100 karakter).';
+        if (!is_scalar($input['nama'] ?? '') || text_length($old['nama']) > 100) {
+            $errors['nama'] = 'Masukkan nama maksimal 100 karakter.';
         }
-        if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL) || text_length($old['email']) > 150) {
+        if (!is_scalar($input['email'] ?? '') || ($old['email'] !== ''
+            && (!filter_var($old['email'], FILTER_VALIDATE_EMAIL) || text_length($old['email']) > 150))) {
             $errors['email'] = 'Masukkan alamat email yang valid.';
         }
         if (!isset(PemesananModel::METODE[$old['metode']])) {

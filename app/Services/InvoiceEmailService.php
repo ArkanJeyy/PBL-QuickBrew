@@ -44,6 +44,10 @@ final class InvoiceEmailService
                 return true;
             }
 
+            if (trim((string) $pesanan['email_pelanggan']) === '') {
+                return false;
+            }
+
             // Ambil detail menu pesanan
             $stmtDetail = $db->prepare("
                 SELECT

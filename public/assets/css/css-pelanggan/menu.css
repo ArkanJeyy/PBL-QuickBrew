@@ -39,7 +39,7 @@
   overflow: hidden;
 }
 
-.menu-header .table-badge { margin-left: auto; } /* dorong label meja + keranjang ke kanan */
+.menu-header .header-order-actions { margin-left: auto; } /* dorong invoice, label meja, dan keranjang ke kanan */
 
 .menu-header__logo img {
   width: 100%;

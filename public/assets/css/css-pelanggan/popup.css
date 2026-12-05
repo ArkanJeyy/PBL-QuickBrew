@@ -158,6 +158,8 @@
   color: var(--color-black);
 }
 
+.cust-note-card { margin: 16px var(--space-page) 0; }
+
 /* ===== Pill pilihan (radio) ===== */
 .option-row {
   display: flex;

@@ -22,12 +22,14 @@
 .brand {
   display: flex; /* bukan inline: hindari tinggi line-box ekstra */
   width: max-content;
+  min-width: 0;
   align-items: center;
   gap: 10px;
 }
 
 .brand__logo {
   position: relative;
+  flex: none;
   width: var(--logo-width);
   height: var(--logo-height);
   overflow: hidden;
@@ -41,9 +43,12 @@
 }
 
 .brand__name {
+  overflow: hidden;
   font-size: var(--fs-title);
   font-weight: var(--fw-extrabold);
   color: var(--color-brand-dark);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ===== Hero ===== */

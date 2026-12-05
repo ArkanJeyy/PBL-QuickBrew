@@ -326,3 +326,115 @@
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
 }
+
+/* Kartu formulir dan kolom catatan untuk checkout dan Kustomisasi */
+.checkout-card,
+.note-card {
+  min-width: 0;
+  margin: 0;
+  padding: 14px var(--space-page) 16px;
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+}
+
+.checkout-card__title,
+.note-card__title {
+  padding: 0;
+  font-size: var(--fs-section-title);
+  font-weight: var(--fw-extrabold);
+  line-height: 24px;
+  color: var(--color-brand-dark);
+}
+
+/* Judul dengan garis pemisah di bawahnya (Ringkasan, Informasi Pemesan, Catatan) */
+.checkout-card__title--ruled,
+.note-card__title {
+  margin: 0 calc(-1 * var(--space-page) + 4px);
+  padding: 0 calc(var(--space-page) - 4px) 10px;
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+}
+
+.field__input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  padding: 0 18px;
+  border: var(--border-input);
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-text-dark);
+  font: inherit;
+  font-size: var(--fs-caption);
+}
+
+.field__input--area {
+  height: auto;
+  min-height: 140px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  resize: vertical;
+}
+
+.field__input::placeholder { color: var(--color-disabled); opacity: 1; }
+
+.field__input:focus-visible {
+  border-color: var(--color-primary);
+  outline: none;
+}
+
+/* Pintasan invoice pada halaman pelanggan */
+.header-order-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.invoice-shortcuts {
+  position: relative;
+  z-index: 35;
+  color: var(--color-brand-dark);
+  font-size: var(--fs-caption);
+}
+
+.invoice-shortcuts__toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px;
+  border: var(--border-input);
+  border-radius: var(--radius-button);
+  background: var(--color-white);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.invoice-shortcuts__toggle::-webkit-details-marker { display: none; }
+
+.invoice-shortcuts__icon { width: 14px; height: 14px; }
+
+.invoice-shortcuts__chevron { width: 12px; height: 12px; }
+
+.invoice-shortcuts[open] .invoice-shortcuts__chevron { transform: rotate(180deg); }
+
+.invoice-shortcuts__list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 150px;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card);
+  list-style: none;
+}
+
+.invoice-shortcuts__list a {
+  display: block;
+  padding: 10px 14px;
+}
