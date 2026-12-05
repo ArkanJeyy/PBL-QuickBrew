@@ -407,6 +407,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                  data-page-route="kasir"
                  data-page-url="<?= e(url('kasir')) ?>"
                  data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
+                 data-assets-url="<?= e(asset('')) ?>"
                  data-status="<?= e($statusFilter) ?>"
                  data-q="<?= e($cari) ?>"
                  data-per="<?= $perHalaman ?>"
@@ -681,6 +682,12 @@ foreach ($itemPerKategori as $idx => $kat) {
         </div><!-- /bottom-grid -->
 
     </main>
+
+    <?php
+    $tunaiFormAction = url('kasir');
+    $returnTanggal   = '';
+    include __DIR__ . '/component/modal-bayar-tunai.php';
+    ?>
 
     <!-- ==================== MODAL KONFIRMASI AKSI PESANAN (POST + CSRF) ==================== -->
     <div class="modal-overlay" id="confirmModal">

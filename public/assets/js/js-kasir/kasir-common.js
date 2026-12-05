@@ -764,6 +764,259 @@
     }
   }
 
+  /**
+   * Inisialisasi modal Konfirmasi Pembayaran Tunai (2 kolom + kalkulator kembalian).
+   * Dipakai bersama oleh dashboard.js dan pesanan.js agar UI & perhitungannya 100% konsisten.
+   */
+  function initTunaiVerifyModal(opts) {
+    var cfg                   = opts || {};
+    var apiUrl                = cfg.apiUrl || '';
+    var assetsUrl             = cfg.assetsUrl || '';
+    var toastContainer        = cfg.toastContainer || null;
+    var tunaiVerifyModal      = document.getElementById('tunaiVerifyModal');
+    var tunaiVerifyForm       = document.getElementById('tunaiVerifyForm');
+    var tunaiPesananIdInput   = document.getElementById('tunaiPesananId');
+    var btnCloseTunaiModal    = document.getElementById('btnCloseTunaiModal');
+    var btnCancelTunaiModal   = document.getElementById('btnCancelTunaiModal');
+    var btnCancelFromTunai    = document.getElementById('btnCancelOrderFromTunai');
+    var inputUangDiterima     = document.getElementById('inputUangDiterima');
+    var tvKembalian           = document.getElementById('tvKembalian');
+    var cashErrorMsg          = document.getElementById('cashErrorMsg');
+    var btnSubmitTunaiSuccess = document.getElementById('btnSubmitTunaiSuccess');
+
+    if (!tunaiVerifyModal) {
+      return { open: function () {}, close: function () {} };
+    }
+
+    var activeTunaiOrder = null;
+    var activeTunaiTotal = 0;
+    var tunaiLoading     = false;
+
+    function formatPelangganLine(order) {
+      var nama  = String(order.nama_pelanggan || '-');
+      var email = String(order.email_pelanggan || '');
+      return email !== '' ? (nama + ' (' + email + ')') : nama;
+    }
+
+    function hitungKembalianTunai() {
+      if (!inputUangDiterima) return;
+      if (tunaiLoading || activeTunaiTotal <= 0) {
+        if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
+        return;
+      }
+
+      var diterima = parseAngka(inputUangDiterima.value);
+      if (diterima < activeTunaiTotal) {
+        var kurang = activeTunaiTotal - diterima;
+        if (tvKembalian) {
+          tvKembalian.textContent = 'Rp 0';
+          tvKembalian.style.color = '#8C7E74';
+        }
+        if (cashErrorMsg) {
+          cashErrorMsg.textContent = 'Uang diterima kurang ' + formatRupiah(kurang) + ' dari total pembayaran.';
+          cashErrorMsg.style.display = 'block';
+        }
+        if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
+      } else {
+        var kembalian = diterima - activeTunaiTotal;
+        if (tvKembalian) {
+          tvKembalian.textContent = formatRupiah(kembalian);
+          tvKembalian.style.color = '#15803D';
+        }
+        if (cashErrorMsg) {
+          cashErrorMsg.style.display = 'none';
+        }
+        if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = false;
+      }
+    }
+
+    function closeTunaiModal() {
+      tunaiVerifyModal.classList.remove('active');
+      tunaiLoading = false;
+      activeTunaiOrder = null;
+      if (btnSubmitTunaiSuccess) {
+        btnSubmitTunaiSuccess.disabled = false;
+        btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
+      }
+    }
+
+    function openTunaiModal(orderId) {
+      var numId = parseInt(String(orderId || '0'), 10);
+      if (!apiUrl || !numId || numId <= 0) return;
+
+      tunaiLoading = true;
+      activeTunaiOrder = null;
+      activeTunaiTotal = 0;
+      if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(numId);
+      if (typeof cfg.onBeforeSubmit === 'function') cfg.onBeforeSubmit(tunaiVerifyForm);
+
+      setText('tvOrderId', 'Memuat...');
+      setText('tvCustomer', '-');
+      setText('tvMeja', '-');
+      setText('tvItemSummary', '-');
+      setText('tvDurasi', '-');
+      setText('tvCatatan', 'Tidak ada');
+      setText('tvSubtotal', 'Rp 0');
+      setText('tvPajak', 'Rp 0');
+      setText('tvTotal', 'Rp 0');
+      if (tvKembalian) {
+        tvKembalian.textContent = 'Rp 0';
+        tvKembalian.style.color = '#15803D';
+      }
+      if (cashErrorMsg) cashErrorMsg.style.display = 'none';
+      if (btnSubmitTunaiSuccess) {
+        btnSubmitTunaiSuccess.disabled = true;
+        btnSubmitTunaiSuccess.textContent = 'Memuat...';
+      }
+      if (btnCancelFromTunai) btnCancelFromTunai.style.display = 'none';
+
+      var tvItemsList = document.getElementById('tvItemsList');
+      if (tvItemsList) {
+        while (tvItemsList.firstChild) tvItemsList.removeChild(tvItemsList.firstChild);
+        var loadingNode = document.createElement('div');
+        loadingNode.className = 'verify-item-vars';
+        loadingNode.textContent = 'Mengambil rincian pesanan...';
+        tvItemsList.appendChild(loadingNode);
+      }
+
+      tunaiVerifyModal.classList.add('active');
+
+      fetchOrderDetailData(apiUrl, numId).then(function (result) {
+        if (!result.ok || !result.data) {
+          closeTunaiModal();
+          showToast(toastContainer, 'galat', result.message || 'Gagal memuat detail pesanan.');
+          return;
+        }
+
+        var order = result.data;
+        var pres  = mapOrderPresentation(order);
+        if (pres.status !== 'menunggu_pembayaran' || pres.isQris) {
+          closeTunaiModal();
+          showToast(toastContainer, 'info', 'Pesanan ' + (order.number || ('#' + order.id)) + ' sudah tidak menunggu pembayaran tunai.');
+          if (typeof cfg.onStaleOrder === 'function') cfg.onStaleOrder();
+          return;
+        }
+
+        var sum = summarizeOrderItems(order.items || []);
+
+        tunaiLoading = false;
+        activeTunaiOrder = { id: order.id, nomor: order.number };
+        activeTunaiTotal = Number(order.total_harga) || 0;
+        if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(order.id);
+
+        setText('tvOrderId', order.number || ('#' + order.id));
+        setText('tvCustomer', formatPelangganLine(order));
+        setText('tvMeja', String(order.no_meja || '-'));
+        setText('tvItemSummary', sum.ringkasan + ' (' + sum.jumlah + ' item)');
+        setText('tvDurasi', order.waktu_pemesanan || '-');
+        setText('tvCatatan', order.catatan || 'Tidak ada');
+        setText('tvSubtotal', formatRupiah(order.subtotal || 0));
+        setText('tvPajak', formatRupiah(order.tax || 0));
+        setText('tvTotal', formatRupiah(activeTunaiTotal));
+
+        var badgeBayar = document.getElementById('tvBadgeBayar');
+        if (badgeBayar) {
+          badgeBayar.className = 'badge-pill ' + pres.badgeBayarClass;
+          badgeBayar.textContent = pres.badgeBayarText;
+        }
+        var badgeStatus = document.getElementById('tvBadgeStatus');
+        if (badgeStatus) {
+          badgeStatus.className = 'badge-pill ' + pres.badgeStatusClass;
+          badgeStatus.textContent = pres.badgeStatusText;
+        }
+
+        if (btnCancelFromTunai) {
+          btnCancelFromTunai.style.display = order.status_pemesanan === 'menunggu_pembayaran' ? 'inline-block' : 'none';
+        }
+
+        renderVerifyModalItems(tvItemsList, order.items || [], assetsUrl);
+
+        var defaultDiterima = activeTunaiTotal <= 30000
+          ? 30000
+          : Math.ceil(activeTunaiTotal / 10000) * 10000;
+        if (inputUangDiterima) {
+          inputUangDiterima.value = formatRibuan(defaultDiterima);
+        }
+        if (btnSubmitTunaiSuccess) {
+          btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
+        }
+        hitungKembalianTunai();
+      });
+    }
+
+    if (inputUangDiterima) {
+      inputUangDiterima.addEventListener('input', function () {
+        var angka = parseAngka(inputUangDiterima.value);
+        inputUangDiterima.value = angka > 0 ? formatRibuan(angka) : '';
+        hitungKembalianTunai();
+      });
+    }
+
+    tunaiVerifyModal.querySelectorAll('.cash-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var raw = chip.getAttribute('data-nominal');
+        var nominal = raw === 'pas' ? activeTunaiTotal : parseInt(raw || '0', 10);
+        if (inputUangDiterima && nominal > 0) {
+          inputUangDiterima.value = formatRibuan(nominal);
+          hitungKembalianTunai();
+        }
+      });
+    });
+
+    if (tunaiVerifyForm) {
+      tunaiVerifyForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var diterima = inputUangDiterima ? parseAngka(inputUangDiterima.value) : 0;
+        var pid      = tunaiPesananIdInput ? parseInt(tunaiPesananIdInput.value || '0', 10) : 0;
+        if (tunaiLoading || pid <= 0 || diterima < activeTunaiTotal) {
+          hitungKembalianTunai();
+          return;
+        }
+        var hiddenCash = document.getElementById('tunaiUangDiterimaHidden');
+        if (hiddenCash) hiddenCash.value = String(diterima);
+        if (typeof cfg.onBeforeSubmit === 'function') cfg.onBeforeSubmit(tunaiVerifyForm);
+        if (btnSubmitTunaiSuccess) {
+          btnSubmitTunaiSuccess.disabled = true;
+          btnSubmitTunaiSuccess.textContent = 'Memproses...';
+        }
+
+        submitFormAjax(tunaiVerifyForm).then(function (result) {
+          closeTunaiModal();
+          var json = result.json;
+          if (json && json.flash && json.flash.pesan) {
+            showToast(toastContainer, json.flash.tipe || (result.ok ? 'sukses' : 'galat'), json.flash.pesan);
+          } else if (!result.ok) {
+            showToast(toastContainer, 'galat', (json && json.message) || 'Gagal mengonfirmasi pembayaran tunai.');
+          }
+          if (typeof cfg.onSuccess === 'function') {
+            cfg.onSuccess(result);
+          }
+        });
+      });
+    }
+
+    if (btnCloseTunaiModal)  btnCloseTunaiModal.addEventListener('click', closeTunaiModal);
+    if (btnCancelTunaiModal) btnCancelTunaiModal.addEventListener('click', closeTunaiModal);
+    if (btnCancelFromTunai) {
+      btnCancelFromTunai.addEventListener('click', function () {
+        if (!activeTunaiOrder) return;
+        var target = activeTunaiOrder;
+        closeTunaiModal();
+        if (typeof cfg.onCancelOrder === 'function') {
+          cfg.onCancelOrder(target);
+        }
+      });
+    }
+    tunaiVerifyModal.addEventListener('click', function (e) {
+      if (e.target === tunaiVerifyModal) closeTunaiModal();
+    });
+
+    return {
+      open: openTunaiModal,
+      close: closeTunaiModal
+    };
+  }
+
   window.QuickBrewKasir = {
     FILTER_TO_API_STATUS: FILTER_TO_API_STATUS,
     ACTION_COPY: ACTION_COPY,
@@ -789,6 +1042,7 @@
     renderVerifyModalItems: renderVerifyModalItems,
     summarizeOrderItems: summarizeOrderItems,
     renderPagination: renderPagination,
-    initHeaderDropdownsAndClock: initHeaderDropdownsAndClock
+    initHeaderDropdownsAndClock: initHeaderDropdownsAndClock,
+    initTunaiVerifyModal: initTunaiVerifyModal
   };
 })(window);

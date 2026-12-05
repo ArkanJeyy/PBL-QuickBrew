@@ -372,226 +372,29 @@
     });
   }
 
-  /* ===================== 2. MODAL BAYAR TUNAI (API SHOW + KALKULATOR KEMBALIAN + AJAX POST) ===================== */
-  var tunaiVerifyModal      = document.getElementById('tunaiVerifyModal');
-  var tunaiVerifyForm       = document.getElementById('tunaiVerifyForm');
-  var tunaiPesananIdInput   = document.getElementById('tunaiPesananId');
-  var btnCloseTunaiModal    = document.getElementById('btnCloseTunaiModal');
-  var btnCancelTunaiModal   = document.getElementById('btnCancelTunaiModal');
-  var btnCancelFromTunai    = document.getElementById('btnCancelOrderFromTunai');
-  var inputUangDiterima     = document.getElementById('inputUangDiterima');
-  var tvKembalian           = document.getElementById('tvKembalian');
-  var cashErrorMsg          = document.getElementById('cashErrorMsg');
-  var btnSubmitTunaiSuccess = document.getElementById('btnSubmitTunaiSuccess');
-
-  var activeTunaiOrder = null;
-  var activeTunaiTotal = 0;
-  var tunaiLoading     = false;
-
-  function hitungKembalianTunai() {
-    if (!inputUangDiterima) return;
-    if (tunaiLoading || activeTunaiTotal <= 0) {
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
-      return;
-    }
-
-    var diterima = K.parseAngka(inputUangDiterima.value);
-    if (diterima < activeTunaiTotal) {
-      var kurang = activeTunaiTotal - diterima;
-      if (tvKembalian) {
-        tvKembalian.textContent = 'Rp 0';
-        tvKembalian.style.color = '#8C7E74';
-      }
-      if (cashErrorMsg) {
-        cashErrorMsg.textContent = 'Uang diterima kurang ' + K.formatRupiah(kurang) + ' dari total pembayaran.';
-        cashErrorMsg.style.display = 'block';
-      }
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
-    } else {
-      var kembalian = diterima - activeTunaiTotal;
-      if (tvKembalian) {
-        tvKembalian.textContent = K.formatRupiah(kembalian);
-        tvKembalian.style.color = '#15803D';
-      }
-      if (cashErrorMsg) {
-        cashErrorMsg.style.display = 'none';
-      }
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = false;
-    }
-  }
-
-  function closeTunaiModal() {
-    if (tunaiVerifyModal) tunaiVerifyModal.classList.remove('active');
-    tunaiLoading = false;
-    activeTunaiOrder = null;
-    if (btnSubmitTunaiSuccess) {
-      btnSubmitTunaiSuccess.disabled = false;
-      btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
-    }
-  }
-
-  function openTunaiModal(orderId) {
-    var numId = parseInt(String(orderId || '0'), 10);
-    if (!tunaiVerifyModal || !apiUrl || !numId || numId <= 0) return;
-
-    tunaiLoading = true;
-    activeTunaiOrder = null;
-    activeTunaiTotal = 0;
-    if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(numId);
-    syncHiddenFormFields();
-
-    K.setText('tvOrderId', 'Memuat...');
-    K.setText('tvCustomer', '-');
-    K.setText('tvMeja', '-');
-    K.setText('tvItemSummary', '-');
-    K.setText('tvDurasi', '-');
-    K.setText('tvCatatan', 'Tidak ada');
-    K.setText('tvSubtotal', 'Rp 0');
-    K.setText('tvPajak', 'Rp 0');
-    K.setText('tvTotal', 'Rp 0');
-    if (tvKembalian) tvKembalian.textContent = 'Rp 0';
-    if (cashErrorMsg) cashErrorMsg.style.display = 'none';
-    if (btnSubmitTunaiSuccess) {
-      btnSubmitTunaiSuccess.disabled = true;
-      btnSubmitTunaiSuccess.textContent = 'Memuat...';
-    }
-    if (btnCancelFromTunai) btnCancelFromTunai.style.display = 'none';
-
-    var tvItemsList = document.getElementById('tvItemsList');
-    if (tvItemsList) {
-      while (tvItemsList.firstChild) tvItemsList.removeChild(tvItemsList.firstChild);
-      var loadingNode = document.createElement('div');
-      loadingNode.className = 'verify-item-vars';
-      loadingNode.textContent = 'Mengambil rincian pesanan...';
-      tvItemsList.appendChild(loadingNode);
-    }
-
-    tunaiVerifyModal.classList.add('active');
-
-    K.fetchOrderDetailData(apiUrl, numId).then(function (result) {
-      if (!result.ok || !result.data) {
-        closeTunaiModal();
-        K.showToast(toastContainer, 'galat', result.message || 'Gagal memuat detail pesanan.');
-        return;
-      }
-
-      var order = result.data;
-      var pres  = K.mapOrderPresentation(order);
-      var sum   = K.summarizeOrderItems(order.items || []);
-
-      tunaiLoading = false;
-      activeTunaiOrder = { id: order.id, nomor: order.number };
-      activeTunaiTotal = Number(order.total_harga) || 0;
-      if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(order.id);
-
-      K.setText('tvOrderId', order.number || ('#' + order.id));
-      K.setText('tvCustomer', formatPelangganLine(order));
-      K.setText('tvMeja', String(order.no_meja || '-'));
-      K.setText('tvItemSummary', sum.ringkasan + ' (' + sum.jumlah + ' item)');
-      K.setText('tvDurasi', order.waktu_pemesanan || '-');
-      K.setText('tvCatatan', order.catatan || 'Tidak ada');
-      K.setText('tvSubtotal', K.formatRupiah(order.subtotal || 0));
-      K.setText('tvPajak', K.formatRupiah(order.tax || 0));
-      K.setText('tvTotal', K.formatRupiah(activeTunaiTotal));
-
-      var badgeBayar = document.getElementById('tvBadgeBayar');
-      if (badgeBayar) {
-        badgeBayar.className = 'badge-pill ' + pres.badgeBayarClass;
-        badgeBayar.textContent = pres.badgeBayarText;
-      }
-      var badgeStatus = document.getElementById('tvBadgeStatus');
-      if (badgeStatus) {
-        badgeStatus.className = 'badge-pill ' + pres.badgeStatusClass;
-        badgeStatus.textContent = pres.badgeStatusText;
-      }
-
-      if (btnCancelFromTunai) {
-        btnCancelFromTunai.style.display = order.status_pemesanan === 'menunggu_pembayaran' ? 'inline-block' : 'none';
-      }
-
-      K.renderVerifyModalItems(tvItemsList, order.items || [], assetsUrl);
-
-      var defaultDiterima = activeTunaiTotal <= 30000
-        ? 30000
-        : Math.ceil(activeTunaiTotal / 10000) * 10000;
-      if (inputUangDiterima) {
-        inputUangDiterima.value = K.formatRibuan(defaultDiterima);
-      }
-      if (btnSubmitTunaiSuccess) {
-        btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
-      }
-      hitungKembalianTunai();
-    });
-  }
-
-  if (inputUangDiterima) {
-    inputUangDiterima.addEventListener('input', function () {
-      var angka = K.parseAngka(inputUangDiterima.value);
-      inputUangDiterima.value = angka > 0 ? K.formatRibuan(angka) : '';
-      hitungKembalianTunai();
-    });
-  }
-
-  document.querySelectorAll('.cash-chip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      var raw = chip.getAttribute('data-nominal');
-      var nominal = raw === 'pas' ? activeTunaiTotal : parseInt(raw || '0', 10);
-      if (inputUangDiterima && nominal > 0) {
-        inputUangDiterima.value = K.formatRibuan(nominal);
-        hitungKembalianTunai();
-      }
-    });
-  });
-
-  if (tunaiVerifyForm) {
-    tunaiVerifyForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var diterima = inputUangDiterima ? K.parseAngka(inputUangDiterima.value) : 0;
-      var pid      = tunaiPesananIdInput ? parseInt(tunaiPesananIdInput.value || '0', 10) : 0;
-      if (tunaiLoading || pid <= 0 || diterima < activeTunaiTotal) {
-        hitungKembalianTunai();
-        return;
-      }
-      var hiddenCash = document.getElementById('tunaiUangDiterimaHidden');
-      if (hiddenCash) hiddenCash.value = String(diterima);
+  /* ===================== 2. MODAL BAYAR TUNAI (SHARED K.initTunaiVerifyModal) ===================== */
+  var tunaiModalCtrl = K.initTunaiVerifyModal({
+    apiUrl: apiUrl,
+    assetsUrl: assetsUrl,
+    toastContainer: toastContainer,
+    onBeforeSubmit: function () {
       syncHiddenFormFields();
-      if (btnSubmitTunaiSuccess) {
-        btnSubmitTunaiSuccess.disabled = true;
-        btnSubmitTunaiSuccess.textContent = 'Memproses...';
+    },
+    onStaleOrder: function () {
+      refreshSnapshot(state.status, state.q, state.hal, state.per);
+    },
+    onSuccess: function (result) {
+      var json = result.json;
+      if (json && json.snapshot) {
+        applySnapshot(json.snapshot);
+      } else if (result.ok) {
+        refreshSnapshot(state.status, state.q, state.hal, state.per);
       }
-
-      K.submitFormAjax(tunaiVerifyForm).then(function (result) {
-        closeTunaiModal();
-        var json = result.json;
-        if (json && json.flash && json.flash.pesan) {
-          K.showToast(toastContainer, json.flash.tipe || (result.ok ? 'sukses' : 'galat'), json.flash.pesan);
-        } else if (!result.ok) {
-          K.showToast(toastContainer, 'galat', (json && json.message) || 'Gagal mengonfirmasi pembayaran tunai.');
-        }
-        if (json && json.snapshot) {
-          applySnapshot(json.snapshot);
-        } else if (result.ok) {
-          refreshSnapshot(state.status, state.q, state.hal, state.per);
-        }
-      });
-    });
-  }
-
-  if (btnCloseTunaiModal)  btnCloseTunaiModal.addEventListener('click', closeTunaiModal);
-  if (btnCancelTunaiModal) btnCancelTunaiModal.addEventListener('click', closeTunaiModal);
-  if (btnCancelFromTunai) {
-    btnCancelFromTunai.addEventListener('click', function () {
-      if (!activeTunaiOrder) return;
-      var target = activeTunaiOrder;
-      closeTunaiModal();
+    },
+    onCancelOrder: function (target) {
       openConfirmModal(target.id, target.nomor, 'batal');
-    });
-  }
-  if (tunaiVerifyModal) {
-    tunaiVerifyModal.addEventListener('click', function (e) {
-      if (e.target === tunaiVerifyModal) closeTunaiModal();
-    });
-  }
+    }
+  });
 
   /* ===================== 3. MODAL CEK QRIS (API SHOW + AJAX POST cek_qris TANPA REFRESH) ===================== */
   var qrisVerifyModal    = document.getElementById('qrisVerifyModal');
@@ -843,7 +646,7 @@
         var aksi    = modalBtn.getAttribute('data-aksi') || '';
 
         if (aksi === 'bayar_tunai') {
-          openTunaiModal(orderId);
+          tunaiModalCtrl.open(orderId);
         } else if (aksi === 'cek_qris') {
           openQrisModal(orderId);
         } else if (aksi === 'siap' || aksi === 'selesai' || aksi === 'batal') {
@@ -855,7 +658,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      closeTunaiModal();
+      tunaiModalCtrl.close();
       closeQrisModal();
       closeStrukModal();
       closeConfirmModal();
