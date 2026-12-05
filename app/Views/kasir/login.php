@@ -48,7 +48,7 @@
                 <input type="hidden" name="redirect" value="<?= e(!empty($redirect) ? $redirect : url('kasir')) ?>">
 
                 <div class="form-group">
-                    <label for="username">Email</label>
+                    <label for="username">Username</label>
                     <input type="text" id="username" name="username" value="<?= e($username ?? '') ?>" placeholder="Masukkan email Anda" maxlength="50" autocomplete="username" required autofocus>
                 </div>
 

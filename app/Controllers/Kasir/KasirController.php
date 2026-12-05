@@ -21,6 +21,64 @@ class KasirController
         redirect($url);
     }
 
+    private function isAjaxRequest(): bool
+    {
+        $xhr    = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+        $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+        return $xhr || str_contains($accept, 'application/json') || (($_GET['ajax'] ?? '') === '1');
+    }
+
+    private function kirimJson(int $kode, array $payload): void
+    {
+        if (!headers_sent()) {
+            http_response_code($kode);
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+        }
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Kumpulkan snapshot terkini untuk pembaruan antrean & statistik kasir tanpa reload halaman.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildAntreanSnapshot(
+        string $rute,
+        string $statusFilter,
+        string $cari,
+        int $halaman,
+        int $perHalaman
+    ): array {
+        $ringkas   = PemesananModel::hitungRingkas();
+        $paginasi  = PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, $halaman, $perHalaman);
+        $perStatus = is_array($ringkas['per_status'] ?? null) ? $ringkas['per_status'] : [];
+        $tabCounts = [
+            'menunggu' => (int) ($perStatus['menunggu_pembayaran'] ?? 0),
+            'diproses' => (int) ($perStatus['diproses'] ?? 0),
+            'siap'     => (int) ($perStatus['siap'] ?? 0),
+            'selesai'  => (int) ($perStatus['selesai'] ?? 0),
+            'batal'    => (int) ($perStatus['batal'] ?? 0),
+        ];
+        $tabCounts['semua'] = array_sum($tabCounts);
+
+        $snapshot = [
+            'status'    => $statusFilter,
+            'q'         => $cari,
+            'per'       => (int) ($paginasi['per_halaman'] ?? $perHalaman),
+            'hal'       => (int) ($paginasi['halaman'] ?? $halaman),
+            'ringkas'   => $ringkas,
+            'tabCounts' => $tabCounts,
+            'paginasi'  => $paginasi,
+        ];
+
+        if ($rute === 'kasir') {
+            $snapshot['analitik'] = PemesananModel::analitikDashboard();
+        }
+
+        return $snapshot;
+    }
+
     private const ALLOWED_FILTERS     = ['semua', 'menunggu', 'diproses', 'siap', 'selesai', 'batal'];
     private const PER_HALAMAN_DEFAULT = 10;
     private const PER_HALAMAN_OPTIONS = [5, 10, 15, 20, 25, 50, 100];
@@ -42,7 +100,8 @@ class KasirController
         string $statusFilter,
         string $cari,
         int $halaman,
-        int $perHalaman = self::PER_HALAMAN_DEFAULT
+        int $perHalaman = self::PER_HALAMAN_DEFAULT,
+        string $rute = 'kasir'
     ): string {
         $query = [];
         if ($statusFilter !== 'semua') {
@@ -57,62 +116,103 @@ class KasirController
         if ($halaman > 1) {
             $query['hal'] = $halaman;
         }
-        return url('kasir', $query) . '#antreanSection';
+        return url($rute, $query) . '#antreanSection';
     }
 
     /**
-     * Menampilkan Dashboard / Beranda Kasir serta menangani aksi status & pembayaran (POST -> Redirect -> GET).
+     * Tangani permintaan POST aksi pesanan kasir (CSRF -> prosesAksiDashboard -> JSON AJAX atau flash + redirect).
+     *
+     * @param array<string, mixed> $staf
+     */
+    private function tanganiPostAntrean(array $staf, string $rute = 'kasir'): void
+    {
+        $isAjax       = $this->isAjaxRequest();
+        $returnStatus = $this->normalisasiFilter((string) ($_POST['return_status'] ?? 'semua'));
+        $returnCari   = text_cut(trim((string) ($_POST['return_q'] ?? '')), 100);
+        $returnHal    = max(1, (int) ($_POST['return_hal'] ?? 1));
+        $returnPer    = $this->normalisasiPerHalaman((int) ($_POST['return_per'] ?? self::PER_HALAMAN_DEFAULT));
+        $returnUrl    = $this->buildKasirReturnUrl($returnStatus, $returnCari, $returnHal, $returnPer, $rute);
+
+        $tokenForm = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+        if (!csrf_check($tokenForm)) {
+            $flash = [
+                'tipe'  => 'galat',
+                'pesan' => 'Sesi formulir kedaluwarsa. Muat ulang halaman lalu coba lagi.',
+            ];
+            if ($isAjax) {
+                $this->kirimJson(403, ['success' => false, 'flash' => $flash]);
+                return;
+            }
+            $_SESSION['kasir_flash'] = $flash;
+            $this->redirectTo($returnUrl);
+            return;
+        }
+
+        $pesananId    = (int) ($_POST['pesanan_id'] ?? 0);
+        $aksi         = trim((string) ($_POST['aksi'] ?? ''));
+        $stafId       = (int) ($staf['id'] ?? 0);
+        $uangDiterima = isset($_POST['uang_diterima'])
+            ? max(0, (int) preg_replace('/[^0-9]/', '', (string) $_POST['uang_diterima']))
+            : 0;
+
+        try {
+            $flash = $this->prosesAksiDashboard($pesananId, $aksi, $stafId);
+            if ($aksi === 'bayar_tunai' && ($flash['tipe'] ?? '') === 'sukses' && $pesananId > 0 && $uangDiterima > 0) {
+                $_SESSION['kasir_detail_tunai'][$pesananId] = $uangDiterima;
+            }
+        } catch (Throwable $e) {
+            error_log(sprintf('[QuickBrew Kasir] Rute=%s Aksi=%s pesanan_id=%d gagal: %s', $rute, $aksi, $pesananId, $e->getMessage()));
+            $flash = [
+                'tipe'  => 'galat',
+                'pesan' => 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.',
+            ];
+        }
+
+        if ($isAjax) {
+            $this->kirimJson(200, [
+                'success'  => ($flash['tipe'] ?? '') !== 'galat',
+                'flash'    => $flash,
+                'snapshot' => $this->buildAntreanSnapshot($rute, $returnStatus, $returnCari, $returnHal, $returnPer),
+            ]);
+            return;
+        }
+
+        $_SESSION['kasir_flash'] = $flash;
+        $this->redirectTo($returnUrl);
+    }
+
+    /**
+     * Menampilkan Dashboard / Beranda Kasir serta menangani aksi status & pembayaran (AJAX JSON / PRG).
      */
     public function index(): void
     {
+        $isAjax = $this->isAjaxRequest();
         // Guard autentikasi: wajib login dengan role 'kasir' atau 'admin'
-        $staf = wajib_staf(['kasir', 'admin']);
+        $staf = $isAjax ? wajib_role_api(['kasir', 'admin'], false) : wajib_staf(['kasir', 'admin']);
         if (empty($staf)) {
             return;
         }
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            $returnStatus = $this->normalisasiFilter((string) ($_POST['return_status'] ?? 'semua'));
-            $returnCari   = text_cut(trim((string) ($_POST['return_q'] ?? '')), 100);
-            $returnHal    = max(1, (int) ($_POST['return_hal'] ?? 1));
-            $returnPer    = $this->normalisasiPerHalaman((int) ($_POST['return_per'] ?? self::PER_HALAMAN_DEFAULT));
-            $returnUrl    = $this->buildKasirReturnUrl($returnStatus, $returnCari, $returnHal, $returnPer);
-
-            $tokenForm = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
-            if (!csrf_check($tokenForm)) {
-                $_SESSION['kasir_flash'] = [
-                    'tipe'  => 'galat',
-                    'pesan' => 'Sesi formulir kedaluwarsa. Muat ulang halaman lalu coba lagi.',
-                ];
-                $this->redirectTo($returnUrl);
-                return;
-            }
-
-            $pesananId = (int) ($_POST['pesanan_id'] ?? 0);
-            $aksi      = trim((string) ($_POST['aksi'] ?? ''));
-            $stafId    = (int) ($staf['id'] ?? 0);
-
-            try {
-                $_SESSION['kasir_flash'] = $this->prosesAksiDashboard($pesananId, $aksi, $stafId);
-            } catch (Throwable $e) {
-                error_log(sprintf('[QuickBrew KasirDashboard] Aksi=%s pesanan_id=%d gagal: %s', $aksi, $pesananId, $e->getMessage()));
-                $_SESSION['kasir_flash'] = [
-                    'tipe'  => 'galat',
-                    'pesan' => 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.',
-                ];
-            }
-
-            $this->redirectTo($returnUrl);
+            $this->tanganiPostAntrean($staf, 'kasir');
             return;
         }
-
-        $flash = $_SESSION['kasir_flash'] ?? null;
-        unset($_SESSION['kasir_flash']);
 
         $statusFilter = $this->normalisasiFilter((string) ($_GET['status'] ?? 'semua'));
         $cari         = text_cut(trim((string) ($_GET['q'] ?? '')), 100);
         $halaman      = max(1, (int) ($_GET['hal'] ?? 1));
         $perHalaman   = $this->normalisasiPerHalaman((int) ($_GET['per'] ?? self::PER_HALAMAN_DEFAULT));
+
+        if ($isAjax) {
+            $this->kirimJson(200, [
+                'success'  => true,
+                'snapshot' => $this->buildAntreanSnapshot('kasir', $statusFilter, $cari, $halaman, $perHalaman),
+            ]);
+            return;
+        }
+
+        $flash = $_SESSION['kasir_flash'] ?? null;
+        unset($_SESSION['kasir_flash']);
 
         $ringkas   = PemesananModel::hitungRingkas();
         $analitik  = PemesananModel::analitikDashboard();
@@ -134,198 +234,72 @@ class KasirController
     }
 
     /**
-     * Data contoh pesanan kasir (konsisten antara tabel antrean, modal verifikasi, dan halaman detail).
-     *
-     * @return array<string, array<string, mixed>>
+     * Validasi parameter tanggal format YYYY-MM-DD (default: hari ini).
+     * Siap diteruskan ke query PemesananModel saat integrasi backend.
      */
-    private function dummyOrdersKasir(): array
+    private function normalisasiTanggalPesanan(?string $raw): string
     {
-        return [
-            'A1232' => [
-                'id'             => 'A1232',
-                'meja'           => '5',
-                'pelanggan'      => 'Rian Pratama',
-                'telepon'        => '0812-3456-7890',
-                'metode'         => 'QRIS',
-                'status_bayar'   => 'Lunas',
-                'status_pesanan' => 'Diproses',
-                'filter_status'  => 'diproses',
-                'durasi'         => '8 menit',
-                'ringkasan_item' => 'Americano, Matcha Latte L, Croissant Butter',
-                'jumlah_item'    => 3,
-                'subtotal_num'   => 77000,
-                'pajak_num'      => 7700,
-                'total_num'      => 84700,
-                'subtotal'       => 'Rp 77.000',
-                'pajak'          => 'Rp 7.700',
-                'total'          => 'Rp 84.700',
-                'catatan'        => 'Less sugar untuk Matcha Latte',
-                'qris_ref'       => 'MID-QRIS-A1232',
-                'items'          => [
-                    [
-                        'nama'    => '1 × Americano (Dingin)',
-                        'harga'   => 'Rp 22.000',
-                        'gambar'  => 'americano.png',
-                        'varian'  => ['Base Rp 22.000 | R (+Rp 0)', 'Normal Es | Tanpa Gula'],
-                    ],
-                    [
-                        'nama'    => '1 × Matcha Latte (Dingin)',
-                        'harga'   => 'Rp 34.700',
-                        'gambar'  => 'matcha-latte.png',
-                        'varian'  => ['Size L (+Rp 6.000)', 'Sedikit Gula'],
-                    ],
-                    [
-                        'nama'    => '1 × Croissant Butter',
-                        'harga'   => 'Rp 28.000',
-                        'gambar'  => 'croissant-butter.png',
-                        'varian'  => ['Hangatkan'],
-                    ],
-                ],
-            ],
-            'A1234' => [
-                'id'             => 'A1234',
-                'meja'           => '5',
-                'pelanggan'      => 'Arkan',
-                'telepon'        => '0857-8765-6748',
-                'metode'         => 'Tunai',
-                'status_bayar'   => 'Belum Bayar',
-                'status_pesanan' => 'Menunggu Pembayaran',
-                'filter_status'  => 'menunggu',
-                'durasi'         => '12 menit',
-                'ringkasan_item' => 'Americano (Dingin)',
-                'jumlah_item'    => 1,
-                'subtotal_num'   => 24000,
-                'pajak_num'      => 2400,
-                'total_num'      => 26400,
-                'subtotal'       => 'Rp 24.000',
-                'pajak'          => 'Rp 2.400',
-                'total'          => 'Rp 26.400',
-                'catatan'        => 'Tidak ada',
-                'qris_ref'       => '',
-                'items'          => [
-                    [
-                        'nama'    => '1 × Americano (Dingin)',
-                        'harga'   => 'Rp 24.000',
-                        'gambar'  => 'americano.png',
-                        'varian'  => [
-                            'Base Rp 18.000 | R (+Rp 0)',
-                            'Normal Es | Sedikit Gula',
-                            'Tambahan / Topping: Ekstra Espresso (+Rp 4.000)',
-                        ],
-                    ],
-                ],
-            ],
-            'A1236' => [
-                'id'             => 'A1236',
-                'meja'           => '4',
-                'pelanggan'      => 'Nadia Putri',
-                'telepon'        => '0819-2233-4455',
-                'metode'         => 'QRIS',
-                'status_bayar'   => 'Belum Bayar',
-                'status_pesanan' => 'Menunggu Pembayaran',
-                'filter_status'  => 'menunggu',
-                'durasi'         => '5 menit',
-                'ringkasan_item' => 'Matcha Latte L, Cheesecake',
-                'jumlah_item'    => 2,
-                'subtotal_num'   => 50000,
-                'pajak_num'      => 5000,
-                'total_num'      => 55000,
-                'subtotal'       => 'Rp 50.000',
-                'pajak'          => 'Rp 5.000',
-                'total'          => 'Rp 55.000',
-                'catatan'        => 'Es dipisah untuk Matcha Latte',
-                'qris_ref'       => 'MID-QRIS-A1236',
-                'batas_bayar'    => '11:42 WIB (15 menit)',
-                'items'          => [
-                    [
-                        'nama'    => '1 × Matcha Latte (Dingin)',
-                        'harga'   => 'Rp 28.000',
-                        'gambar'  => 'matcha-latte.png',
-                        'varian'  => ['Base Rp 23.000 | L (+Rp 5.000)', 'Normal Es | Less Sugar'],
-                    ],
-                    [
-                        'nama'    => '1 × Cheesecake',
-                        'harga'   => 'Rp 22.000',
-                        'gambar'  => 'cheesecake.png',
-                        'varian'  => ['Sajikan dingin'],
-                    ],
-                ],
-            ],
-            'A1235' => [
-                'id'             => 'A1235',
-                'meja'           => '3',
-                'pelanggan'      => 'Siti Sarah',
-                'telepon'        => '0821-9876-5432',
-                'metode'         => 'QRIS',
-                'status_bayar'   => 'Lunas',
-                'status_pesanan' => 'Selesai',
-                'filter_status'  => 'selesai',
-                'durasi'         => '-',
-                'ringkasan_item' => 'Caramel Frappe',
-                'jumlah_item'    => 1,
-                'subtotal_num'   => 19000,
-                'pajak_num'      => 1900,
-                'total_num'      => 20900,
-                'subtotal'       => 'Rp 19.000',
-                'pajak'          => 'Rp 1.900',
-                'total'          => 'Rp 20.900',
-                'catatan'        => 'Extra caramel drizzle',
-                'qris_ref'       => 'MID-QRIS-A1235',
-                'items'          => [
-                    [
-                        'nama'    => '1 × Caramel Frappe',
-                        'harga'   => 'Rp 19.000',
-                        'gambar'  => 'caramel-frappe.png',
-                        'varian'  => ['Normal Ice | Normal Sweet'],
-                    ],
-                ],
-            ],
-            'A1238' => [
-                'id'             => 'A1238',
-                'meja'           => '7',
-                'pelanggan'      => 'Budi Santoso',
-                'telepon'        => '0813-1122-3344',
-                'metode'         => 'Tunai',
-                'status_bayar'   => 'Lunas',
-                'status_pesanan' => 'Diproses',
-                'filter_status'  => 'diproses',
-                'durasi'         => '6 menit',
-                'ringkasan_item' => 'Waffle Berry',
-                'jumlah_item'    => 1,
-                'subtotal_num'   => 24000,
-                'pajak_num'      => 2400,
-                'total_num'      => 26400,
-                'subtotal'       => 'Rp 24.000',
-                'pajak'          => 'Rp 2.400',
-                'total'          => 'Rp 26.400',
-                'catatan'        => 'Sajikan segera',
-                'qris_ref'       => '',
-                'items'          => [
-                    [
-                        'nama'    => '1 × Waffle Berry',
-                        'harga'   => 'Rp 24.000',
-                        'gambar'  => 'waffle-berry.png',
-                        'varian'  => ['Extra berry syrup'],
-                    ],
-                ],
-            ],
-        ];
+        $hariIni = date('Y-m-d');
+        $val     = trim((string) ($raw ?? ''));
+        if ($val === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
+            return $hariIni;
+        }
+        [$thn, $bln, $hr] = array_map('intval', explode('-', $val));
+        if (!checkdate($bln, $hr, $thn)) {
+            return $hariIni;
+        }
+        return $val > $hariIni ? $hariIni : $val;
     }
 
     /**
-     * Menampilkan Halaman Pesanan Kasir
+     * Menampilkan Halaman Pesanan Kasir serta menangani aksi status & pembayaran (AJAX JSON / PRG).
      */
     public function pesanan(): void
     {
+        $isAjax = $this->isAjaxRequest();
         // Guard autentikasi: wajib login dengan role 'kasir' atau 'admin'
-        $staf = wajib_staf(['kasir', 'admin']);
+        $staf = $isAjax ? wajib_role_api(['kasir', 'admin'], false) : wajib_staf(['kasir', 'admin']);
         if (empty($staf)) {
             return;
         }
 
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $this->tanganiPostAntrean($staf, 'kasir-pesanan');
+            return;
+        }
+
+        $statusFilter   = $this->normalisasiFilter((string) ($_GET['status'] ?? 'semua'));
+        $cari           = text_cut(trim((string) ($_GET['q'] ?? '')), 100);
+        $halaman        = max(1, (int) ($_GET['hal'] ?? 1));
+        $perHalaman     = $this->normalisasiPerHalaman((int) ($_GET['per'] ?? self::PER_HALAMAN_DEFAULT));
+        $tanggalDipilih = $this->normalisasiTanggalPesanan($_GET['tanggal'] ?? null);
+
+        if ($isAjax) {
+            $this->kirimJson(200, [
+                'success'  => true,
+                'snapshot' => $this->buildAntreanSnapshot('kasir-pesanan', $statusFilter, $cari, $halaman, $perHalaman),
+            ]);
+            return;
+        }
+
+        $flash = $_SESSION['kasir_flash'] ?? null;
+        unset($_SESSION['kasir_flash']);
+
+        $ringkas  = PemesananModel::hitungRingkas();
+        $paginasi = PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, $halaman, $perHalaman);
+        $antrean  = $paginasi['items'];
+
         view('kasir/pesanan', [
-            'user'   => $staf,
-            'orders' => $this->dummyOrdersKasir(),
+            'user'              => $staf,
+            'flash'             => is_array($flash) ? $flash : null,
+            'ringkas'           => $ringkas,
+            'paginasi'          => $paginasi,
+            'antrean'           => $antrean,
+            'statusFilter'      => $statusFilter,
+            'cari'              => $cari,
+            'perHalaman'        => $perHalaman,
+            'perHalamanOptions' => self::PER_HALAMAN_OPTIONS,
+            'tanggalDipilih'    => $tanggalDipilih,
         ]);
     }
 
@@ -380,44 +354,115 @@ class KasirController
     }
 
     /**
-     * Menampilkan Halaman Detail & Pembayaran Pesanan Kasir
+     * Menampilkan Halaman Detail & Pembayaran Pesanan Kasir dari database nyata
+     * serta menangani aksi pembayaran tunai, cek QRIS, dan transisi status (AJAX JSON / PRG).
      */
     public function pesananDetail(): void
     {
+        $isAjax = $this->isAjaxRequest();
         // Guard autentikasi: wajib login dengan role 'kasir' atau 'admin'
-        $staf = wajib_staf(['kasir', 'admin']);
+        $staf = $isAjax ? wajib_role_api(['kasir', 'admin'], false) : wajib_staf(['kasir', 'admin']);
         if (empty($staf)) {
             return;
         }
 
-        $orderId = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($_GET['id'] ?? 'A1234')));
-        if ($orderId === '') {
-            $orderId = 'A1234';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $pesananId    = (int) ($_POST['pesanan_id'] ?? $_GET['id'] ?? 0);
+            $aksi         = trim((string) ($_POST['aksi'] ?? ''));
+            $stafId       = (int) ($staf['id'] ?? 0);
+            $uangDiterima = isset($_POST['uang_diterima'])
+                ? max(0, (int) preg_replace('/[^0-9]/', '', (string) $_POST['uang_diterima']))
+                : 0;
+            $returnUrl    = $pesananId > 0
+                ? url('kasir-pesanan-detail', ['id' => $pesananId])
+                : url('kasir-pesanan');
+
+            $tokenForm = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+            if (!csrf_check($tokenForm)) {
+                $flash = [
+                    'tipe'  => 'galat',
+                    'pesan' => 'Sesi formulir kedaluwarsa. Muat ulang halaman lalu coba lagi.',
+                ];
+                if ($isAjax) {
+                    $this->kirimJson(403, ['success' => false, 'flash' => $flash]);
+                    return;
+                }
+                $_SESSION['kasir_flash'] = $flash;
+                $this->redirectTo($returnUrl);
+                return;
+            }
+
+            try {
+                $flash = $this->prosesAksiDashboard($pesananId, $aksi, $stafId);
+                if ($aksi === 'bayar_tunai' && ($flash['tipe'] ?? '') === 'sukses' && $pesananId > 0 && $uangDiterima > 0) {
+                    $_SESSION['kasir_detail_tunai'][$pesananId] = $uangDiterima;
+                }
+            } catch (Throwable $e) {
+                error_log(sprintf('[QuickBrew KasirDetail] Aksi=%s pesanan_id=%d gagal: %s', $aksi, $pesananId, $e->getMessage()));
+                $flash = [
+                    'tipe'  => 'galat',
+                    'pesan' => 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.',
+                ];
+            }
+
+            if ($isAjax) {
+                $order   = $pesananId > 0 ? PemesananModel::detail($pesananId) : null;
+                $ringkas = PemesananModel::hitungRingkas();
+                $this->kirimJson(200, [
+                    'success'       => ($flash['tipe'] ?? '') !== 'galat',
+                    'flash'         => $flash,
+                    'order'         => $order,
+                    'uang_diterima' => (int) ($_SESSION['kasir_detail_tunai'][$pesananId] ?? 0),
+                    'belumBayarCnt' => (int) ($ringkas['belum_bayar'] ?? 0),
+                ]);
+                return;
+            }
+
+            $_SESSION['kasir_flash'] = $flash;
+            $this->redirectTo($returnUrl);
+            return;
         }
 
-        $orders = $this->dummyOrdersKasir();
-        $detail = $orders[$orderId] ?? $orders['A1234'];
-        $detail['id'] = $orderId;
+        $id      = (int) ($_GET['id'] ?? 0);
+        $order   = $id > 0 ? PemesananModel::detail($id) : null;
+        $ringkas = PemesananModel::hitungRingkas();
 
-        $allowedStates = ['default', 'tunai_berhasil', 'tunai_gagal', 'qris_berhasil', 'qris_pending', 'qris_expire'];
-        $state = strtolower(trim((string) ($_GET['state'] ?? 'default')));
-        if (!in_array($state, $allowedStates, true)) {
-            $state = 'default';
+        if ($order === null) {
+            http_response_code(404);
+            if ($isAjax) {
+                $this->kirimJson(404, ['success' => false, 'message' => 'Pesanan tidak ditemukan.']);
+                return;
+            }
+            view('kasir/pesanan-detail', [
+                'user'          => $staf,
+                'order'         => null,
+                'flash'         => null,
+                'uangDiterima'  => 0,
+                'belumBayarCnt' => (int) ($ringkas['belum_bayar'] ?? 0),
+            ]);
+            return;
         }
 
-        $totalNum = (int) ($detail['total_num'] ?? 26400);
-        $diterimaRaw = isset($_GET['diterima']) ? (int) preg_replace('/[^0-9]/', '', (string) $_GET['diterima']) : 0;
-        $uangDiterima = $diterimaRaw >= $totalNum ? $diterimaRaw : 30000;
-        if ($uangDiterima < $totalNum) {
-            $uangDiterima = $totalNum;
+        $uangDiterima = (int) ($_SESSION['kasir_detail_tunai'][$id] ?? 0);
+        if ($isAjax) {
+            $this->kirimJson(200, [
+                'success'       => true,
+                'order'         => $order,
+                'uang_diterima' => $uangDiterima,
+                'belumBayarCnt' => (int) ($ringkas['belum_bayar'] ?? 0),
+            ]);
+            return;
         }
+
+        $flash = $_SESSION['kasir_flash'] ?? null;
+        unset($_SESSION['kasir_flash']);
 
         view('kasir/pesanan-detail', [
-            'user'         => $staf,
-            'order'        => $detail,
-            'orders'       => $orders,
-            'state'        => $state,
-            'uangDiterima' => $uangDiterima,
+            'user'          => $staf,
+            'order'         => $order,
+            'flash'         => is_array($flash) ? $flash : null,
+            'uangDiterima'  => $uangDiterima,
+            'belumBayarCnt' => (int) ($ringkas['belum_bayar'] ?? 0),
         ]);
     }
 

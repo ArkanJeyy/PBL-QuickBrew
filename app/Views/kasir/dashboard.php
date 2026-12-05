@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/component/pesanan-helper.php';
+
 $ringkas      = is_array($ringkas ?? null) ? $ringkas : ['belum_bayar' => 0, 'lunas_hari_ini' => 0, 'pendapatan_hari_ini' => 0, 'per_status' => []];
 $analitik     = is_array($analitik ?? null) ? $analitik : ['total_hari_ini' => 0, 'selesai_hari_ini' => 0, 'per_jam' => [], 'item_per_kategori' => [], 'total_item_lunas' => 0];
 $paginasi     = is_array($paginasi ?? null) ? $paginasi : ['items' => [], 'total' => 0, 'halaman' => 1, 'per_halaman' => 10, 'total_halaman' => 1, 'dari' => 0, 'sampai' => 0];
@@ -23,33 +25,10 @@ $diprosesCnt    = (int) (($ringkas['per_status']['diproses'] ?? 0) + ($ringkas['
 $selesaiHariIni = (int) ($analitik['selesai_hari_ini'] ?? 0);
 
 // Hitungan global per tab dari ringkasan database agar tetap akurat saat pagination aktif
-$perStatus = is_array($ringkas['per_status'] ?? null) ? $ringkas['per_status'] : [];
-$tabCounts = [
-    'menunggu' => (int) ($perStatus['menunggu_pembayaran'] ?? 0),
-    'diproses' => (int) ($perStatus['diproses'] ?? 0),
-    'siap'     => (int) ($perStatus['siap'] ?? 0),
-    'selesai'  => (int) ($perStatus['selesai'] ?? 0),
-    'batal'    => (int) ($perStatus['batal'] ?? 0),
-];
-$tabCounts['semua'] = array_sum($tabCounts);
+$tabCounts = kasir_hitung_tab($ringkas);
 
-$kasirTabUrl = static function (string $status, string $q = '', int $hal = 1, ?int $per = null) use ($perHalaman): string {
-    $query  = [];
-    $perVal = $per ?? $perHalaman;
-    if ($status !== '' && $status !== 'semua') {
-        $query['status'] = $status;
-    }
-    if ($q !== '') {
-        $query['q'] = $q;
-    }
-    if ($perVal !== 10) {
-        $query['per'] = $perVal;
-    }
-    if ($hal > 1) {
-        $query['hal'] = $hal;
-    }
-    return url('kasir', $query) . '#antreanSection';
-};
+$kasirTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null): string
+    => kasir_url_antrean('kasir', $status, $q, $hal, $per ?? $perHalaman);
 
 $halAktif     = max(1, (int) ($paginasi['halaman'] ?? 1));
 $totalHalaman = max(1, (int) ($paginasi['total_halaman'] ?? 1));
@@ -57,30 +36,7 @@ $totalData    = max(0, (int) ($paginasi['total'] ?? 0));
 $dariBaris    = max(0, (int) ($paginasi['dari'] ?? 0));
 $sampaiBaris  = max(0, (int) ($paginasi['sampai'] ?? 0));
 
-// Daftar nomor halaman ringkas dengan elipsis jika halaman > 7
-$pageSlots = [];
-if ($totalHalaman <= 7) {
-    $pageSlots = range(1, $totalHalaman);
-} else {
-    $candidates = array_unique(array_filter([
-        1,
-        2,
-        $halAktif - 1,
-        $halAktif,
-        $halAktif + 1,
-        $totalHalaman - 1,
-        $totalHalaman,
-    ], static fn (int $p): bool => $p >= 1 && $p <= $totalHalaman));
-    sort($candidates);
-    $prevPage = 0;
-    foreach ($candidates as $p) {
-        if ($prevPage > 0 && ($p - $prevPage) > 1) {
-            $pageSlots[] = '...';
-        }
-        $pageSlots[] = $p;
-        $prevPage    = $p;
-    }
-}
+$pageSlots = kasir_slot_paginasi($halAktif, $totalHalaman);
 
 // Persiapan skala SVG "Pesanan per Jam" (8 slot 3-jaman: 00.00 - 21.00)
 $perJam = $analitik['per_jam'] ?? [];
@@ -230,7 +186,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 </svg>
                 <span>Menu</span>
             </a>
-            <a href="<?= e(url('kasir-menu')) ?>" class="nav-link">
+            <a href="<?= e(url('kasir-stok')) ?>" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
                     <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
@@ -262,7 +218,7 @@ foreach ($itemPerKategori as $idx => $kat) {
         <header class="top-header">
             <div class="top-header-left">
                 <h1>Selamat datang, <?= e($namaStaf) ?>!</h1>
-                <p>Fokus pada pesanan yang perlu diproses hari ini.</p>
+                <p>Pesanan apa yang perlu diproses hari ini?</p>
             </div>
             <div class="top-header-right">
                 <!-- Baris Atas: Notifikasi & Akun Kasir (Dropdown) -->
@@ -274,6 +230,8 @@ foreach ($itemPerKategori as $idx => $kat) {
                         </svg>
                         <?php if ($belumBayarCnt > 0): ?>
                             <span class="bell-badge"></span>
+                        <?php else: ?>
+                            <span class="bell-badge" style="display:none;"></span>
                         <?php endif; ?>
                     </a>
 
@@ -315,15 +273,57 @@ foreach ($itemPerKategori as $idx => $kat) {
                     </div>
                 </div>
 
-                <!-- Baris Bawah: Tanggal -->
-                <div class="date-badge">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                        <line x1="16" y1="2" x2="16" y2="6"></line>
-                        <line x1="8" y1="2" x2="8" y2="6"></line>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
-                    </svg>
-                    <span>Hari ini, <?= date('d M Y') ?></span>
+                <?php
+                    $dashHariIniIso = date('Y-m-d');
+                    $dashKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $dashBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+                    $dashFmtTgl = static function (string $iso) use ($dashBulanSingk): string {
+                        $ts = strtotime($iso);
+                        return $ts ? (date('d', $ts) . ' ' . ($dashBulanSingk[(int) date('n', $ts)] ?? date('M', $ts)) . ' ' . date('Y', $ts)) : $iso;
+                    };
+                ?>
+                <!-- Baris Bawah: Pintasan Tanggal Pesanan -->
+                <div class="date-dropdown-wrapper" id="dateDropdownWrapper">
+                    <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" data-live-date="1" aria-expanded="false" title="Pintasan tanggal pesanan">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>Hari Ini, <?= e($dashFmtTgl($dashHariIniIso)) ?></span>
+                        <svg class="date-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div class="date-dropdown-menu" id="dateDropdownMenu">
+                        <div class="date-dropdown-label">Pintasan Tanggal Pesanan</div>
+                        <a href="<?= e(url('kasir-pesanan')) ?>" class="date-preset-item active">
+                            <span>Hari Ini</span>
+                            <small><?= e($dashFmtTgl($dashHariIniIso)) ?></small>
+                        </a>
+                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $dashKemarinIso])) ?>" class="date-preset-item">
+                            <span>Kemarin</span>
+                            <small><?= e($dashFmtTgl($dashKemarinIso)) ?></small>
+                        </a>
+
+                        <div class="date-dropdown-divider"></div>
+
+                        <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
+                            <input type="hidden" name="page" value="kasir-pesanan">
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                            <input
+                                type="date"
+                                id="inputFilterTanggal"
+                                name="tanggal"
+                                class="date-picker-input"
+                                value="<?= e($dashHariIniIso) ?>"
+                                max="<?= e($dashHariIniIso) ?>"
+                            >
+                            <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </header>
@@ -348,7 +348,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 </div>
                 <div class="stat-content">
                     <span class="stat-label">Total Pesanan</span>
-                    <span class="stat-number"><?= $totalHariIni ?></span>
+                    <span class="stat-number" data-stat-key="total_hari_ini"><?= $totalHariIni ?></span>
                     <span class="stat-desc">Hari ini</span>
                 </div>
             </div>
@@ -363,7 +363,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 </div>
                 <div class="stat-content">
                     <span class="stat-label">Diproses</span>
-                    <span class="stat-number"><?= $diprosesCnt ?></span>
+                    <span class="stat-number" data-stat-key="diproses_aktif"><?= $diprosesCnt ?></span>
                     <span class="stat-desc">Pesanan Aktif</span>
                 </div>
             </div>
@@ -378,7 +378,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 </div>
                 <div class="stat-content">
                     <span class="stat-label">Belum Bayar</span>
-                    <span class="stat-number"><?= $belumBayarCnt ?></span>
+                    <span class="stat-number" data-stat-key="belum_bayar"><?= $belumBayarCnt ?></span>
                     <span class="stat-desc">Menunggu Pembayaran</span>
                 </div>
             </div>
@@ -393,7 +393,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 </div>
                 <div class="stat-content">
                     <span class="stat-label">Selesai</span>
-                    <span class="stat-number"><?= $selesaiHariIni ?></span>
+                    <span class="stat-number" data-stat-key="selesai_hari_ini"><?= $selesaiHariIni ?></span>
                     <span class="stat-desc">Pesanan hari ini</span>
                 </div>
             </div>
@@ -402,6 +402,8 @@ foreach ($itemPerKategori as $idx => $kat) {
         <!-- ===== Antrean Pesanan ===== -->
         <section class="section-card"
                  id="antreanSection"
+                 data-page-route="kasir"
+                 data-page-url="<?= e(url('kasir')) ?>"
                  data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
                  data-status="<?= e($statusFilter) ?>"
                  data-q="<?= e($cari) ?>"
@@ -459,9 +461,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                     <a href="<?= e($kasirTabUrl('diproses', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'diproses' ? ' active' : '' ?>" data-filter-key="diproses">Diproses (<?= $tabCounts['diproses'] ?>)</a>
                     <a href="<?= e($kasirTabUrl('siap', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'siap' ? ' active' : '' ?>" data-filter-key="siap">Siap (<?= $tabCounts['siap'] ?>)</a>
                     <a href="<?= e($kasirTabUrl('selesai', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'selesai' ? ' active' : '' ?>" data-filter-key="selesai">Selesai (<?= $tabCounts['selesai'] ?>)</a>
-                    <?php if ($tabCounts['batal'] > 0 || $statusFilter === 'batal'): ?>
-                        <a href="<?= e($kasirTabUrl('batal', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'batal' ? ' active' : '' ?>" data-filter-key="batal">Batal (<?= $tabCounts['batal'] ?>)</a>
-                    <?php endif; ?>
+                    <a href="<?= e($kasirTabUrl('batal', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'batal' ? ' active' : '' ?>" data-filter-key="batal"<?= ($tabCounts['batal'] > 0 || $statusFilter === 'batal') ? '' : ' style="display:none;"' ?>>Batal (<?= $tabCounts['batal'] ?>)</a>
                 </div>
             </div>
 
@@ -475,6 +475,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                                 <th class="th-meja">Meja</th>
                                 <th class="th-item">Item</th>
                                 <th class="th-total">Total</th>
+                                <th class="th-metode">Metode</th>
                                 <th class="th-bayar">Pembayaran</th>
                                 <th class="th-status">Status</th>
                                 <th class="th-aksi">Aksi</th>
@@ -483,7 +484,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                         <tbody id="antreanTbody">
                             <?php if ($antrean === []): ?>
                                 <tr id="emptyServerRow">
-                                    <td colspan="7" class="empty-table-cell">
+                                    <td colspan="8" class="empty-table-cell">
                                         <?= ($statusFilter !== 'semua' || $cari !== '')
                                             ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
                                             : 'Belum ada pesanan yang masuk di basis data.' ?>
@@ -491,87 +492,31 @@ foreach ($itemPerKategori as $idx => $kat) {
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($antrean as $row): ?>
-                                    <?php
-                                    $pid          = (int) ($row['id'] ?? 0);
-                                    $nomor        = (string) ($row['nomor'] ?? '');
-                                    $noMeja       = (string) ($row['no_meja'] ?? '-');
-                                    $namaPel      = (string) ($row['nama_pelanggan'] ?? '');
-                                    $jumlahItem   = (int) ($row['jumlah_item'] ?? 0);
-                                    $ringkasan    = (string) ($row['ringkasan_item'] ?? '');
-                                    $totalHarga   = (int) ($row['total_harga'] ?? 0);
-                                    $status       = (string) ($row['status_pemesanan'] ?? 'menunggu_pembayaran');
-                                    $metode       = (string) ($row['metode_pembayaran'] ?? 'tunai');
-                                    $statusBayar  = (string) ($row['status_pembayaran'] ?? 'pending');
-                                    $isPaid       = $statusBayar === 'paid' || in_array($status, ['dibayar', 'diproses', 'siap', 'selesai'], true);
-
-                                    if ($status === 'menunggu_pembayaran') {
-                                        $dataFilter = 'menunggu';
-                                        $badgeStatusClass = 'badge-menunggu';
-                                        $badgeStatusText  = 'Menunggu';
-                                    } elseif ($status === 'dibayar' || $status === 'diproses') {
-                                        $dataFilter = 'diproses';
-                                        $badgeStatusClass = 'badge-diproses';
-                                        $badgeStatusText  = 'Diproses';
-                                    } elseif ($status === 'siap') {
-                                        $dataFilter = 'siap';
-                                        $badgeStatusClass = 'badge-siap';
-                                        $badgeStatusText  = 'Siap';
-                                    } elseif ($status === 'selesai') {
-                                        $dataFilter = 'selesai';
-                                        $badgeStatusClass = 'badge-selesai';
-                                        $badgeStatusText  = 'Selesai';
-                                    } else {
-                                        $dataFilter = 'batal';
-                                        $badgeStatusClass = 'badge-batal';
-                                        $badgeStatusText  = 'Batal';
-                                    }
-
-                                    if ($isPaid) {
-                                        $badgeBayarClass = 'badge-lunas';
-                                        $badgeBayarText  = 'Lunas';
-                                    } elseif ($statusBayar === 'expire') {
-                                        $badgeBayarClass = 'badge-batal';
-                                        $badgeBayarText  = 'Kedaluwarsa';
-                                    } elseif (in_array($statusBayar, ['cancel', 'deny', 'failure'], true)) {
-                                        $badgeBayarClass = 'badge-batal';
-                                        $badgeBayarText  = 'Batal';
-                                    } else {
-                                        $badgeBayarClass = 'badge-belum-bayar';
-                                        $badgeBayarText  = 'Belum Bayar';
-                                    }
-                                    ?>
-                                    <tr data-status="<?= e($dataFilter) ?>">
+                                    <?php $m = kasir_map_baris_pesanan($row); ?>
+                                    <tr data-status="<?= e($m['data_filter']) ?>">
                                         <td class="td-id">
-                                            <div class="order-code"><?= e($nomor) ?></div>
-                                            <div class="order-item-count"><?= $jumlahItem ?> item</div>
+                                            <div class="order-code"><?= e($m['nomor']) ?></div>
+                                            <div class="order-item-count"><?= $m['jumlah_item'] ?> item</div>
                                         </td>
-                                        <td class="td-meja"><span class="meja-num"><?= e($noMeja) ?></span></td>
+                                        <td class="td-meja"><span class="meja-num"><?= e($m['no_meja']) ?></span></td>
                                         <td class="td-item">
-                                            <div class="item-list"><?= e($ringkasan !== '' ? $ringkasan : '-') ?></div>
-                                            <?php if ($namaPel !== ''): ?>
-                                                <div class="order-item-count"><?= e($namaPel) ?></div>
+                                            <div class="item-list"><?= e($m['ringkasan_item'] !== '' ? $m['ringkasan_item'] : '-') ?></div>
+                                            <?php if ($m['nama_pelanggan'] !== ''): ?>
+                                                <div class="order-item-count"><?= e($m['nama_pelanggan']) ?></div>
                                             <?php endif; ?>
                                         </td>
-                                        <td class="td-total"><span class="order-total"><?= e(format_rupiah($totalHarga)) ?></span></td>
-                                        <td class="td-bayar">
-                                            <span class="badge-pill <?= e($badgeBayarClass) ?>"><?= e($badgeBayarText) ?></span>
-                                            <div class="order-item-count"><?= e(strtoupper($metode)) ?></div>
+                                        <td class="td-total"><span class="order-total"><?= e(format_rupiah($m['total_harga'])) ?></span></td>
+                                        <td class="td-metode">
+                                            <span class="metode-badge <?= $m['is_qris'] ? 'metode-qris' : 'metode-tunai' ?>"><?= e($m['metode_label']) ?></span>
                                         </td>
-                                        <td class="td-status"><span class="badge-pill <?= e($badgeStatusClass) ?>"><?= e($badgeStatusText) ?></span></td>
+                                        <td class="td-bayar">
+                                            <span class="badge-pill <?= e($m['badge_bayar_class']) ?>"><?= e($m['badge_bayar_text']) ?></span>
+                                        </td>
+                                        <td class="td-status"><span class="badge-pill <?= e($m['badge_status_class']) ?>"><?= e($m['badge_status_text']) ?></span></td>
                                         <td class="td-aksi">
                                             <div class="action-buttons">
-                                                <button type="button" class="btn-action-solid btn-detail-order" data-order-id="<?= $pid ?>">Detail</button>
-                                                <?php if ($status === 'menunggu_pembayaran' && $metode === 'tunai'): ?>
-                                                    <button type="button" class="btn-action-outline btn-open-modal" data-order-id="<?= $pid ?>" data-order-nomor="<?= e($nomor) ?>" data-aksi="bayar_tunai">Bayar</button>
-                                                <?php elseif ($status === 'menunggu_pembayaran' && $metode === 'qris'): ?>
-                                                    <button type="button" class="btn-action-outline btn-open-modal" data-order-id="<?= $pid ?>" data-order-nomor="<?= e($nomor) ?>" data-aksi="cek_qris">Cek QRIS</button>
-                                                <?php elseif ($status === 'diproses'): ?>
-                                                    <button type="button" class="btn-action-outline btn-open-modal" data-order-id="<?= $pid ?>" data-order-nomor="<?= e($nomor) ?>" data-aksi="siap">Siap Antar</button>
-                                                <?php elseif ($status === 'siap'): ?>
-                                                    <button type="button" class="btn-action-outline btn-open-modal" data-order-id="<?= $pid ?>" data-order-nomor="<?= e($nomor) ?>" data-aksi="selesai">Selesai</button>
-                                                <?php elseif ($status === 'selesai'): ?>
-                                                    <button type="button" class="btn-action-outline btn-print-order" data-order-id="<?= $pid ?>">Cetak Struk</button>
-                                                <?php endif; ?>
+                                                <button type="button" class="btn-action-solid btn-detail-order" data-order-id="<?= $m['id'] ?>">Detail</button>
+                                                <?php kasir_render_aksi_sekunder($m); ?>
                                             </div>
                                         </td>
                                     </tr>
@@ -668,7 +613,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 <h3 class="bottom-card-title">Item Lunas per Kategori</h3>
                 <div class="donut-chart-container">
                     <div class="donut-visual">
-                        <svg viewBox="0 0 120 120" width="150" height="150">
+                        <svg viewBox="0 0 120 120" width="150" height="150" id="donutChartSvg">
                             <!-- Background track (abu tipis) -->
                             <circle cx="60" cy="60" r="45"
                                     fill="none"
@@ -677,7 +622,8 @@ foreach ($itemPerKategori as $idx => $kat) {
 
                             <?php foreach ($donutSegments as $seg): ?>
                                 <?php if ($seg['dash_len'] > 0): ?>
-                                    <circle cx="60" cy="60" r="45"
+                                    <circle class="donut-seg-circle"
+                                            cx="60" cy="60" r="45"
                                             fill="none"
                                             stroke="<?= e($seg['warna']) ?>"
                                             stroke-width="20"
@@ -692,7 +638,8 @@ foreach ($itemPerKategori as $idx => $kat) {
                             <circle cx="60" cy="60" r="33" fill="white"/>
 
                             <!-- Teks tengah -->
-                            <text x="60" y="56"
+                            <text id="donutTotalText"
+                                  x="60" y="56"
                                   text-anchor="middle"
                                   font-size="16"
                                   font-weight="700"
@@ -705,7 +652,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                                   font-family="Poppins, sans-serif">Item Lunas</text>
                         </svg>
                     </div>
-                    <div class="chart-legends">
+                    <div class="chart-legends" id="donutChartLegends">
                         <?php if ($donutSegments === []): ?>
                             <div class="legend-item">
                                 <span class="legend-dot" style="background:#E8D5BC;"></span>
@@ -778,7 +725,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                     <span class="detail-meta-label">Meja</span>
                     <span class="detail-meta-value" id="detailMeja">-</span>
                 </div>
-                <div>
+                <div class="detail-meta-payment">
                     <span class="detail-meta-label">Pembayaran</span>
                     <span class="detail-meta-value" id="detailPembayaran">-</span>
                 </div>
@@ -819,6 +766,7 @@ foreach ($itemPerKategori as $idx => $kat) {
     </div>
 
     <!-- Script -->
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
     <script src="<?= e(asset('js/js-kasir/dashboard.js')) ?>"></script>
 
 </body>

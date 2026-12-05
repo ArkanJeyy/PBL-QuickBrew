@@ -1,7 +1,68 @@
 <?php
-$ordersList = is_array($orders ?? null) ? $orders : [];
+require_once __DIR__ . '/component/pesanan-helper.php';
+
+$ringkas           = is_array($ringkas ?? null) ? $ringkas : ['belum_bayar' => 0, 'lunas_hari_ini' => 0, 'pendapatan_hari_ini' => 0, 'per_status' => []];
+$paginasi          = is_array($paginasi ?? null) ? $paginasi : ['items' => [], 'total' => 0, 'halaman' => 1, 'per_halaman' => 10, 'total_halaman' => 1, 'dari' => 0, 'sampai' => 0];
+$antrean           = is_array($antrean ?? null) ? $antrean : ($paginasi['items'] ?? []);
+$flash             = is_array($flash ?? null) ? $flash : null;
+$statusFilter      = is_string($statusFilter ?? null) ? $statusFilter : 'semua';
+$cari              = is_string($cari ?? null) ? $cari : '';
+$perHalaman        = max(5, (int) ($perHalaman ?? ($paginasi['per_halaman'] ?? 10)));
+$perHalamanOptions = is_array($perHalamanOptions ?? null) && $perHalamanOptions !== [] ? array_map('intval', $perHalamanOptions) : [5, 10, 15, 20, 25, 50, 100];
+if (!in_array($perHalaman, $perHalamanOptions, true)) {
+    $perHalamanOptions[] = $perHalaman;
+    sort($perHalamanOptions);
+}
+
+$namaStaf      = (string) ($user['nama'] ?? 'Kasir');
+$roleStaf      = ucfirst((string) ($user['role'] ?? 'kasir'));
+$inisial       = strtoupper(substr($namaStaf !== '' ? $namaStaf : 'K', 0, 1));
+$belumBayarCnt = (int) ($ringkas['belum_bayar'] ?? 0);
+
+$pesananUrl    = url('kasir-pesanan');
 $detailBaseUrl = url('kasir-pesanan-detail');
-$menuImgBase   = asset('images/menu/');
+
+$tabCounts = kasir_hitung_tab($ringkas);
+
+$pesananTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null): string
+    => kasir_url_antrean('kasir-pesanan', $status, $q, $hal, $per ?? $perHalaman);
+
+$halAktif     = max(1, (int) ($paginasi['halaman'] ?? 1));
+$totalHalaman = max(1, (int) ($paginasi['total_halaman'] ?? 1));
+$totalData    = max(0, (int) ($paginasi['total'] ?? 0));
+$dariBaris    = max(0, (int) ($paginasi['dari'] ?? 0));
+$sampaiBaris  = max(0, (int) ($paginasi['sampai'] ?? 0));
+
+$pageSlots = kasir_slot_paginasi($halAktif, $totalHalaman);
+
+$hariIniIso   = date('Y-m-d');
+$kemarinIso   = date('Y-m-d', strtotime('-1 day'));
+$tanggalAktif = is_string($tanggalDipilih ?? null) && $tanggalDipilih !== '' ? $tanggalDipilih : $hariIniIso;
+$isHariIni    = ($tanggalAktif === $hariIniIso);
+$isKemarin    = ($tanggalAktif === $kemarinIso);
+
+$bulanIndo = [
+    1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+    7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+];
+$formatTglIndo = static function (string $iso) use ($bulanIndo): string {
+    $ts = strtotime($iso);
+    if (!$ts) {
+        return $iso;
+    }
+    $d = date('d', $ts);
+    $m = (int) date('n', $ts);
+    $y = date('Y', $ts);
+    return $d . ' ' . ($bulanIndo[$m] ?? date('M', $ts)) . ' ' . $y;
+};
+
+if ($isHariIni) {
+    $labelTombolTanggal = 'Hari Ini, ' . $formatTglIndo($tanggalAktif);
+} elseif ($isKemarin) {
+    $labelTombolTanggal = 'Kemarin, ' . $formatTglIndo($tanggalAktif);
+} else {
+    $labelTombolTanggal = $formatTglIndo($tanggalAktif);
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -73,7 +134,7 @@ $menuImgBase   = asset('images/menu/');
                 </svg>
                 <span>Pesanan</span>
             </a>
-            <a href="<?= htmlspecialchars(url('kasir-menu'), ENT_QUOTES, 'UTF-8') ?>" class="nav-link">
+            <a href="<?= e(url('kasir-menu')) ?>" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path>
                     <path d="M7 2v20"></path>
@@ -117,23 +178,27 @@ $menuImgBase   = asset('images/menu/');
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
-                    <button type="button" class="btn-icon-bell" title="Notifikasi">
+                    <a href="<?= e($pesananTabUrl('menunggu', '', 1)) ?>" class="btn-icon-bell" id="btnBellPending" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                         </svg>
-                        <span class="bell-badge"></span>
-                    </button>
+                        <?php if ($belumBayarCnt > 0): ?>
+                            <span class="bell-badge"></span>
+                        <?php else: ?>
+                            <span class="bell-badge" style="display:none;"></span>
+                        <?php endif; ?>
+                    </a>
 
                     <!-- Profil Kasir dengan Dropdown -->
                     <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
                         <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
                             <div class="profile-avatar">
-                                <?= strtoupper(substr($user['nama'] ?? 'J', 0, 1)) ?>
+                                <?= e($inisial) ?>
                             </div>
                             <div class="profile-info">
-                                <span class="profile-name"><?= e($user['nama'] ?? 'Jihan Amanda') ?></span>
-                                <span class="profile-role">Kasir</span>
+                                <span class="profile-name"><?= e($namaStaf) ?></span>
+                                <span class="profile-role"><?= e($roleStaf) ?></span>
                             </div>
                             <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 12 15 18 9"></polyline>
@@ -162,49 +227,127 @@ $menuImgBase   = asset('images/menu/');
                     </div>
                 </div>
 
-                <!-- Baris Bawah: Filter Tanggal -->
-                <div class="date-badge pesanan-date-filter" id="dateFilterBtn">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                        <line x1="16" y1="2" x2="16" y2="6"></line>
-                        <line x1="8" y1="2" x2="8" y2="6"></line>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
-                    </svg>
-                    <span>Hari Ini, <?= date('d M Y') ?></span>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
+                <!-- Baris Bawah: Komponen Pintasan Tanggal Realtime -->
+                <div class="date-dropdown-wrapper" id="dateDropdownWrapper">
+                    <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" data-live-date="<?= $isHariIni ? '1' : '0' ?>" aria-expanded="false" title="Pilih tanggal pesanan">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span><?= e($labelTombolTanggal) ?></span>
+                        <svg class="date-chevron-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div class="date-dropdown-menu" id="dateDropdownMenu">
+                        <div class="date-dropdown-label">Pintasan Tanggal</div>
+                        <a href="<?= e($pesananUrl) ?>" class="date-preset-item <?= $isHariIni ? 'active' : '' ?>">
+                            <span>Hari Ini</span>
+                            <small><?= e($formatTglIndo($hariIniIso)) ?></small>
+                        </a>
+                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $kemarinIso])) ?>" class="date-preset-item <?= $isKemarin ? 'active' : '' ?>">
+                            <span>Kemarin</span>
+                            <small><?= e($formatTglIndo($kemarinIso)) ?></small>
+                        </a>
+
+                        <div class="date-dropdown-divider"></div>
+
+                        <form action="<?= e($pesananUrl) ?>" method="GET" class="date-picker-form">
+                            <input type="hidden" name="page" value="kasir-pesanan">
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal Kalender</label>
+                            <input
+                                type="date"
+                                id="inputFilterTanggal"
+                                name="tanggal"
+                                class="date-picker-input"
+                                value="<?= e($tanggalAktif) ?>"
+                                max="<?= e($hariIniIso) ?>"
+                            >
+                            <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </header>
 
+        <?php if ($flash !== null && !empty($flash['pesan'])): ?>
+            <div class="kasir-flash kasir-flash--<?= e((string) ($flash['tipe'] ?? 'info')) ?>" role="status">
+                <?= e((string) $flash['pesan']) ?>
+            </div>
+        <?php endif; ?>
+        <div id="apiToastContainer" aria-live="polite"></div>
+
         <!-- ===== Card Antrean Pesanan ===== -->
-        <section class="section-card">
+        <section class="section-card"
+                 id="antreanSection"
+                 data-page-route="kasir-pesanan"
+                 data-page-url="<?= e($pesananUrl) ?>"
+                 data-detail-url="<?= e($detailBaseUrl) ?>"
+                 data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
+                 data-assets-url="<?= e(asset('')) ?>"
+                 data-status="<?= e($statusFilter) ?>"
+                 data-q="<?= e($cari) ?>"
+                 data-per="<?= $perHalaman ?>"
+                 data-hal="<?= $halAktif ?>"
+                 data-counts="<?= e(json_encode($tabCounts, JSON_UNESCAPED_UNICODE) ?: '{}') ?>">
             <div class="antrean-header">
                 <div>
                     <h2 class="antrean-title">Antrean Pesanan</h2>
                     <p class="antrean-subtitle">Kelola seluruh pesanan dalam satu tempat.</p>
                 </div>
+                <form class="per-page-control" id="perPageForm" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection">
+                    <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if ($statusFilter !== 'semua'): ?>
+                        <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
+                    <?php endif; ?>
+                    <?php if ($cari !== ''): ?>
+                        <input type="hidden" name="q" value="<?= e($cari) ?>">
+                    <?php endif; ?>
+                    <label for="perPageSelect">Tampilkan</label>
+                    <select name="per" id="perPageSelect" class="per-page-select" aria-label="Jumlah transaksi per halaman">
+                        <?php foreach ($perHalamanOptions as $opsi): ?>
+                            <option value="<?= (int) $opsi ?>"<?= (int) $opsi === $perHalaman ? ' selected' : '' ?>><?= (int) $opsi ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <span>transaksi</span>
+                </form>
             </div>
 
             <!-- Search & Filter Toolbar -->
             <div class="antrean-toolbar">
-                <div class="search-wrapper">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    <input type="text" id="searchPesanan" class="search-input" placeholder="Cari ID pesanan...">
-                </div>
+                <form class="search-wrapper" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection" id="searchPesananForm">
+                    <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if ($statusFilter !== 'semua'): ?>
+                        <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
+                    <?php endif; ?>
+                    <?php if ($perHalaman !== 10): ?>
+                        <input type="hidden" name="per" value="<?= $perHalaman ?>">
+                    <?php endif; ?>
+                    <button type="submit" class="search-submit-btn" title="Cari pesanan" aria-label="Cari pesanan">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2D231C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </button>
+                    <input type="text" id="searchPesanan" name="q" value="<?= e($cari) ?>" class="search-input" placeholder="Cari ID, meja, atau nama..">
+                    <?php if ($cari !== ''): ?>
+                        <a href="<?= e($pesananTabUrl($statusFilter, '', 1)) ?>" class="search-clear-btn" title="Hapus pencarian" aria-label="Hapus pencarian">&times;</a>
+                    <?php endif; ?>
+                </form>
                 <div class="filter-tabs">
-                    <button class="filter-tab active" data-filter="semua">Semua (41)</button>
-                    <button class="filter-tab" data-filter="menunggu">Menunggu (9)</button>
-                    <button class="filter-tab" data-filter="diproses">Diproses (10)</button>
-                    <button class="filter-tab" data-filter="selesai">Selesai (20)</button>
+                    <a href="<?= e($pesananTabUrl('semua', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'semua' ? ' active' : '' ?>" data-filter-key="semua">Semua (<?= $tabCounts['semua'] ?>)</a>
+                    <a href="<?= e($pesananTabUrl('menunggu', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'menunggu' ? ' active' : '' ?>" data-filter-key="menunggu">Menunggu (<?= $tabCounts['menunggu'] ?>)</a>
+                    <a href="<?= e($pesananTabUrl('diproses', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'diproses' ? ' active' : '' ?>" data-filter-key="diproses">Diproses (<?= $tabCounts['diproses'] ?>)</a>
+                    <a href="<?= e($pesananTabUrl('siap', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'siap' ? ' active' : '' ?>" data-filter-key="siap">Siap (<?= $tabCounts['siap'] ?>)</a>
+                    <a href="<?= e($pesananTabUrl('selesai', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'selesai' ? ' active' : '' ?>" data-filter-key="selesai">Selesai (<?= $tabCounts['selesai'] ?>)</a>
+                    <a href="<?= e($pesananTabUrl('batal', $cari, 1)) ?>" class="filter-tab<?= $statusFilter === 'batal' ? ' active' : '' ?>" data-filter-key="batal"<?= ($tabCounts['batal'] > 0 || $statusFilter === 'batal') ? '' : ' style="display:none;"' ?>>Batal (<?= $tabCounts['batal'] ?>)</a>
                 </div>
             </div>
 
-            <!-- Tabel Antrean -->
+            <!-- Tabel Antrean (8 Kolom Tetap Dipertahankan) -->
             <div class="table-container-card">
                 <div class="table-responsive">
                     <table class="custom-table" id="tabelPesanan">
@@ -220,139 +363,90 @@ $menuImgBase   = asset('images/menu/');
                                 <th class="th-aksi">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="bodyPesanan">
-                            <!-- Row 1: QRIS Lunas / Diproses -->
-                            <tr data-status="diproses">
-                                <td class="td-id">
-                                    <div class="order-code">#A1232</div>
-                                    <div class="order-item-count">3 item</div>
-                                </td>
-                                <td class="td-meja"><span class="meja-num">5</span></td>
-                                <td class="td-item">
-                                    <div class="item-list">Americano, Matcha Latte L,</div>
-                                    <div class="item-list">Croissant Butter</div>
-                                </td>
-                                <td class="td-total"><span class="order-total">Rp 84.700</span></td>
-                                <td class="td-metode"><span class="metode-badge metode-qris">QRIS</span></td>
-                                <td class="td-bayar"><span class="badge-pill badge-lunas">Lunas</span></td>
-                                <td class="td-status"><span class="badge-pill badge-diproses">Diproses</span></td>
-                                <td class="td-aksi">
-                                    <div class="action-buttons">
-                                        <a href="<?= e($detailBaseUrl) ?>&id=A1232" class="btn-action-solid">Detail</a>
-                                        <button type="button" class="btn-action-outline btn-open-modal" data-order="#A1232">Siap Antar</button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Row 2: TUNAI Belum Bayar (Sesuai Figma) -->
-                            <tr data-status="menunggu" id="row-A1234">
-                                <td class="td-id">
-                                    <div class="order-code">#A1234</div>
-                                    <div class="order-item-count">1 item</div>
-                                </td>
-                                <td class="td-meja"><span class="meja-num">5</span></td>
-                                <td class="td-item">
-                                    <div class="item-list">Americano (Dingin)</div>
-                                </td>
-                                <td class="td-total"><span class="order-total">Rp 26.400</span></td>
-                                <td class="td-metode"><span class="metode-badge metode-tunai">Tunai</span></td>
-                                <td class="td-bayar"><span class="badge-pill badge-belum-bayar">Belum Bayar</span></td>
-                                <td class="td-status"><span class="badge-pill badge-menunggu">Menunggu</span></td>
-                                <td class="td-aksi">
-                                    <div class="action-buttons">
-                                        <a href="<?= e($detailBaseUrl) ?>&id=A1234" class="btn-action-solid">Detail</a>
-                                        <button type="button" class="btn-action-outline btn-open-tunai-modal" data-order-id="A1234">Bayar</button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Row 3: QRIS Belum Bayar (Pembanding dengan Tunai) -->
-                            <tr data-status="menunggu" id="row-A1236">
-                                <td class="td-id">
-                                    <div class="order-code">#A1236</div>
-                                    <div class="order-item-count">2 item</div>
-                                </td>
-                                <td class="td-meja"><span class="meja-num">4</span></td>
-                                <td class="td-item">
-                                    <div class="item-list">Matcha Latte L, Cheesecake</div>
-                                </td>
-                                <td class="td-total"><span class="order-total">Rp 55.000</span></td>
-                                <td class="td-metode"><span class="metode-badge metode-qris">QRIS</span></td>
-                                <td class="td-bayar"><span class="badge-pill badge-belum-bayar">Belum Bayar</span></td>
-                                <td class="td-status"><span class="badge-pill badge-menunggu">Menunggu</span></td>
-                                <td class="td-aksi">
-                                    <div class="action-buttons">
-                                        <a href="<?= e($detailBaseUrl) ?>&id=A1236" class="btn-action-solid">Detail</a>
-                                        <button type="button" class="btn-action-outline btn-open-qris-modal" data-order-id="A1236">Cek QRIS</button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Row 4: QRIS Lunas / Selesai -->
-                            <tr data-status="selesai">
-                                <td class="td-id">
-                                    <div class="order-code">#A1235</div>
-                                    <div class="order-item-count">1 item</div>
-                                </td>
-                                <td class="td-meja"><span class="meja-num">3</span></td>
-                                <td class="td-item">
-                                    <div class="item-list">Caramel Frappe</div>
-                                </td>
-                                <td class="td-total"><span class="order-total">Rp 20.900</span></td>
-                                <td class="td-metode"><span class="metode-badge metode-qris">QRIS</span></td>
-                                <td class="td-bayar"><span class="badge-pill badge-lunas">Lunas</span></td>
-                                <td class="td-status"><span class="badge-pill badge-selesai">Selesai</span></td>
-                                <td class="td-aksi">
-                                    <div class="action-buttons">
-                                        <a href="<?= e($detailBaseUrl) ?>&id=A1235" class="btn-action-solid">Detail</a>
-                                        <button type="button" class="btn-action-outline btn-open-struk-modal" data-order-id="A1235">Cetak Struk</button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Row 5: Tunai Lunas / Diproses -->
-                            <tr data-status="diproses">
-                                <td class="td-id">
-                                    <div class="order-code">#A1238</div>
-                                    <div class="order-item-count">1 item</div>
-                                </td>
-                                <td class="td-meja"><span class="meja-num">7</span></td>
-                                <td class="td-item">
-                                    <div class="item-list">Waffle Berry</div>
-                                </td>
-                                <td class="td-total"><span class="order-total">Rp 26.400</span></td>
-                                <td class="td-metode"><span class="metode-badge metode-tunai">Tunai</span></td>
-                                <td class="td-bayar"><span class="badge-pill badge-lunas">Lunas</span></td>
-                                <td class="td-status"><span class="badge-pill badge-diproses">Diproses</span></td>
-                                <td class="td-aksi">
-                                    <div class="action-buttons">
-                                        <a href="<?= e($detailBaseUrl) ?>&id=A1238" class="btn-action-solid">Detail</a>
-                                        <button type="button" class="btn-action-outline btn-open-modal" data-order="#A1238">Siap Antar</button>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            <!-- Empty state -->
-                            <tr id="emptyRow" style="display: none;">
-                                <td colspan="8" class="empty-state-cell">
-                                    <div class="empty-state">
-                                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#C4A882" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="11" cy="11" r="8"></circle>
-                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                                        </svg>
-                                        <p>Tidak ada pesanan ditemukan.</p>
-                                    </div>
-                                </td>
-                            </tr>
+                        <tbody id="antreanTbody">
+                            <?php if ($antrean === []): ?>
+                                <tr id="emptyServerRow">
+                                    <td colspan="8" class="empty-table-cell">
+                                        <?= ($statusFilter !== 'semua' || $cari !== '')
+                                            ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
+                                            : 'Belum ada pesanan yang masuk di basis data.' ?>
+                                    </td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($antrean as $row): ?>
+                                    <?php $m = kasir_map_baris_pesanan($row); ?>
+                                    <tr data-status="<?= e($m['data_filter']) ?>">
+                                        <td class="td-id">
+                                            <div class="order-code"><?= e($m['nomor']) ?></div>
+                                            <div class="order-item-count"><?= $m['jumlah_item'] ?> item</div>
+                                        </td>
+                                        <td class="td-meja"><span class="meja-num"><?= e($m['no_meja']) ?></span></td>
+                                        <td class="td-item">
+                                            <div class="item-list"><?= e($m['ringkasan_item'] !== '' ? $m['ringkasan_item'] : '-') ?></div>
+                                            <?php if ($m['nama_pelanggan'] !== ''): ?>
+                                                <div class="order-item-count"><?= e($m['nama_pelanggan']) ?></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="td-total"><span class="order-total"><?= e(format_rupiah($m['total_harga'])) ?></span></td>
+                                        <td class="td-metode">
+                                            <span class="metode-badge <?= $m['is_qris'] ? 'metode-qris' : 'metode-tunai' ?>"><?= e($m['metode_label']) ?></span>
+                                        </td>
+                                        <td class="td-bayar"><span class="badge-pill <?= e($m['badge_bayar_class']) ?>"><?= e($m['badge_bayar_text']) ?></span></td>
+                                        <td class="td-status"><span class="badge-pill <?= e($m['badge_status_class']) ?>"><?= e($m['badge_status_text']) ?></span></td>
+                                        <td class="td-aksi">
+                                            <div class="action-buttons">
+                                                <a href="<?= e(url('kasir-pesanan-detail', ['id' => $m['id']])) ?>" class="btn-action-solid">Detail</a>
+                                                <?php kasir_render_aksi_sekunder($m); ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <!-- Bar Pagination (sama dengan dashboard) -->
+            <div class="pagination-bar" id="paginationBar">
+                <div class="pagination-info" id="paginationInfo">
+                    <?php if ($totalData > 0): ?>
+                        Menampilkan <strong><?= $dariBaris ?>&ndash;<?= $sampaiBaris ?></strong> dari <strong><?= $totalData ?></strong> transaksi
+                    <?php else: ?>
+                        Menampilkan <strong>0</strong> dari <strong>0</strong> transaksi
+                    <?php endif; ?>
+                </div>
+                <nav class="pagination-controls" id="paginationControls" aria-label="Navigasi halaman antrean pesanan"<?= $totalHalaman > 1 ? '' : ' style="display:none;"' ?>>
+                    <?php if ($totalHalaman > 1): ?>
+                        <?php if ($halAktif > 1): ?>
+                            <a href="<?= e($pesananTabUrl($statusFilter, $cari, $halAktif - 1)) ?>" class="page-btn" data-page-target="<?= $halAktif - 1 ?>">&lsaquo; Sebelumnya</a>
+                        <?php else: ?>
+                            <span class="page-btn disabled" aria-disabled="true">&lsaquo; Sebelumnya</span>
+                        <?php endif; ?>
+
+                        <?php foreach ($pageSlots as $slot): ?>
+                            <?php if ($slot === '...'): ?>
+                                <span class="page-ellipsis" aria-hidden="true">&hellip;</span>
+                            <?php elseif ((int) $slot === $halAktif): ?>
+                                <span class="page-btn active" aria-current="page"><?= (int) $slot ?></span>
+                            <?php else: ?>
+                                <a href="<?= e($pesananTabUrl($statusFilter, $cari, (int) $slot)) ?>" class="page-btn" data-page-target="<?= (int) $slot ?>"><?= (int) $slot ?></a>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+
+                        <?php if ($halAktif < $totalHalaman): ?>
+                            <a href="<?= e($pesananTabUrl($statusFilter, $cari, $halAktif + 1)) ?>" class="page-btn" data-page-target="<?= $halAktif + 1 ?>">Berikutnya &rsaquo;</a>
+                        <?php else: ?>
+                            <span class="page-btn disabled" aria-disabled="true">Berikutnya &rsaquo;</span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </nav>
             </div>
         </section>
 
     </main>
 
-    <!-- ==================== MODAL 1: KONFIRMASI PEMBAYARAN TUNAI (SESUAI FIGMA) ==================== -->
+    <!-- ==================== MODAL 1: KONFIRMASI PEMBAYARAN TUNAI (POST + CSRF) ==================== -->
     <div class="modal-overlay" id="tunaiVerifyModal">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
@@ -364,49 +458,56 @@ $menuImgBase   = asset('images/menu/');
             </div>
 
             <div class="verify-modal-grid">
-                <!-- Kolom Kiri: Info Pesanan & Item -->
+                <!-- Kolom Kiri: Info Pesanan & Item (diisi dari API show) -->
                 <div class="verify-col-left">
-                    <div class="verify-order-title">ID Pesanan <span id="tvOrderId">#A1234</span></div>
+                    <div class="verify-order-title">ID Pesanan <span id="tvOrderId">-</span></div>
                     <div class="verify-info-list">
-                        <div class="verify-info-line" id="tvCustomer">Arkan (0857-8765-6748)</div>
-                        <div class="verify-info-line">Nomor Meja: <span id="tvMeja">5</span></div>
-                        <div class="verify-info-line">Nama / Jumlah Item: <span id="tvItemSummary">Americano (Dingin) (1 item)</span></div>
+                        <div class="verify-info-line" id="tvCustomer">-</div>
+                        <div class="verify-info-line">Nomor Meja: <span id="tvMeja">-</span></div>
+                        <div class="verify-info-line">Nama / Jumlah Item: <span id="tvItemSummary">-</span></div>
                         <div class="verify-info-line">Metode Pembayaran: <strong>Tunai</strong></div>
                     </div>
 
                     <div class="verify-badge-rows">
                         <div class="verify-badge-row">
                             <span>Status Pembayaran</span>
-                            <span class="badge-pill badge-belum-bayar">Belum Bayar</span>
+                            <span class="badge-pill badge-belum-bayar" id="tvBadgeBayar">Belum Bayar</span>
                         </div>
                         <div class="verify-badge-row">
                             <span>Status Pesanan</span>
-                            <span class="badge-pill badge-menunggu">Menunggu Pembayaran</span>
+                            <span class="badge-pill badge-menunggu" id="tvBadgeStatus">Menunggu Pembayaran</span>
                         </div>
                     </div>
 
-                    <div class="verify-info-line verify-duration">Durasi Menunggu: <span id="tvDurasi">12 menit</span></div>
+                    <div class="verify-info-line verify-duration">Waktu Pesanan: <span id="tvDurasi">-</span></div>
 
                     <div class="verify-divider"></div>
 
-                    <div class="verify-items-wrap" id="tvItemsList">
-                        <!-- Diisi dinamis oleh JS -->
-                    </div>
+                    <div class="verify-items-wrap" id="tvItemsList"></div>
                 </div>
 
-                <!-- Kolom Kanan: Ringkasan Pembayaran & Input Uang Tunai -->
-                <div class="verify-col-right">
+                <!-- Kolom Kanan: Ringkasan Pembayaran, Kalkulator Kembalian, & Form POST -->
+                <form class="verify-col-right" id="tunaiVerifyForm" method="POST" action="<?= e($pesananUrl) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="aksi" value="bayar_tunai">
+                    <input type="hidden" name="pesanan_id" id="tunaiPesananId" value="">
+                    <input type="hidden" name="uang_diterima" id="tunaiUangDiterimaHidden" value="">
+                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
+                    <input type="hidden" name="return_q" value="<?= e($cari) ?>">
+                    <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
+                    <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+
                     <h4 class="verify-section-heading">Ringkasan Pembayaran</h4>
                     <div class="verify-note-line">Catatan: <span id="tvCatatan">Tidak ada</span></div>
 
                     <div class="verify-summary-rows">
                         <div class="verify-summary-row">
                             <span>Subtotal</span>
-                            <span id="tvSubtotal">Rp 24.000</span>
+                            <span id="tvSubtotal">Rp 0</span>
                         </div>
                         <div class="verify-summary-row">
                             <span>Pajak (10%)</span>
-                            <span id="tvPajak">Rp 2.400</span>
+                            <span id="tvPajak">Rp 0</span>
                         </div>
                     </div>
 
@@ -414,16 +515,16 @@ $menuImgBase   = asset('images/menu/');
 
                     <div class="verify-total-row">
                         <span>Total Pembayaran</span>
-                        <span id="tvTotal">Rp 26.400</span>
+                        <span id="tvTotal">Rp 0</span>
                     </div>
 
-                    <!-- Input Uang Diterima -->
+                    <!-- Input Uang Diterima (tampilan kalkulator kembalian klien saja) -->
                     <div class="cash-input-group">
                         <div class="cash-input-row">
                             <label for="inputUangDiterima" class="cash-input-label">Uang Diterima</label>
                             <div class="cash-field-wrap">
                                 <span class="cash-prefix">Rp</span>
-                                <input type="text" id="inputUangDiterima" class="cash-field-input" value="30.000" inputmode="numeric" autocomplete="off">
+                                <input type="text" id="inputUangDiterima" class="cash-field-input" value="0" inputmode="numeric" autocomplete="off">
                             </div>
                         </div>
                         <div class="cash-quick-chips">
@@ -437,20 +538,20 @@ $menuImgBase   = asset('images/menu/');
 
                     <div class="verify-kembalian-row">
                         <span>Kembalian</span>
-                        <strong id="tvKembalian">Rp 3.600</strong>
+                        <strong id="tvKembalian">Rp 0</strong>
                     </div>
 
                     <div class="verify-modal-actions">
-                        <button type="button" class="btn-verify-primary" id="btnSubmitTunaiSuccess">Konfirmasi Pembayaran</button>
+                        <button type="submit" class="btn-verify-primary" id="btnSubmitTunaiSuccess">Konfirmasi Pembayaran</button>
                         <button type="button" class="btn-verify-outline" id="btnCancelTunaiModal">Batal</button>
-                        <button type="button" class="btn-simulasi-link" id="btnSubmitTunaiFail">Simulasikan gagal simpan (gangguan koneksi)</button>
+                        <button type="button" class="btn-simulasi-link" id="btnCancelOrderFromTunai">Batalkan Pesanan</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     </div>
 
-    <!-- ==================== MODAL 2: VERIFIKASI PEMBAYARAN QRIS ==================== -->
+    <!-- ==================== MODAL 2: VERIFIKASI PEMBAYARAN QRIS (POST + CSRF) ==================== -->
     <div class="modal-overlay" id="qrisVerifyModal">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
@@ -464,54 +565,60 @@ $menuImgBase   = asset('images/menu/');
             <div class="verify-modal-grid">
                 <!-- Kolom Kiri: Info Pesanan QRIS -->
                 <div class="verify-col-left">
-                    <div class="verify-order-title">ID Pesanan <span id="qvOrderId">#A1236</span></div>
+                    <div class="verify-order-title">ID Pesanan <span id="qvOrderId">-</span></div>
                     <div class="verify-info-list">
-                        <div class="verify-info-line" id="qvCustomer">Nadia Putri (0819-2233-4455)</div>
-                        <div class="verify-info-line">Nomor Meja: <span id="qvMeja">4</span></div>
-                        <div class="verify-info-line">Nama / Jumlah Item: <span id="qvItemSummary">Matcha Latte L, Cheesecake (2 item)</span></div>
+                        <div class="verify-info-line" id="qvCustomer">-</div>
+                        <div class="verify-info-line">Nomor Meja: <span id="qvMeja">-</span></div>
+                        <div class="verify-info-line">Nama / Jumlah Item: <span id="qvItemSummary">-</span></div>
                         <div class="verify-info-line">Metode Pembayaran: <strong>QRIS</strong></div>
                     </div>
 
                     <div class="verify-badge-rows">
                         <div class="verify-badge-row">
                             <span>Status Pembayaran</span>
-                            <span class="badge-pill badge-belum-bayar">Belum Bayar</span>
+                            <span class="badge-pill badge-belum-bayar" id="qvBadgeBayar">Belum Bayar</span>
                         </div>
                         <div class="verify-badge-row">
                             <span>Status Pesanan</span>
-                            <span class="badge-pill badge-menunggu">Menunggu Pembayaran</span>
+                            <span class="badge-pill badge-menunggu" id="qvBadgeStatus">Menunggu Pembayaran</span>
                         </div>
                     </div>
 
-                    <div class="verify-info-line verify-duration">Durasi Menunggu: <span id="qvDurasi">5 menit</span></div>
-                    <div class="verify-info-line verify-duration">Batas Waktu QRIS: <strong id="qvBatasBayar">11:42 WIB (15 menit)</strong></div>
+                    <div class="verify-info-line verify-duration">Waktu Pesanan: <span id="qvDurasi">-</span></div>
+                    <div class="verify-info-line verify-duration">Batas Waktu QRIS: <strong id="qvBatasBayar">-</strong></div>
 
                     <div class="verify-divider"></div>
 
-                    <div class="verify-items-wrap" id="qvItemsList">
-                        <!-- Diisi dinamis oleh JS -->
-                    </div>
+                    <div class="verify-items-wrap" id="qvItemsList"></div>
                 </div>
 
-                <!-- Kolom Kanan: Info Gateway QRIS (Tanpa Uang Diterima / Kembalian) -->
-                <div class="verify-col-right">
+                <!-- Kolom Kanan: Info Gateway QRIS & Form POST cek_qris -->
+                <form class="verify-col-right" id="qrisVerifyForm" method="POST" action="<?= e($pesananUrl) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="aksi" value="cek_qris">
+                    <input type="hidden" name="pesanan_id" id="qrisPesananId" value="">
+                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
+                    <input type="hidden" name="return_q" value="<?= e($cari) ?>">
+                    <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
+                    <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+
                     <h4 class="verify-section-heading">Detail Tagihan QRIS</h4>
-                    <div class="verify-note-line">Catatan: <span id="qvCatatan">Es dipisah untuk Matcha Latte</span></div>
+                    <div class="verify-note-line">Catatan: <span id="qvCatatan">Tidak ada</span></div>
 
                     <div class="qris-info-box">
                         <div class="qris-info-title">Pembayaran Non-Tunai (Masa Aktif 15 Menit)</div>
-                        <div class="qris-info-desc">Sistem mengecek status dana. Jika melewati batas 15 menit tanpa pembayaran, status otomatis berubah menjadi Kedaluwarsa &amp; Batal.</div>
-                        <div class="qris-ref-code">ID Referensi: <strong id="qvRef">MID-QRIS-A1236</strong></div>
+                        <div class="qris-info-desc">Sistem mengecek status pembayaran dari Midtrans. Hasil pengecekan ditampilkan pada notifikasi halaman setelah sinkronisasi.</div>
+                        <div class="qris-ref-code">ID Referensi: <strong id="qvRef">-</strong></div>
                     </div>
 
                     <div class="verify-summary-rows">
                         <div class="verify-summary-row">
                             <span>Subtotal</span>
-                            <span id="qvSubtotal">Rp 50.000</span>
+                            <span id="qvSubtotal">Rp 0</span>
                         </div>
                         <div class="verify-summary-row">
                             <span>Pajak (10%)</span>
-                            <span id="qvPajak">Rp 5.000</span>
+                            <span id="qvPajak">Rp 0</span>
                         </div>
                     </div>
 
@@ -519,20 +626,20 @@ $menuImgBase   = asset('images/menu/');
 
                     <div class="verify-total-row">
                         <span>Total Tagihan QRIS</span>
-                        <span id="qvTotal">Rp 55.000</span>
+                        <span id="qvTotal">Rp 0</span>
                     </div>
 
                     <div class="verify-modal-actions" style="margin-top: 22px;">
-                        <button type="button" class="btn-verify-primary" id="btnSubmitQrisSuccess">Cek Status QRIS</button>
-                        <button type="button" class="btn-verify-outline" id="btnSubmitQrisPending">Simulasi Belum Dibayar</button>
-                        <button type="button" class="btn-simulasi-link" id="btnSubmitQrisExpire">Simulasikan Lewat 15 Menit (Kedaluwarsa / Otomatis Batal)</button>
+                        <button type="submit" class="btn-verify-primary" id="btnSubmitQrisCheck">Cek Status QRIS</button>
+                        <button type="button" class="btn-verify-outline" id="btnCancelQrisModal">Tutup</button>
+                        <button type="button" class="btn-simulasi-link" id="btnCancelOrderFromQris">Batalkan Pesanan</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     </div>
 
-    <!-- ==================== MODAL 3: CETAK STRUK (2 KOLOM SESUAI FIGMA, TANPA PDF/PRINT) ==================== -->
+    <!-- ==================== MODAL 3: CETAK STRUK DAPUR (TANPA HARGA) ==================== -->
     <div class="modal-overlay" id="strukModal">
         <div class="verify-modal-box struk-modal-box">
             <div class="verify-modal-header">
@@ -543,22 +650,17 @@ $menuImgBase   = asset('images/menu/');
             </div>
 
             <div class="verify-modal-grid">
-                <!-- Kolom Kiri: Info Pesanan & Daftar Menu -->
+                <!-- Kolom Kiri: Info Pesanan & Daftar Menu untuk Dapur -->
                 <div class="verify-col-left">
-                    <div class="verify-order-title">ID Pesanan <span id="smOrderId">#A1235</span></div>
+                    <div class="verify-order-title">ID Pesanan <span id="smOrderId">-</span></div>
                     <div class="verify-info-list">
-                        <div class="verify-info-line">Nama: <span id="smCustomer">Siti Sarah (0821-9876-5432)</span></div>
-                        <div class="verify-info-line">Nomor Meja: <span id="smMeja">3</span></div>
-                        <div class="verify-info-line">Menu / Jumlah Item: <span id="smItemSummary">Caramel Frappe / 1 item</span></div>
-                        <div class="verify-info-line">Metode Pembayaran: <span id="smMetode">QRIS</span></div>
-                        <div class="verify-info-line">Total: <span id="smTotalLeft">Rp 20.900</span></div>
+                        <div class="verify-info-line">Nama: <span id="smCustomer">-</span></div>
+                        <div class="verify-info-line">Nomor Meja: <span id="smMeja">-</span></div>
+                        <div class="verify-info-line">Menu / Jumlah Item: <span id="smItemSummary">-</span></div>
+                        <div class="verify-info-line">Kasir Pemroses: <span id="smKasir">-</span></div>
                     </div>
 
                     <div class="verify-badge-rows">
-                        <div class="verify-badge-row">
-                            <span>Status Pembayaran</span>
-                            <span class="badge-pill badge-lunas" id="smBadgeBayar">Lunas</span>
-                        </div>
                         <div class="verify-badge-row">
                             <span>Status Pesanan</span>
                             <span class="badge-pill badge-selesai" id="smBadgeStatus">Selesai</span>
@@ -567,77 +669,49 @@ $menuImgBase   = asset('images/menu/');
 
                     <div class="verify-divider"></div>
 
-                    <div class="verify-items-wrap" id="smItemsList">
-                        <!-- Diisi dinamis oleh JS -->
-                    </div>
+                    <div class="verify-items-wrap" id="smItemsList"></div>
                 </div>
 
-                <!-- Kolom Kanan: Ringkasan Pembayaran & Tombol Cetak / Tutup -->
+                <!-- Kolom Kanan: Catatan Pelanggan & Tombol Cetak / Tutup -->
                 <div class="verify-col-right">
-                    <h4 class="verify-section-heading">Ringkasan Pembayaran</h4>
-                    <div class="verify-note-line">Catatan: <span id="smCatatan">Tidak ada</span></div>
-
-                    <div class="verify-summary-rows">
-                        <div class="verify-summary-row">
-                            <span>Subtotal</span>
-                            <span id="smSubtotal">Rp 19.000</span>
-                        </div>
-                        <div class="verify-summary-row">
-                            <span>Pajak (10%)</span>
-                            <span id="smPajak">Rp 1.900</span>
-                        </div>
-                    </div>
-
-                    <div class="verify-divider"></div>
-
-                    <div class="verify-total-row" style="margin-bottom: 18px;">
-                        <span>Total Pembayaran</span>
-                        <span id="smTotalRight">Rp 20.900</span>
-                    </div>
+                    <h4 class="verify-section-heading">Catatan Pesanan</h4>
+                    <div class="verify-note-line" style="margin-bottom: 18px;">Catatan: <span id="smCatatan">Tidak ada</span></div>
 
                     <div class="verify-modal-actions" id="strukActionsConfirm">
                         <button type="button" class="btn-verify-primary" id="btnConfirmCetakStruk">Cetak Struk</button>
-                        <button type="button" class="btn-verify-outline" id="btnCancelStrukModal">Batal</button>
+                        <button type="button" class="btn-verify-outline" id="btnCancelStrukModal">Tutup</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== NOTIFIKASI TOAST CETAK STRUK (KANAN ATAS SESUAI FIGMA) ==================== -->
-    <div class="struk-toast" id="strukToast" role="status" aria-live="polite">
-        <span class="struk-toast-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-        </span>
-        <span class="struk-toast-text" id="strukToastText">Struk berhasil dicetak</span>
-    </div>
-
-    <!-- ==================== MODAL KONFIRMASI SIAP ANTAR ==================== -->
+    <!-- ==================== MODAL KONFIRMASI AKSI STATUS (SIAP / SELESAI / BATAL) ==================== -->
     <div class="modal-overlay" id="confirmModal">
-        <div class="modal-box">
+        <form class="modal-box" id="confirmModalForm" method="POST" action="<?= e($pesananUrl) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="pesanan_id" id="confirmOrderId" value="">
+            <input type="hidden" name="aksi" id="confirmOrderAction" value="">
+            <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
+            <input type="hidden" name="return_q" value="<?= e($cari) ?>">
+            <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
+            <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
             <div class="modal-icon-wrapper">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
                     <polyline points="16 10 11 15 8 12"></polyline>
                 </svg>
             </div>
-            <h3 class="modal-title">Tandai siap diantar?</h3>
-            <p class="modal-desc">Pastikan pesanan <strong id="modalOrderId"></strong> sudah lengkap dan siap diantar ke meja pelanggan.</p>
+            <h3 class="modal-title" id="confirmModalTitle">Konfirmasi Aksi</h3>
+            <p class="modal-desc" id="confirmModalDesc">Pastikan tindakan pada pesanan sudah benar.</p>
             <div class="modal-actions">
                 <button type="button" class="btn-modal-cancel" id="btnCancelModal">Batal</button>
-                <button type="button" class="btn-modal-confirm" id="btnConfirmModal">Siap Diantar</button>
+                <button type="submit" class="btn-modal-confirm" id="btnConfirmModal">Lanjutkan</button>
             </div>
-        </div>
+        </form>
     </div>
 
-    <!-- Data Pesanan untuk Modal Verifikasi -->
-    <script>
-        window.QUICKBREW_ORDERS = <?= json_encode($ordersList, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-        window.QUICKBREW_DETAIL_URL = <?= json_encode($detailBaseUrl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-        window.QUICKBREW_MENU_IMG_BASE = <?= json_encode($menuImgBase, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-    </script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
     <script src="<?= e(asset('js/js-kasir/pesanan.js')) ?>"></script>
 
 </body>
