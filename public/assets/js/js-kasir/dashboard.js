@@ -34,6 +34,9 @@
 
   K.consumePendingToast(toastContainer);
 
+  var isManualRefreshing = false;
+  var antreanPolling     = null;
+
   function buildDashboardUrl(status, q, hal, per) {
     return K.buildAntreanUrl(pageRoute, status, q, hal, per);
   }
@@ -281,6 +284,7 @@
     }
 
     syncHiddenFormFields();
+    if (antreanPolling) antreanPolling.syncSnapshot(snapshot);
 
     if (window.history && typeof window.history.replaceState === 'function') {
       window.history.replaceState(null, '', buildDashboardUrl(state.status, state.q, state.hal, state.per));
@@ -292,8 +296,11 @@
       if (onDone) onDone(false);
       return;
     }
+    isManualRefreshing = true;
+    if (antreanPolling) antreanPolling.markStateChanged();
     if (tbody) tbody.classList.add('table-loading');
     K.fetchSnapshot(pageUrl, statusKey, q, hal, per).then(function (result) {
+      isManualRefreshing = false;
       if (tbody) tbody.classList.remove('table-loading');
       if (!result.ok || !result.json || !result.json.snapshot) {
         K.showToast(toastContainer, 'galat', (result.json && result.json.message) || 'Gagal memuat pembaruan antrean pesanan.');
@@ -359,6 +366,7 @@
 
       e.preventDefault();
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
 
       if (btnConfirm) {
         btnConfirm.disabled = true;
@@ -521,6 +529,7 @@
     toastContainer: toastContainer,
     onBeforeSubmit: function () {
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
     },
     onStaleOrder: function () {
       refreshSnapshot(state.status, state.q, state.hal, state.per);
@@ -780,4 +789,25 @@
   });
 
   K.initHeaderDropdownsAndClock();
+
+  antreanPolling = K.initAntreanAutoPolling({
+    pageUrl: pageUrl,
+    toastContainer: toastContainer,
+    initialTabCounts: tabCounts,
+    intervalMs: 6000,
+    getParams: function () {
+      return {
+        status: state.status,
+        q: state.q,
+        hal: state.hal,
+        per: state.per
+      };
+    },
+    isBusy: function () {
+      return isManualRefreshing;
+    },
+    onSnapshot: function (snapshot) {
+      applySnapshot(snapshot);
+    }
+  });
 })();

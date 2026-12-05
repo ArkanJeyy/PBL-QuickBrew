@@ -40,6 +40,9 @@
 
   K.consumePendingToast(toastContainer);
 
+  var isManualRefreshing = false;
+  var antreanPolling     = null;
+
   function buildPesananUrl(status, q, hal, per, tanggal) {
     var tgl = typeof tanggal === 'string' ? tanggal : state.tanggal;
     return K.buildAntreanUrl(pageRoute, status, q, hal, per, tgl);
@@ -248,6 +251,7 @@
     }
 
     syncHiddenFormFields();
+    if (antreanPolling) antreanPolling.syncSnapshot(snapshot);
 
     if (window.history && typeof window.history.replaceState === 'function') {
       window.history.replaceState(null, '', buildPesananUrl(state.status, state.q, state.hal, state.per, state.tanggal));
@@ -260,8 +264,11 @@
       return;
     }
     var targetTanggal = typeof tanggalOverride === 'string' ? tanggalOverride : state.tanggal;
+    isManualRefreshing = true;
+    if (antreanPolling) antreanPolling.markStateChanged();
     if (tbody) tbody.classList.add('table-loading');
     K.fetchSnapshot(pageUrl, statusKey, q, hal, per, targetTanggal).then(function (result) {
+      isManualRefreshing = false;
       if (tbody) tbody.classList.remove('table-loading');
       if (!result.ok || !result.json || !result.json.snapshot) {
         K.showToast(toastContainer, 'galat', (result.json && result.json.message) || 'Gagal memuat pembaruan daftar pesanan.');
@@ -336,6 +343,7 @@
 
       e.preventDefault();
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
 
       if (btnConfirm) {
         btnConfirm.disabled = true;
@@ -379,6 +387,7 @@
     toastContainer: toastContainer,
     onBeforeSubmit: function () {
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
     },
     onStaleOrder: function () {
       refreshSnapshot(state.status, state.q, state.hal, state.per);
@@ -515,6 +524,7 @@
         return;
       }
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
       if (btnSubmitQrisCheck) {
         btnSubmitQrisCheck.disabled = true;
         btnSubmitQrisCheck.textContent = 'Memeriksa...';
@@ -876,4 +886,29 @@
       });
     }
   }
+
+  antreanPolling = K.initAntreanAutoPolling({
+    pageUrl: pageUrl,
+    toastContainer: toastContainer,
+    initialTabCounts: tabCounts,
+    intervalMs: 6000,
+    shouldPoll: function () {
+      return state.tanggal === K.getLocalTodayIso() || state.tanggal === defaultDate;
+    },
+    getParams: function () {
+      return {
+        status: state.status,
+        q: state.q,
+        hal: state.hal,
+        per: state.per,
+        tanggal: state.tanggal
+      };
+    },
+    isBusy: function () {
+      return isManualRefreshing;
+    },
+    onSnapshot: function (snapshot) {
+      applySnapshot(snapshot);
+    }
+  });
 })();

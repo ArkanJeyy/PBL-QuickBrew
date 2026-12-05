@@ -345,10 +345,13 @@
   }
 
   function submitFormAjax(formEl) {
-    if (!formEl || !formEl.action || typeof FormData === 'undefined') {
+    var actionUrl = formEl
+      ? ((typeof formEl.getAttribute === 'function' ? formEl.getAttribute('action') : '') || formEl.action || '')
+      : '';
+    if (!formEl || !actionUrl || typeof FormData === 'undefined') {
       return Promise.resolve({ ok: false, status: 0, json: null });
     }
-    return fetch(formEl.action, {
+    return fetch(actionUrl, {
       method: 'POST',
       credentials: 'same-origin',
       headers: {
@@ -791,6 +794,7 @@
     var activeTunaiOrder = null;
     var activeTunaiTotal = 0;
     var tunaiLoading     = false;
+    var tunaiSubmitting  = false;
 
     function formatPelangganLine(order) {
       var nama  = String(order.nama_pelanggan || '-');
@@ -833,6 +837,7 @@
     function closeTunaiModal() {
       tunaiVerifyModal.classList.remove('active');
       tunaiLoading = false;
+      tunaiSubmitting = false;
       activeTunaiOrder = null;
       if (btnSubmitTunaiSuccess) {
         btnSubmitTunaiSuccess.disabled = false;
@@ -845,6 +850,7 @@
       if (!apiUrl || !numId || numId <= 0) return;
 
       tunaiLoading = true;
+      tunaiSubmitting = false;
       activeTunaiOrder = null;
       activeTunaiTotal = 0;
       if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(numId);
@@ -966,27 +972,61 @@
     if (tunaiVerifyForm) {
       tunaiVerifyForm.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (tunaiSubmitting || tunaiLoading) {
+          return;
+        }
         var diterima = inputUangDiterima ? parseAngka(inputUangDiterima.value) : 0;
         var pid      = tunaiPesananIdInput ? parseInt(tunaiPesananIdInput.value || '0', 10) : 0;
-        if (tunaiLoading || pid <= 0 || diterima < activeTunaiTotal) {
+        if (pid <= 0 || activeTunaiTotal <= 0) {
+          if (cashErrorMsg) {
+            cashErrorMsg.textContent = 'Data pesanan tidak valid atau belum dimuat. Tutup lalu buka ulang modal.';
+            cashErrorMsg.style.display = 'block';
+          }
+          return;
+        }
+        if (diterima < activeTunaiTotal) {
           hitungKembalianTunai();
           return;
         }
+        if (cashErrorMsg) cashErrorMsg.style.display = 'none';
         var hiddenCash = document.getElementById('tunaiUangDiterimaHidden');
         if (hiddenCash) hiddenCash.value = String(diterima);
-        if (typeof cfg.onBeforeSubmit === 'function') cfg.onBeforeSubmit(tunaiVerifyForm);
+        try {
+          if (typeof cfg.onBeforeSubmit === 'function') cfg.onBeforeSubmit(tunaiVerifyForm);
+        } catch (err) {}
+        tunaiSubmitting = true;
         if (btnSubmitTunaiSuccess) {
           btnSubmitTunaiSuccess.disabled = true;
           btnSubmitTunaiSuccess.textContent = 'Memproses...';
         }
 
         submitFormAjax(tunaiVerifyForm).then(function (result) {
-          closeTunaiModal();
+          tunaiSubmitting = false;
           var json = result.json;
+          if (!result.ok) {
+            if (btnSubmitTunaiSuccess) {
+              btnSubmitTunaiSuccess.disabled = false;
+              btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
+            }
+            var errMsg = (json && json.flash && json.flash.pesan)
+              || (json && json.message)
+              || (result.status === 401
+                ? 'Sesi login berakhir. Silakan muat ulang halaman dan login kembali.'
+                : 'Gagal memproses pembayaran tunai. Silakan muat ulang halaman dan coba lagi.');
+            if (cashErrorMsg) {
+              cashErrorMsg.textContent = errMsg;
+              cashErrorMsg.style.display = 'block';
+            }
+            showToast(toastContainer, 'galat', errMsg);
+            if (json && json.snapshot && typeof cfg.onSuccess === 'function') {
+              cfg.onSuccess(result);
+            }
+            return;
+          }
+
+          closeTunaiModal();
           if (json && json.flash && json.flash.pesan) {
-            showToast(toastContainer, json.flash.tipe || (result.ok ? 'sukses' : 'galat'), json.flash.pesan);
-          } else if (!result.ok) {
-            showToast(toastContainer, 'galat', (json && json.message) || 'Gagal mengonfirmasi pembayaran tunai.');
+            showToast(toastContainer, json.flash.tipe || 'sukses', json.flash.pesan);
           }
           if (typeof cfg.onSuccess === 'function') {
             cfg.onSuccess(result);
@@ -1017,6 +1057,168 @@
     };
   }
 
+  /**
+   * Sinkronisasi antrean pesanan otomatis via AJAX polling ringan (tanpa reload halaman).
+   * Otomatis jeda saat tab tidak aktif, modal/dropdown tanggal terbuka, fokus pencarian, atau refresh manual.
+   */
+  function initAntreanAutoPolling(opts) {
+    var cfg     = opts || {};
+    var pageUrl = cfg.pageUrl || '';
+    if (!pageUrl) {
+      return {
+        markStateChanged: function () {},
+        syncSnapshot: function () {},
+        stop: function () {}
+      };
+    }
+
+    var intervalMs     = Math.max(3000, Number(cfg.intervalMs) || 6000);
+    var inFlight       = false;
+    var stopped        = false;
+    var generation     = 0;
+    var timerId        = null;
+    var lastSig        = '';
+    var lastTotalSemua = null;
+
+    if (cfg.initialTabCounts && typeof cfg.initialTabCounts.semua !== 'undefined') {
+      lastTotalSemua = Number(cfg.initialTabCounts.semua) || 0;
+    }
+
+    function buildSignature(snapshot) {
+      if (!snapshot) return '';
+      var pag   = snapshot.paginasi || {};
+      var items = Array.isArray(pag.items) ? pag.items : [];
+      var rowPart = items.map(function (r) {
+        return [
+          r.id,
+          r.status_pemesanan,
+          r.status_pembayaran,
+          r.metode_pembayaran,
+          r.total_harga
+        ].join(':');
+      }).join('|');
+      var tc = snapshot.tabCounts || {};
+      var tabPart = ['semua', 'menunggu', 'diproses', 'siap', 'selesai', 'batal']
+        .map(function (k) { return Number(tc[k] || 0); })
+        .join(',');
+      var an = snapshot.analitik || {};
+      var anPart = [an.total_hari_ini || 0, an.selesai_hari_ini || 0, an.total_item_lunas || 0].join(',');
+
+      return [
+        snapshot.tanggal || '',
+        snapshot.status || '',
+        snapshot.q || '',
+        snapshot.hal || 1,
+        snapshot.per || 10,
+        pag.total || 0,
+        tabPart,
+        anPart,
+        rowPart
+      ].join('#');
+    }
+
+    function isUiBusy() {
+      if (document.hidden) return true;
+      if (document.querySelector('.modal-overlay.active')) return true;
+      if (document.querySelector('#dateDropdownWrapper.active')) return true;
+      var activeEl = document.activeElement;
+      if (activeEl && activeEl.id === 'searchPesanan') return true;
+      if (typeof cfg.isBusy === 'function' && cfg.isBusy()) return true;
+      return false;
+    }
+
+    function canPollNow() {
+      if (stopped || inFlight || isUiBusy()) return false;
+      if (typeof cfg.shouldPoll === 'function' && !cfg.shouldPoll()) return false;
+      return true;
+    }
+
+    function syncSnapshot(snapshot) {
+      if (!snapshot) return;
+      lastSig = buildSignature(snapshot);
+      if (snapshot.tabCounts && typeof snapshot.tabCounts.semua !== 'undefined') {
+        lastTotalSemua = Number(snapshot.tabCounts.semua) || 0;
+      }
+    }
+
+    function markStateChanged() {
+      generation += 1;
+    }
+
+    function stop() {
+      stopped = true;
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    function tick() {
+      if (!canPollNow()) return;
+      var params  = typeof cfg.getParams === 'function' ? (cfg.getParams() || {}) : {};
+      var pollGen = generation;
+      inFlight = true;
+
+      fetchSnapshot(
+        pageUrl,
+        params.status || 'semua',
+        params.q || '',
+        params.hal || 1,
+        params.per || 10,
+        params.tanggal || ''
+      ).then(function (result) {
+        inFlight = false;
+        if (stopped || pollGen !== generation) return;
+        if (result.status === 401 || result.status === 403) {
+          stop();
+          return;
+        }
+        if (!result.ok || !result.json || !result.json.snapshot) return;
+
+        var snapshot  = result.json.snapshot;
+        var nextTotal = snapshot.tabCounts && typeof snapshot.tabCounts.semua !== 'undefined'
+          ? (Number(snapshot.tabCounts.semua) || 0)
+          : null;
+        var newOrders = (lastTotalSemua !== null && nextTotal !== null && nextTotal > lastTotalSemua)
+          ? (nextTotal - lastTotalSemua)
+          : 0;
+        var nextSig    = buildSignature(snapshot);
+        var hasChanges = nextSig !== lastSig;
+
+        syncSnapshot(snapshot);
+
+        if (hasChanges && typeof cfg.onSnapshot === 'function') {
+          cfg.onSnapshot(snapshot, { newOrders: newOrders });
+        }
+        if (newOrders > 0 && cfg.toastContainer) {
+          showToast(
+            cfg.toastContainer,
+            'info',
+            newOrders === 1
+              ? '1 pesanan baru masuk ke antrean.'
+              : String(newOrders) + ' pesanan baru masuk ke antrean.'
+          );
+        }
+      });
+    }
+
+    function onVisibilityChange() {
+      if (!document.hidden && !stopped) {
+        tick();
+      }
+    }
+
+    timerId = setInterval(tick, intervalMs);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return {
+      markStateChanged: markStateChanged,
+      syncSnapshot: syncSnapshot,
+      stop: stop
+    };
+  }
+
   window.QuickBrewKasir = {
     FILTER_TO_API_STATUS: FILTER_TO_API_STATUS,
     ACTION_COPY: ACTION_COPY,
@@ -1043,6 +1245,7 @@
     summarizeOrderItems: summarizeOrderItems,
     renderPagination: renderPagination,
     initHeaderDropdownsAndClock: initHeaderDropdownsAndClock,
-    initTunaiVerifyModal: initTunaiVerifyModal
+    initTunaiVerifyModal: initTunaiVerifyModal,
+    initAntreanAutoPolling: initAntreanAutoPolling
   };
 })(window);
