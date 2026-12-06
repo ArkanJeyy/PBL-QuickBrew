@@ -2312,3 +2312,818 @@ koneksi database terpisah belum tercakup.
 
 Dokumentasi teknis model bahan baku dan stok opname tersedia pada
 [STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
+---
+
+## 10. Endpoint Resep Menu dan Add-on (Kasir & Admin)
+
+### Autentikasi
+
+- Memerlukan session login staf yang valid.
+- Dapat diakses oleh role `kasir` dan `admin`.
+- Request PUT wajib menyertakan token CSRF melalui header
+  `X-CSRF-Token`.
+- Token CSRF dapat diperoleh melalui action `dashboard`.
+- Request PUT menggunakan Content-Type `application/json`.
+
+### URL
+
+```text
+/public/api/kasir/resep.php
+```
+
+### Deskripsi
+
+Endpoint ini digunakan untuk melihat dan mengelola komposisi
+bahan baku pada resep menu dan add-on.
+
+Resep menentukan kebutuhan bahan baku per porsi yang digunakan
+dalam perhitungan ketersediaan stok dan pemrosesan pesanan.
+
+### Daftar Action
+
+| Method | Action | Parameter Query | Deskripsi |
+|--------|--------|-----------------|-----------|
+| GET | `dashboard` | - | Dashboard resep lengkap |
+| GET | `list_menu` | - | Daftar seluruh resep menu |
+| GET | `show_menu` | `menu_id` | Detail resep satu menu |
+| GET | `list_addon` | - | Daftar seluruh resep add-on |
+| GET | `show_addon` | `addon_id` | Detail resep satu add-on |
+| PUT | `update_menu` | `menu_id` | Mengganti komposisi resep menu |
+| PUT | `update_addon` | `addon_id` | Mengganti komposisi resep add-on |
+
+Action default untuk GET adalah `dashboard`.
+
+Request PUT wajib menentukan action secara eksplisit.
+
+### Ketentuan Pengelolaan Resep
+
+1. Takaran resep menggunakan satuan dari master bahan baku.
+2. Resep menu menggunakan takaran standar per porsi.
+3. Ukuran S, M, dan L menggunakan resep dasar yang sama.
+4. Kebutuhan bahan add-on dihitung secara terpisah dari
+   resep dasar menu.
+5. Request PUT mengganti seluruh komposisi resep sebelumnya.
+6. Komposisi resep pada request PUT tidak boleh kosong.
+7. Bahan baku tidak boleh duplikat dalam satu resep.
+8. ID bahan baku harus berupa integer positif dan terdaftar
+   pada master bahan baku.
+9. Takaran harus berupa angka positif dengan maksimal
+   dua angka desimal.
+10. Batas teknis takaran adalah 99999999.99, sesuai tipe
+    data NUMERIC(10,2) pada database.
+11. Perubahan resep tidak langsung mengurangi stok bahan baku.
+12. Perubahan resep tidak menghasilkan mutasi stok.
+13. Bahan baku tidak aktif tetap dapat tercatat dalam resep,
+    tetapi memengaruhi ketersediaan menu atau add-on.
+14. Penyimpanan resep dilakukan secara transaksional.
+15. Penyimpanan resep menu menggunakan row-level lock.
+16. Penyimpanan resep add-on menggunakan transaction-level
+    advisory lock untuk add-on yang sama.
+
+Batas teknis takaran bukan batas operasional penggunaan bahan
+baku per porsi.
+
+### Struktur Data Resep Menu
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `menu_id` | integer | ID menu |
+| `nama_menu` | string | Nama menu |
+| `jumlah_bahan` | integer | Jumlah komponen bahan |
+| `memiliki_resep` | boolean | Status keberadaan resep |
+| `items` | array | Daftar komponen resep |
+
+### Struktur Data Resep Add-on
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `addon_id` | string | ID add-on |
+| `label` | string | Nama add-on |
+| `price` | integer | Harga add-on |
+| `tersedia` | boolean | Status ketersediaan add-on |
+| `jumlah_bahan` | integer | Jumlah komponen bahan |
+| `memiliki_resep` | boolean | Status keberadaan resep |
+| `items` | array | Daftar komponen resep |
+
+### Struktur Komponen Resep
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `id` | integer | ID baris komponen resep |
+| `menu_id` | integer | ID menu, khusus resep menu |
+| `addon_id` | string | ID add-on, khusus resep add-on |
+| `label` | string | Nama add-on, khusus resep add-on |
+| `price` | integer | Harga add-on, khusus resep add-on |
+| `bahan_baku_id` | integer | ID bahan baku |
+| `nama_bahan` | string | Nama bahan baku |
+| `satuan` | string | Satuan bahan baku |
+| `stok` | number | Stok bahan baku saat ini |
+| `takaran` | number | Kebutuhan bahan per porsi |
+| `aktif` | boolean | Status aktif bahan baku |
+
+Seluruh ID, nama, stok, harga, dan takaran pada contoh respons
+berikut merupakan ilustrasi. Nilai aktual mengikuti database
+dan konfigurasi sistem.
+
+---
+
+### 10.1 Dashboard Resep
+
+Menampilkan seluruh resep menu, resep add-on, master bahan
+baku, dan token CSRF dalam satu request.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=dashboard
+```
+
+#### Response (200 OK)
+
+Contoh struktur respons yang disingkat:
+
+```json
+{
+  "success": true,
+  "message": "Dashboard resep berhasil diambil.",
+  "data": {
+    "resep_menu": [],
+    "resep_addon": [],
+    "bahan_baku": [],
+    "csrf_token": "<csrf_token>"
+  }
+}
+```
+
+Keterangan:
+
+- `resep_menu`: daftar menu beserta komposisi resep.
+- `resep_addon`: daftar add-on beserta komposisi resep.
+- `bahan_baku`: daftar master bahan baku.
+- `csrf_token`: token untuk request perubahan data.
+
+Struktur `bahan_baku` mengikuti struktur data pada endpoint
+bahan baku dan restok.
+
+Array pada contoh disingkat untuk memperlihatkan struktur
+respons dashboard.
+
+---
+
+### 10.2 Daftar Resep Menu
+
+Menampilkan seluruh menu, termasuk menu yang belum memiliki
+komposisi resep.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=list_menu
+```
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Daftar resep menu berhasil diambil.",
+  "data": [
+    {
+      "menu_id": 1,
+      "nama_menu": "Americano",
+      "jumlah_bahan": 1,
+      "memiliki_resep": true,
+      "items": [
+        {
+          "id": 1,
+          "menu_id": 1,
+          "bahan_baku_id": 1,
+          "nama_bahan": "Espresso Beans",
+          "satuan": "gram",
+          "stok": 3000,
+          "takaran": 18,
+          "aktif": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+Menu tanpa resep tetap ditampilkan dengan:
+
+- `jumlah_bahan`: 0
+- `memiliki_resep`: false
+- `items`: []
+
+---
+
+### 10.3 Detail Resep Menu
+
+Menampilkan komposisi resep berdasarkan ID menu.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=show_menu&menu_id=1
+```
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Deskripsi |
+|-----------|------|-------|-----------|
+| `menu_id` | integer | Ya | ID menu yang ingin ditampilkan |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail resep menu berhasil diambil.",
+  "data": {
+    "menu_id": 1,
+    "nama_menu": "Americano",
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 1,
+        "menu_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 18,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+Jika menu tidak ditemukan, API mengembalikan HTTP 404.
+
+---
+
+### 10.4 Daftar Resep Add-on
+
+Menampilkan seluruh add-on yang terdaftar pada konfigurasi
+sistem beserta komposisi dan status ketersediaannya.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=list_addon
+```
+
+#### Daftar ID Add-on
+
+| ID | Nama |
+|----|------|
+| `extra-shot` | Extra Shot |
+| `grass-jelly` | Grass Jelly |
+| `boba` | Boba |
+
+Daftar ID add-on mengikuti konfigurasi `customization_options()`.
+
+#### Response (200 OK)
+
+Contoh respons yang menampilkan satu add-on:
+
+```json
+{
+  "success": true,
+  "message": "Daftar resep add-on berhasil diambil.",
+  "data": [
+    {
+      "addon_id": "extra-shot",
+      "label": "Extra Shot",
+      "price": 5000,
+      "tersedia": true,
+      "jumlah_bahan": 1,
+      "memiliki_resep": true,
+      "items": [
+        {
+          "id": 1,
+          "addon_id": "extra-shot",
+          "label": "Extra Shot",
+          "price": 5000,
+          "bahan_baku_id": 1,
+          "nama_bahan": "Espresso Beans",
+          "satuan": "gram",
+          "stok": 3000,
+          "takaran": 9,
+          "aktif": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+Add-on dinyatakan tersedia apabila seluruh bahan pada
+resepnya aktif dan stok setiap bahan mencukupi kebutuhan
+satu porsi add-on.
+
+Add-on tanpa komposisi resep mengikuti perilaku model yang
+sudah ada, yaitu dianggap tersedia.
+
+---
+
+### 10.5 Detail Resep Add-on
+
+Menampilkan komposisi resep berdasarkan ID add-on.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=show_addon&addon_id=extra-shot
+```
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Deskripsi |
+|-----------|------|-------|-----------|
+| `addon_id` | string | Ya | ID add-on pada konfigurasi sistem |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail resep add-on berhasil diambil.",
+  "data": {
+    "addon_id": "extra-shot",
+    "label": "Extra Shot",
+    "price": 5000,
+    "tersedia": true,
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 1,
+        "addon_id": "extra-shot",
+        "label": "Extra Shot",
+        "price": 5000,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 9,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+Jika ID add-on tidak terdaftar pada konfigurasi sistem,
+API mengembalikan HTTP 400.
+
+---
+
+### 10.6 Perbarui Resep Menu
+
+Mengganti seluruh komposisi resep pada menu tertentu.
+
+#### Request
+
+```http
+PUT /public/api/kasir/resep.php?action=update_menu&menu_id=1
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: <csrf_token>
+```
+
+#### Request Body
+
+```json
+{
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "takaran": 20
+    }
+  ]
+}
+```
+
+#### Parameter Body
+
+| Field | Tipe | Wajib | Deskripsi |
+|-------|------|-------|-----------|
+| `items` | array | Ya | Seluruh komposisi resep baru |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan baku |
+| `items[].takaran` | number | Ya | Takaran bahan per porsi |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Resep menu berhasil diperbarui.",
+  "data": {
+    "menu_id": 1,
+    "nama_menu": "Americano",
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 101,
+        "menu_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 20,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+#### Ketentuan
+
+- Request harus menyertakan seluruh komposisi resep.
+- Komponen lama yang tidak disertakan akan dihapus.
+- ID baris komponen resep dapat berubah setelah penyimpanan.
+- Gunakan `bahan_baku_id` sebagai identitas bahan.
+- Penyimpanan tidak mengubah stok bahan baku.
+- Penyimpanan tidak mencatat mutasi stok.
+- Jika validasi gagal, komposisi sebelumnya tidak berubah.
+
+---
+
+### 10.7 Perbarui Resep Add-on
+
+Mengganti seluruh komposisi resep pada add-on tertentu.
+
+#### Request
+
+```http
+PUT /public/api/kasir/resep.php?action=update_addon&addon_id=extra-shot
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: <csrf_token>
+```
+
+#### Request Body
+
+```json
+{
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "takaran": 10.5
+    }
+  ]
+}
+```
+
+#### Parameter Body
+
+| Field | Tipe | Wajib | Deskripsi |
+|-------|------|-------|-----------|
+| `items` | array | Ya | Seluruh komposisi resep add-on |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan baku |
+| `items[].takaran` | number | Ya | Takaran bahan per porsi add-on |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Resep add-on berhasil diperbarui.",
+  "data": {
+    "addon_id": "extra-shot",
+    "label": "Extra Shot",
+    "price": 5000,
+    "tersedia": true,
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 102,
+        "addon_id": "extra-shot",
+        "label": "Extra Shot",
+        "price": 5000,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 10.5,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+#### Ketentuan
+
+- ID add-on harus terdaftar pada konfigurasi sistem.
+- Request mengganti seluruh komposisi resep add-on.
+- Harga dan nama add-on tidak dapat diubah melalui endpoint ini.
+- Perubahan resep tidak langsung mengurangi stok.
+- Status ketersediaan dihitung berdasarkan komposisi terbaru.
+- Penyimpanan resep add-on yang sama diserialisasi menggunakan
+  transaction-level advisory lock PostgreSQL.
+
+---
+
+### 10.8 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Action, parameter, ID, JSON, atau takaran tidak valid |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role tidak diizinkan atau token CSRF tidak valid |
+| `404` | Menu tidak ditemukan |
+| `405` | HTTP method tidak diizinkan atau tidak sesuai action |
+| `409` | Konflik referensi data menu atau bahan baku |
+| `415` | Content-Type bukan application/json pada PUT |
+| `500` | Kesalahan internal server |
+
+#### Contoh Error Komposisi Kosong (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Items wajib berupa array dan minimal berisi satu bahan baku.",
+  "data": null
+}
+```
+
+#### Contoh Error Bahan Duplikat (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Bahan baku tidak boleh duplikat dalam satu resep.",
+  "data": null
+}
+```
+
+#### Contoh Error Takaran (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Takaran bahan baku maksimal dua angka desimal.",
+  "data": null
+}
+```
+
+#### Contoh Error CSRF (403 Forbidden)
+
+```json
+{
+  "success": false,
+  "message": "Token CSRF tidak valid atau tidak tersedia.",
+  "data": null
+}
+```
+
+#### Contoh Error Menu Tidak Ditemukan (404 Not Found)
+
+```json
+{
+  "success": false,
+  "message": "Menu tidak ditemukan.",
+  "data": null
+}
+```
+
+---
+
+### 10.9 Contoh Integrasi Frontend
+
+```javascript
+const resepApi = '/public/api/kasir/resep.php';
+
+let csrfTokenResep = null;
+
+async function requestGetResep(action, params = {}) {
+    const query = new URLSearchParams({
+        action,
+        ...params
+    });
+
+    const response = await fetch(
+        `${resepApi}?${query}`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+async function ambilDashboardResep() {
+    const data = await requestGetResep('dashboard');
+
+    csrfTokenResep = data.csrf_token;
+
+    return data;
+}
+
+async function ambilDaftarResepMenu() {
+    return requestGetResep('list_menu');
+}
+
+async function ambilDetailResepMenu(menuId) {
+    return requestGetResep('show_menu', {
+        menu_id: String(menuId)
+    });
+}
+
+async function ambilDaftarResepAddon() {
+    return requestGetResep('list_addon');
+}
+
+async function ambilDetailResepAddon(addonId) {
+    return requestGetResep('show_addon', {
+        addon_id: addonId
+    });
+}
+
+async function simpanResep(action, params, items) {
+    if (!csrfTokenResep) {
+        await ambilDashboardResep();
+    }
+
+    const query = new URLSearchParams({
+        action,
+        ...params
+    });
+
+    const response = await fetch(
+        `${resepApi}?${query}`,
+        {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfTokenResep
+            },
+            body: JSON.stringify({
+                items
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+async function updateResepMenu(menuId, items) {
+    return simpanResep(
+        'update_menu',
+        {
+            menu_id: String(menuId)
+        },
+        items
+    );
+}
+
+async function updateResepAddon(addonId, items) {
+    return simpanResep(
+        'update_addon',
+        {
+            addon_id: addonId
+        },
+        items
+    );
+}
+```
+
+#### Contoh Penggunaan
+
+```javascript
+// Mengambil dashboard.
+const dashboard = await ambilDashboardResep();
+
+// Mengambil detail resep menu.
+const resepMenu = await ambilDetailResepMenu(1);
+
+// Menyiapkan seluruh komposisi resep.
+const items = resepMenu.items.map(item => ({
+    bahan_baku_id: item.bahan_baku_id,
+    takaran: item.takaran
+}));
+
+// Mengubah takaran salah satu komponen.
+if (items.length > 0) {
+    items[0].takaran = 20;
+
+    // Menyimpan seluruh komposisi.
+    await updateResepMenu(1, items);
+}
+
+// Memperbarui tampilan dashboard.
+await ambilDashboardResep();
+```
+
+#### Rekomendasi Integrasi UI
+
+Frontend disarankan menyediakan:
+
+- Daftar menu dan add-on.
+- Indikator menu yang belum memiliki resep.
+- Daftar komposisi bahan baku.
+- Pilihan bahan baku dari master bahan.
+- Input takaran sesuai satuan bahan.
+- Informasi stok bahan saat ini.
+- Status ketersediaan add-on.
+- Tombol tambah dan hapus komponen resep.
+- Tombol simpan seluruh komposisi.
+- Pesan validasi dari backend.
+
+Frontend perlu mencegah pemilihan bahan yang sama lebih dari
+satu kali dan menolak penyimpanan komposisi kosong.
+
+Karena PUT mengganti seluruh komposisi, frontend harus
+mengirim seluruh daftar bahan, bukan hanya bahan yang berubah.
+
+Informasi resep dan ketersediaan perlu diperbarui setelah
+penyimpanan berhasil.
+
+Validasi backend tetap menjadi sumber keputusan akhir.
+
+---
+
+### 10.10 Pengujian API Resep Menu dan Add-on
+
+Automated test tersedia pada:
+
+- `tests/resep_menu_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup:
+
+- Autentikasi dan otorisasi.
+- Penyimpanan resep menu.
+- Penggantian seluruh komposisi resep.
+- Penyimpanan resep add-on.
+- Validasi ID bahan baku.
+- Validasi takaran.
+- Penolakan bahan baku duplikat.
+- Seluruh action GET.
+- Validasi parameter dan HTTP method.
+- Validasi Content-Type.
+- Validasi token CSRF.
+- Integritas stok bahan baku.
+- Integritas riwayat mutasi.
+- Agregasi kebutuhan bahan menu dan add-on.
+- Ketersediaan bahan aktif dan tidak aktif.
+
+Jalankan pengujian menggunakan database khusus quickbrew_test.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/resep_menu_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Hasil pengujian lokal (6 Desember 2026):
+
+| Pengujian | Hasil |
+|-----------|-------|
+| Automated Testing API Resep Menu dan Add-on | Lulus seluruhnya |
+| Regression Testing | Lulus seluruhnya |
+
+Pengujian manual melalui Postman mencakup request GET dan PUT,
+validasi input, keamanan, serta integritas data.
+
+Automated testing menggunakan transaksi rollback untuk
+mengembalikan perubahan data pengujian.
+
+Pengujian request PUT dengan JSON valid dilakukan secara
+manual melalui Postman, sedangkan penyimpanan komposisi
+pada automated testing diuji melalui model.
+
+Pengujian konkurensi advisory lock dengan dua koneksi
+database terpisah belum tercakup.
+
+Dokumentasi teknis model bahan baku, resep, dan stok opname
+tersedia pada [STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).

@@ -27,7 +27,10 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
    - Bila salah satu bahan di `resep_menu` habis (`stok < takaran`), maka `status` otomatis menjadi `'soldout'` (tampilan kartu pelanggan abu-abu / tidak bisa dipesan).
 2. **Takaran Kustomisasi Minuman:**
    - Takaran bahan dasar di `resep_menu` sama untuk semua ukuran (`S`, `M`, `L` — mengacu ukuran `L`).
-   - Pemilihan add-on (`extra-shot` = `9.00 g` Kopi, `grass-jelly` = `40.00 g`, `boba` = `45.00 g`) ikut dihitung di `PemesananModel::price()` dan dipotong saat pelunasan.
+   - Takaran awal add-on berdasarkan data seed adalah `extra-shot` = `9.00 g` Kopi, `grass-jelly` = `40.00 g`, dan `boba` = `45.00 g`.
+   - Komposisi dan takaran resep dapat diperbarui melalui API resep menu dan add-on.
+   - Perhitungan kebutuhan bahan menggunakan komposisi resep yang tersimpan pada database.
+   - Pemilihan add-on ikut dihitung di `PemesananModel::price()` dan dipotong saat pelunasan.
 3. **Anti-Race-Condition & Stok Habis Saat Pembayaran:**
    - **Checkout (`PemesananModel::price()`):** menjumlahkan kebutuhan tiap bahan baku lintas seluruh item keranjang (dasar + add-on) dan menolak checkout bila tidak cukup.
    - **Tunai (`PemesananModel::bayarTunai()`):** memeriksa ulang `cekKetersediaanStokPesanan($id)` sebelum memanggil `tandaiLunas()`. Bila habis, mengembalikan `['ok' => false, 'kode' => 'stok_habis', 'pesan' => '...']`.
@@ -35,7 +38,6 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
    - **QRIS terlanjur transfer di detik bersamaan (`PembayaranService::tandaiLunas()`):** pengurangan `menu.stok` dan `bahan_baku.stok` berjalan dalam 1 transaksi `FOR UPDATE` berurutan (`ORDER BY menu_id`, `ORDER BY bahan_baku_id`) untuk mencegah *lost update* dan *deadlock*. Bila bahan tetap kurang di detik tersebut, stok bahan di-*clamp* ke `0.00`, kekurangan dicatat di `mutasi_stok_bahan` & `error_log`, dan pelunasan tetap berhasil.
 4. **Stok Opname Pasca-*Closed Order* (`21:30` WIB):**
    - `StokOpnameModel::selesaikan()` menyetel `bahan_baku.stok = stok_fisik` (setelah toko *closed order*) dan mencatat mutasi jenis `'opname'` hanya untuk bahan yang memiliki selisih (`stok_fisik != stok_sebelum`).
-
 5. **Batas Restok Harian (`BahanBakuModel`):**
    - Batas restok berlaku per bahan baku berdasarkan satuan:
 
@@ -56,7 +58,29 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
    - Validasi kuota dilakukan setelah penguncian baris bahan baku menggunakan `SELECT FOR UPDATE`.
    - Restok yang melebihi sisa kuota ditolak tanpa mengubah stok maupun riwayat mutasi.
    - Tidak diperlukan tabel atau migration tambahan karena perhitungan menggunakan tabel `mutasi_stok_bahan`.
-
+6. **Pengelolaan Resep Menu & Add-on (`ResepMenuModel`):**
+   - Resep menu dan add-on menggunakan satuan yang terdaftar pada master bahan baku.
+   - Takaran merupakan kebutuhan bahan baku per satu porsi.
+   - Takaran wajib bernilai positif dengan maksimal dua angka desimal.
+   - Batas teknis takaran adalah `99999999.99`, sesuai tipe data `NUMERIC(10,2)`.
+   - Batas teknis tersebut bukan batas operasional penggunaan bahan per porsi.
+   - Bahan baku tidak boleh duplikat dalam satu komposisi resep.
+   - Seluruh ID bahan baku pada resep harus terdaftar dalam tabel `bahan_baku`.
+   - Penyimpanan resep menggunakan mekanisme penggantian seluruh komposisi (`DELETE` dan `INSERT`) dalam satu transaksi.
+   - Komponen lama yang tidak disertakan dalam request akan dihapus.
+   - ID baris komponen resep dapat berubah setelah penyimpanan.
+   - API menolak komposisi resep kosong untuk mencegah penghapusan seluruh resep secara tidak sengaja.
+   - Model tetap mendukung komposisi kosong untuk kebutuhan internal dan kompatibilitas implementasi sebelumnya.
+   - Menu tanpa resep tetap dapat ditampilkan pada API.
+   - Add-on tanpa resep mengikuti perilaku model sebelumnya, yaitu dianggap tersedia.
+   - Bahan baku tidak aktif dapat tercatat dalam resep, tetapi menyebabkan kebutuhan bahan tersebut tidak dapat dipenuhi.
+   - Perubahan resep tidak langsung mengurangi stok barang jadi maupun stok bahan baku.
+   - Perubahan resep tidak menghasilkan catatan mutasi stok bahan baku.
+   - Penyimpanan resep menu menggunakan penguncian baris menu (`SELECT FOR UPDATE`).
+   - Penyimpanan resep add-on menggunakan transaction-level advisory lock PostgreSQL berdasarkan ID add-on.
+   - Penguncian tersebut digunakan untuk menyerialisasi penyimpanan resep pada menu atau add-on yang sama.
+   - Jika validasi gagal, komposisi resep sebelumnya tetap dipertahankan.
+   - Tidak diperlukan tabel atau migration tambahan.
 ---
 
 ## 3. Ringkasan Kontrak Method Backend
@@ -92,12 +116,124 @@ Method `koreksi()` tersedia pada model, tetapi belum diekspos
 melalui endpoint API bahan baku.
 
 ### `ResepMenuModel` (`app/Models/ResepMenuModel.php`)
-- `untukMenu(int $menuId): array` / `semuaResepMenu(): array`
+
+- `untukMenu(int $menuId): array`
+- `semuaResepMenu(): array`
 - `simpanResepMenu(int $menuId, array $items): void`
-- `semuaAddon(): array` / `simpanResepAddon(string $addonId, array $items): void`
+- `semuaAddon(): array`
+- `simpanResepAddon(string $addonId, array $items): void`
 - `ketersediaanAddon(): array` → `[addon_id => bool]`
+- `ekstrakAddonIds(?string $catatan): array`
 - `hitungKebutuhanPesanan(array $lines): array`
 - `cekKetersediaanUntukLines(array $lines): array`
+
+#### Kontrak Penyimpanan Resep
+
+Method `simpanResepMenu()` dan `simpanResepAddon()` menerima
+daftar komponen bahan baku dengan struktur berikut:
+
+```php
+$items = [
+    [
+        'bahan_baku_id' => 1,
+        'takaran' => 18.00,
+    ],
+    [
+        'bahan_baku_id' => 2,
+        'takaran' => 150.50,
+    ],
+];
+```
+
+Ketentuan:
+
+- ID bahan baku harus berupa integer positif yang valid.
+- Takaran harus bernilai positif.
+- Takaran maksimal memiliki dua angka desimal.
+- Batas teknis takaran adalah `99999999.99`.
+- Nilai takaran non-finite seperti `INF` dan `NAN` ditolak.
+- Bahan baku duplikat dalam satu resep ditolak.
+- Bahan baku yang tidak terdaftar ditolak.
+- ID add-on harus terdaftar pada `customization_options()`.
+- Penyimpanan mengganti seluruh komposisi sebelumnya.
+- Model tetap mendukung komposisi kosong, sedangkan API
+  mewajibkan minimal satu komponen bahan baku.
+
+Validasi internal dilakukan melalui method private
+`normalisasiDaftarTakaran()`.
+
+API menerapkan validasi tipe JSON yang lebih ketat:
+
+- `bahan_baku_id` wajib berupa integer.
+- `takaran` wajib berupa angka, bukan string atau boolean.
+
+#### Mekanisme Transaksi dan Penguncian
+
+Penyimpanan resep menu menggunakan penguncian baris menu
+melalui `SELECT FOR UPDATE`.
+
+Penyimpanan resep add-on menggunakan transaction-level
+advisory lock PostgreSQL:
+
+```sql
+SELECT pg_advisory_xact_lock(
+    71001,
+    hashtext(CAST(? AS text))
+);
+```
+
+Parameter query merupakan ID add-on yang akan diperbarui.
+
+Penguncian digunakan untuk menyerialisasi perubahan resep
+pada add-on yang sama dan dilepas ketika transaksi berakhir.
+
+Apabila model dipanggil di dalam transaksi yang sudah aktif,
+model menggunakan transaksi tersebut. Pemanggil bertanggung
+jawab terhadap commit atau rollback transaksi luar.
+
+Mekanisme penyimpanan menggunakan prinsip last writer wins
+untuk perubahan resep yang dilakukan secara berurutan.
+
+#### Integrasi Kebutuhan Bahan Baku
+
+Method `hitungKebutuhanPesanan()` menggabungkan kebutuhan
+bahan dari resep dasar menu dan resep add-on berdasarkan
+jumlah item pesanan.
+
+Contoh perhitungan:
+
+| Komponen | Takaran | Jumlah Pesanan | Total |
+|---|---:|---:|---:|
+| Resep dasar | 20 gram | 2 | 40 gram |
+| Extra Shot | 10.50 gram | 2 | 21 gram |
+| Total kebutuhan | | | 61 gram |
+
+Apabila bahan yang sama digunakan pada resep dasar dan
+add-on, kebutuhan bahan tersebut dijumlahkan.
+
+Method `cekKetersediaanUntukLines()` memeriksa kebutuhan
+tersebut terhadap stok bahan baku yang tersedia.
+
+Method `ketersediaanAddon()` menghasilkan status
+ketersediaan setiap add-on berdasarkan stok dan status
+aktif seluruh komponen resepnya.
+
+Perubahan komposisi resep tidak langsung mengubah stok
+maupun menghasilkan mutasi stok bahan baku.
+
+#### Pengujian
+
+Automated test terkait:
+
+- `tests/resep_menu_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup penyimpanan resep, penggantian komposisi,
+validasi takaran, integritas stok, ketersediaan add-on,
+dan agregasi kebutuhan bahan baku.
+
+Pengujian konkurensi dengan dua koneksi database terpisah
+belum tercakup.
 
 ### `StokOpnameModel` (`app/Models/StokOpnameModel.php`)
 - `daftar(int $limit = 30): array`
@@ -138,9 +274,34 @@ melalui endpoint API bahan baku.
 
      Dokumentasi lengkap tersedia pada [api_documentation.md](api_documentation.md#9-endpoint-bahan-baku-dan-restok-kasir--admin).
 
-  2. **Resep Menu & Add-on — Rencana Implementasi**
-     - `GET|PUT /api/kasir/resep.php?menu_id=...`
-     - Baca dan simpan `resep_menu` serta `resep_addon`.
+    2. **Resep Menu & Add-on — Sudah Diimplementasikan**
+
+     | Method | Endpoint | Fungsi |
+     |---|---|---|
+     | GET | `/api/kasir/resep.php?action=dashboard` | Dashboard resep |
+     | GET | `/api/kasir/resep.php?action=list_menu` | Daftar resep menu |
+     | GET | `/api/kasir/resep.php?action=show_menu&menu_id=...` | Detail resep menu |
+     | GET | `/api/kasir/resep.php?action=list_addon` | Daftar resep add-on |
+     | GET | `/api/kasir/resep.php?action=show_addon&addon_id=...` | Detail resep add-on |
+     | PUT | `/api/kasir/resep.php?action=update_menu&menu_id=...` | Perbarui resep menu |
+     | PUT | `/api/kasir/resep.php?action=update_addon&addon_id=...` | Perbarui resep add-on |
+
+     - Dapat diakses oleh role `kasir` dan `admin`.
+     - Action default untuk GET adalah `dashboard`.
+     - Request PUT wajib menentukan action secara eksplisit.
+     - Request PUT wajib menggunakan `Content-Type: application/json`.
+     - Request PUT wajib menyertakan header `X-CSRF-Token`.
+     - Token diperoleh dari `data.csrf_token` pada respons dashboard.
+     - Dashboard menyediakan resep menu, resep add-on, dan master bahan baku.
+     - Daftar resep menu mencakup menu yang belum memiliki komposisi resep.
+     - Frontend wajib mengirim seluruh komposisi resep pada request PUT.
+     - Komposisi resep kosong dan bahan baku duplikat ditolak.
+     - Takaran wajib positif dengan maksimal dua angka desimal.
+     - Perubahan resep tidak langsung mengurangi stok bahan baku.
+     - Frontend perlu memperbarui informasi resep dan ketersediaan setelah penyimpanan.
+     - Validasi backend tetap menjadi sumber keputusan akhir.
+
+     Dokumentasi lengkap tersedia pada [api_documentation.md](api_documentation.md#10-endpoint-resep-menu-dan-add-on-kasir--admin).
 
   3. **Stok Opname — Rencana Implementasi**
      - `GET|POST /api/kasir/opname.php`
