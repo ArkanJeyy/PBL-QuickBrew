@@ -6,6 +6,8 @@ require_once APP_ROOT . '/app/Models/BahanBakuModel.php';
  */
 final class ResepMenuModel
 {
+    private const MAKS_TAKARAN = 99999999.99;
+
     /**
      * Daftar komponen bahan mentah untuk satu menu.
      *
@@ -204,6 +206,13 @@ final class ResepMenuModel
         }
 
         try {
+            // Mencegah penyimpanan resep add-on yang sama secara bersamaan.
+            $stmtLock = $db->prepare(
+                'SELECT pg_advisory_xact_lock(71001, hashtext(CAST(? AS text)))'
+            );
+
+            $stmtLock->execute([$addonId]);
+            $stmtLock->closeCursor();
             if ($normalised !== []) {
                 $tersedia = BahanBakuModel::findByIds(array_keys($normalised));
                 if (count($tersedia) !== count($normalised)) {
@@ -473,24 +482,92 @@ final class ResepMenuModel
     private static function normalisasiDaftarTakaran(array $items): array
     {
         $hasil = [];
+
         foreach ($items as $item) {
             if (!is_array($item)) {
-                throw new InvalidArgumentException('Format komponen resep tidak valid.');
+                throw new InvalidArgumentException(
+                    'Format komponen resep tidak valid.'
+                );
             }
-            $bahanId = (int) ($item['bahan_baku_id'] ?? 0);
-            $takaran = round((float) ($item['takaran'] ?? 0), 2);
 
-            if ($bahanId <= 0) {
-                throw new InvalidArgumentException('ID bahan baku wajib valid.');
+            // Validasi ID bahan baku.
+            $idInput = $item['bahan_baku_id'] ?? null;
+
+            if (!is_int($idInput) && !is_string($idInput)) {
+                throw new InvalidArgumentException(
+                    'ID bahan baku wajib valid.'
+                );
             }
-            if ((int) round($takaran * 100) <= 0) {
-                throw new InvalidArgumentException('Takaran per serving harus lebih besar dari 0.');
+
+            $bahanId = filter_var(
+                $idInput,
+                FILTER_VALIDATE_INT,
+                [
+                    'options' => [
+                        'min_range' => 1,
+                        'max_range' => 2147483647,
+                    ],
+                ]
+            );
+
+            if ($bahanId === false) {
+                throw new InvalidArgumentException(
+                    'ID bahan baku wajib valid.'
+                );
             }
+
+            // Validasi takaran bahan baku.
+            $takaranInput = $item['takaran'] ?? null;
+
+            if (
+                !is_int($takaranInput)
+                && !is_float($takaranInput)
+                && !(
+                    is_string($takaranInput)
+                    && is_numeric($takaranInput)
+                )
+            ) {
+                throw new InvalidArgumentException(
+                    'Takaran bahan baku harus berupa angka.'
+                );
+            }
+
+            $takaran = (float) $takaranInput;
+
+            if (
+                !is_finite($takaran)
+                || $takaran <= 0
+                || $takaran > self::MAKS_TAKARAN
+            ) {
+                throw new InvalidArgumentException(
+                    'Takaran bahan baku berada di luar batas yang diizinkan.'
+                );
+            }
+
+            if (abs($takaran - round($takaran, 2)) > 0.000000001) {
+                throw new InvalidArgumentException(
+                    'Takaran bahan baku maksimal dua angka desimal.'
+                );
+            }
+
+            $takaran = round($takaran, 2);
+
+            if ($takaran <= 0) {
+                throw new InvalidArgumentException(
+                    'Takaran per serving harus lebih besar dari 0.'
+                );
+            }
+
+            // Mencegah bahan baku duplikat.
             if (isset($hasil[$bahanId])) {
-                throw new InvalidArgumentException('Bahan baku tidak boleh duplikat dalam satu resep.');
+                throw new InvalidArgumentException(
+                    'Bahan baku tidak boleh duplikat dalam satu resep.'
+                );
             }
+
             $hasil[$bahanId] = $takaran;
         }
+
         return $hasil;
     }
 }
