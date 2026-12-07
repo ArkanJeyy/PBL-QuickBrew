@@ -363,7 +363,7 @@ $mutasiOpnameCount   = (int) $pdo->query("SELECT COUNT(*) FROM mutasi_stok_bahan
 $gandaDitolak = false;
 try {
     StokOpnameModel::selesaikan($opnameId, $kasirId);
-} catch (InvalidArgumentException $e) {
+} catch (DomainException $e) {
     $gandaDitolak = true;
 }
 
