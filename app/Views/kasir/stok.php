@@ -1,27 +1,7 @@
 <?php
-if (!function_exists('e')) {
-    function e($val) {
-        return htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-    }
-}
-
-$stok = $stok ?? [
-    ['nama_menu' => 'Americano', 'harga' => 20000, 'gambar' => 'americano.png', 'stok' => 10],
-    ['nama_menu' => 'Choco Waffle', 'harga' => 26000, 'gambar' => 'choco-waffle.png', 'stok' => 0],
-    ['nama_menu' => 'Banana Pancake', 'harga' => 26000, 'gambar' => 'banana-pancake.png', 'stok' => 0],
-    ['nama_menu' => 'Croissant Butter', 'harga' => 24000, 'gambar' => 'croissant-butter.png', 'stok' => 2],
-    ['nama_menu' => 'Beef Toast', 'harga' => 26000, 'gambar' => 'beef-toast.png', 'stok' => 0],
-    ['nama_menu' => 'French Fries', 'harga' => 26000, 'gambar' => 'french-fries.png', 'stok' => 0],
-    ['nama_menu' => 'Brownies', 'harga' => 20000, 'gambar' => 'brownies.png', 'stok' => 12],
-    ['nama_menu' => 'Hazelnut Latte', 'harga' => 26000, 'gambar' => 'hazelnut-latte.png', 'stok' => 0],
-    ['nama_menu' => 'Caffe Latte', 'harga' => 26000, 'gambar' => 'caffe-latte.png', 'stok' => 0],
-    ['nama_menu' => 'Lychee Tea', 'harga' => 20000, 'gambar' => 'lychee-tea.png', 'stok' => 12],
-    ['nama_menu' => 'Cappuccino', 'harga' => 24000, 'gambar' => 'cappuccino.png', 'stok' => 12],
-    ['nama_menu' => 'Matcha Latte', 'harga' => 24000, 'gambar' => 'matcha-latte.png', 'stok' => 4],
-];
-
-$kasirUser = $user ?? (isset($_SESSION['staf']) ? $_SESSION['staf'] : []);
-$namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
+/** @var array $stok Menu aktif beserta stok jadi dan stok efektif. */
+/** @var array $user Staf kasir atau admin yang sedang masuk. */
+$namaKasir = (string) $user['nama'];
 
 // Perhitungan Nilai Ringkasan Stok
 $totalMenu = count($stok);
@@ -30,7 +10,7 @@ $totalMenipis = 0;
 $totalHabis = 0;
 
 foreach ($stok as $item) {
-    $qty = (int) ($item['stok'] ?? 0);
+    $qty = (int) $item['stok_efektif'];
     if ($qty === 0) {
         $totalHabis++;
     } elseif ($qty <= 5) {
@@ -54,6 +34,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css')) ?>">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -102,9 +83,9 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         }
     </style>
 </head>
-<body class="tw-font-sans">
+<body class="halaman-stok tw-font-sans">
     <!-- ==================== SIDEBAR ==================== -->
-    <aside class="kasir-sidebar tw-hidden md:tw-flex" aria-label="Navigasi kasir">
+    <aside class="kasir-sidebar stok-sidebar" aria-label="Navigasi kasir">
         <div class="sidebar-brand">
             <img src="<?= e(asset('images/logo.png')) ?>" alt="QuickBrew Logo" class="brand-logo-img">
             <span class="brand-title">QuickBrew</span>
@@ -136,14 +117,8 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                 </svg>
                 <span>Menu</span>
             </a>
-            <a href="<?= e(url('kasir-stok')) ?>" class="nav-link active" aria-current="page">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                </svg>
-                <span>Stok</span>
-            </a>
+            <?php $submenuStokAktif = true; ?>
+            <?php require __DIR__ . '/sidebar-stok.php'; ?>
         </nav>
 
         <div class="sidebar-footer">
@@ -214,13 +189,9 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </header>
 
         <!-- ===== Area Konten Halaman ===== -->
-        <div class="tw-px-8 tw-pt-6 tw-pb-10">
-            <!-- Header Halaman: Judul, Subjudul, Badge Tanggal -->
-            <div class="tw-mb-6 tw-flex tw-flex-col tw-gap-3 sm:tw-flex-row sm:tw-items-center sm:tw-justify-between">
-                <div>
-                    <h1 id="stok-heading" class="tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
-                    <p class="tw-mt-1 tw-text-sm tw-text-muted">Stok unit jual per menu</p>
-                </div>
+        <div class="stok-content tw-px-8 tw-pt-6 tw-pb-10" data-stok-kasir="<?= e($user['id']) ?>" data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
+            <div class="stok-section-header">
+                <h1 id="stok-heading" class="stok-page-title tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
                 <?php
                     $stokHariIniIso = date('Y-m-d');
                     $stokKemarinIso = date('Y-m-d', strtotime('-1 day'));
@@ -275,7 +246,10 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                     </div>
                 </div>
             </div>
+            <p class="stok-demo-note" data-stok-demo hidden>Data contoh. Perubahan hanya tersimpan di tab browser ini.</p>
 
+            <div id="stok-jadi" data-stok-panel="stok-jadi">
+            <p class="tw-mb-4 tw-text-sm tw-text-muted">Stok unit jual per menu</p>
             <!-- Empat Kartu Ringkasan -->
             <section class="tw-grid tw-grid-cols-1 sm:tw-grid-cols-2 md:tw-grid-cols-2 lg:tw-grid-cols-4 tw-gap-4 tw-mb-6" aria-label="Ringkasan Stok">
                 <!-- Total Menu -->
@@ -364,13 +338,12 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                 <div class="tw-grid tw-grid-cols-1 md:tw-grid-cols-2 tw-gap-3">
                     <?php foreach ($stok as $item): ?>
                         <?php
-                        $namaMenu = (string) ($item['nama_menu'] ?? $item['name'] ?? '');
-                        $hargaMenu = (float) ($item['harga'] ?? $item['price'] ?? 0);
-                        $stokMenu = (int) ($item['stok'] ?? $item['stock'] ?? 0);
-                        $gambarMenu = (string) ($item['gambar'] ?? $item['image'] ?? '');
-                        $namaFileGambar = basename($gambarMenu);
-                        $pathGambar = APP_ROOT . '/public/assets/images/menu/' . $namaFileGambar;
-                        $gambarTersedia = $namaFileGambar !== '' && is_file($pathGambar);
+                        $namaMenu = (string) $item['nama_menu'];
+                        $hargaMenu = (float) $item['harga'];
+                        $stokMenu = (int) $item['stok_efektif'];
+                        $stokJadi = (int) $item['stok_jadi'];
+                        $gambarMenu = (string) $item['gambar'];
+                        $urlGambar = preg_match('#^https?://#i', $gambarMenu) ? $gambarMenu : asset($gambarMenu);
 
                         // Status stok: 0 Habis, 1-5 Menipis, selain itu Tersedia
                         if ($stokMenu === 0) {
@@ -384,27 +357,21 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                             $statusClass = 'tw-bg-green-100 tw-text-green-600';
                         }
                         ?>
-                        <article class="tw-relative tw-flex tw-items-center tw-gap-3 tw-rounded-xl tw-border tw-border-[#EFE6DA] tw-bg-white tw-p-3 tw-shadow-sm" style="border: 1px solid #EFE6DA;">
+                        <article class="tw-relative tw-flex tw-items-center tw-gap-3 tw-rounded-xl tw-border tw-border-[#EFE6DA] tw-bg-white tw-p-3 tw-shadow-sm<?= $stokMenu === 0 ? ' stok-menu-habis' : '' ?>">
                             <!-- Foto Menu (56x56 object-contain tanpa latar) -->
                             <div class="tw-h-[56px] tw-w-[56px] tw-shrink-0 tw-flex tw-items-center tw-justify-center tw-bg-transparent">
-                                <?php if ($gambarTersedia): ?>
-                                    <img src="<?= e(asset('images/menu/' . rawurlencode($namaFileGambar))) ?>" alt="<?= e($namaMenu) ?>" class="tw-h-[56px] tw-w-[56px] tw-object-contain tw-bg-transparent">
-                                <?php else: ?>
-                                    <div class="tw-flex tw-h-[56px] tw-w-[56px] tw-items-center tw-justify-center tw-bg-transparent" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
-                                        <svg class="tw-h-6 tw-w-6 tw-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                            <path d="m21 15-5-5L5 21"></path>
-                                        </svg>
-                                    </div>
-                                <?php endif; ?>
+                                <img src="<?= e($urlGambar) ?>" alt="" class="tw-h-[56px] tw-w-[56px] tw-object-contain tw-bg-transparent" loading="lazy">
                             </div>
 
                             <!-- Detail: Nama, Harga, Jumlah Pcs -->
                             <div class="tw-min-w-0 tw-flex-1 tw-pr-14">
                                 <h3 class="tw-truncate tw-text-sm tw-font-semibold tw-text-[#2B1B12]"><?= e($namaMenu) ?></h3>
                                 <p class="tw-mt-0.5 tw-text-xs tw-font-semibold tw-text-[#2B1B12]">Rp <?= e(number_format($hargaMenu, 0, ',', '.')) ?></p>
-                                <p class="tw-mt-0.5 tw-text-[11px] tw-text-muted"><?= e($stokMenu) ?> pcs</p>
+                                <p class="tw-mt-0.5 tw-text-xs tw-text-muted">Stok jadi: <?= e($stokJadi) ?> porsi</p>
+                                <p class="tw-mt-0.5 tw-text-xs tw-text-muted">Stok efektif: <?= e($stokMenu) ?> porsi</p>
+                                <?php if ($stokJadi > 0 && $stokMenu === 0): ?>
+                                    <p class="tw-mt-0.5 tw-text-xs tw-text-muted">Bahan baku tidak mencukupi.</p>
+                                <?php endif; ?>
                             </div>
 
                             <!-- Badge Status (Kanan Atas) -->
@@ -415,9 +382,12 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                     <?php endforeach; ?>
                 </div>
             </section>
+            </div>
+            <?php require __DIR__ . '/stok-panel.php'; ?>
+            <?php require __DIR__ . '/stok-resep.php'; ?>
         </div>
     </main>
 
-    <script src="<?= e(asset('js/js-kasir/stok.js')) ?>"></script>
+    <script type="module" src="<?= e(asset('js/js-kasir/stok.js')) ?>"></script>
 </body>
 </html>

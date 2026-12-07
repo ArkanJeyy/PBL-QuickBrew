@@ -144,6 +144,61 @@ body {
   stroke: #2D231C;
 }
 
+.kasir-sidebar:has(.sidebar-stok) {
+  overflow-y: auto;
+}
+
+.sidebar-stok > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.sidebar-stok > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-stok > summary .sidebar-stok-chevron {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+}
+
+.sidebar-stok[open] .sidebar-stok-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-stok-pilihan {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0 24px;
+  padding-left: 8px;
+  border-left: 1px solid #D9C8B0;
+  list-style: none;
+}
+
+.sidebar-stok-pilihan a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--color-text-main);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sidebar-stok-pilihan a:hover,
+.sidebar-stok-pilihan a[aria-current] {
+  background: #E8D5BF;
+}
+
+.sidebar-stok-pilihan a[aria-current] {
+  font-weight: 600;
+}
+
+.sidebar-stok :is(summary, a):focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: -2px;
+}
+
 .sidebar-footer {
   padding-top: 16px;
   border-top: 1px solid rgba(90, 62, 43, 0.08);
