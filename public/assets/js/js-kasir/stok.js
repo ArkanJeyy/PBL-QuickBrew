@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
         simpan();
     }
 
-    const bukaEditorResep = siapkanEditorResep(cari('#resep-menu'), data.bahan, data.resep ??= {}, simpan);
+    const bukaEditorResep = siapkanEditorResep(cari('#resep-menu'));
     const muatDashboardBahan = siapkanStokBahan(halaman, buatBaris, beriTanda);
 
     function gantiTampilan() {
@@ -220,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 link.removeAttribute('aria-current');
             }
         });
-        cari('[data-stok-demo]').hidden = aktif !== 'stok-opname' && aktif !== 'resep-menu';
+        cari('[data-stok-demo]').hidden = aktif !== 'stok-opname';
         if (aktif === 'bahan-baku' || aktif === 'riwayat-mutasi') muatDashboardBahan();
         if (aktif === 'resep-menu') bukaEditorResep();
     }
