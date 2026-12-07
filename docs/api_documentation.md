@@ -3127,3 +3127,313 @@ database terpisah belum tercakup.
 
 Dokumentasi teknis model bahan baku, resep, dan stok opname
 tersedia pada [STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
+
+---
+
+## 11. API Stok Opname
+
+API untuk membuat sesi opname, menyimpan hasil penghitungan
+fisik, membatalkan sesi, dan menyesuaikan stok bahan baku.
+
+- **Base endpoint:** `/public/api/kasir/opname.php`
+- **Role:** Kasir dan Admin.
+- **Autentikasi:** Session login staf.
+- **Format:** JSON.
+- **Header POST:** `Content-Type: application/json` dan
+  `X-CSRF-Token`.
+
+### Daftar Endpoint
+
+| Method | Action | Parameter Query | Deskripsi |
+|--------|--------|-----------------|-----------|
+| GET | `dashboard` | `limit` (opsional) | Dashboard opname |
+| GET | `list` | `limit` (opsional) | Riwayat sesi |
+| GET | `show` | `id` | Detail sesi |
+| POST | `create` | - | Membuat draft |
+| POST | `save` | `id` | Menyimpan hasil hitung |
+| POST | `cancel` | `id` | Membatalkan draft |
+| POST | `complete` | `id` | Finalisasi opname |
+
+Default action GET adalah `dashboard`.
+Parameter `limit` memiliki nilai default 30 dengan rentang 1-100.
+
+### 11.1 Dashboard Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=dashboard
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Dashboard stok opname berhasil diambil.",
+  "data": {
+    "draft_aktif": null,
+    "riwayat": [],
+    "jam_closed_order": "21:30",
+    "csrf_token": "<csrf_token>"
+  }
+}
+```
+
+`draft_aktif` berisi detail sesi yang sedang berjalan atau null.
+Token CSRF digunakan untuk seluruh request POST.
+
+### 11.2 Daftar Sesi Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=list&limit=30
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Daftar stok opname berhasil diambil.",
+  "data": [
+    {
+      "id": 1,
+      "tanggal_opname": "2026-12-07",
+      "pengguna_id": 2,
+      "nama_pengguna": "Kasir",
+      "status": "selesai",
+      "catatan": "Opname akhir operasional",
+      "dibuat_pada": "2026-12-07 21:30:00",
+      "diselesaikan_pada": "2026-12-07 21:45:00",
+      "jumlah_item": 27,
+      "jumlah_terisi": 27,
+      "jumlah_selisih": 1
+    }
+  ]
+}
+```
+
+Status sesi terdiri dari `draft`, `selesai`, dan `batal`.
+
+### 11.3 Detail Sesi Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=show&id=1
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Detail stok opname berhasil diambil.",
+  "data": {
+    "id": 1,
+    "tanggal_opname": "2026-12-07",
+    "pengguna_id": 2,
+    "nama_pengguna": "Kasir",
+    "status": "draft",
+    "catatan": "Opname akhir operasional",
+    "dibuat_pada": "2026-12-07 21:30:00",
+    "diselesaikan_pada": null,
+    "items": [
+      {
+        "id": 1,
+        "stok_opname_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok_sistem": 3000,
+        "stok_fisik": 2900,
+        "selisih": -100,
+        "keterangan": "Selisih penghitungan"
+      }
+    ]
+  }
+}
+```
+
+Contoh respons disingkat menjadi satu item bahan.
+
+`stok_fisik` dan `selisih` bernilai null jika bahan belum
+dihitung. Nilai 0 merupakan hasil penghitungan yang valid.
+
+### 11.4 Membuat Draft Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=create
+```
+
+**Request Body:**
+
+```json
+{
+  "catatan": "Opname akhir operasional",
+  "tanggal_opname": "2026-12-07"
+}
+```
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `catatan` | string/null | Tidak | Maksimal 1000 karakter |
+| `tanggal_opname` | string/null | Tidak | YYYY-MM-DD, default hari ini |
+
+**Response (201 Created):**
+
+Mengembalikan detail sesi dengan status `draft` dan
+snapshot seluruh bahan baku aktif.
+
+Struktur data mengikuti endpoint `show`.
+
+**Ketentuan:**
+
+- Request body `{}` diperbolehkan.
+- Tanggal masa depan tidak diperbolehkan.
+- Hanya satu draft yang dapat aktif dalam satu waktu.
+- Pengguna pembuat sesi diambil dari session login.
+
+### 11.5 Menyimpan Hasil Hitung Fisik
+
+```http
+POST /public/api/kasir/opname.php?action=save&id=1
+```
+
+**Request Body:**
+
+```json
+{
+  "catatan": "Penghitungan tahap pertama",
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "stok_fisik": 2900.50,
+      "keterangan": "Selisih penghitungan"
+    }
+  ]
+}
+```
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `catatan` | string/null | Tidak | Maksimal 1000 karakter |
+| `items` | array | Kondisional | Daftar bahan yang diperbarui |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan dalam snapshot |
+| `items[].stok_fisik` | number/null | Ya | Hasil penghitungan fisik |
+| `items[].keterangan` | string/null | Tidak | Maksimal 255 karakter |
+
+**Response (200 OK):**
+
+Mengembalikan detail sesi terbaru dengan struktur
+yang sama seperti endpoint `show`.
+
+**Ketentuan:**
+
+- Sesi harus berstatus draft.
+- Minimal mengirim satu item atau field catatan.
+- Penyimpanan dapat dilakukan secara parsial.
+- ID bahan tidak boleh duplikat.
+- Stok fisik berupa angka nonnegatif, maksimal dua desimal
+  dan tidak melebihi 9999999999.99.
+- Nilai null digunakan untuk mengosongkan hasil hitung.
+- Catatan sesi yang tidak dikirim tetap dipertahankan.
+- Keterangan item yang tidak dikirim pada item yang
+  diperbarui akan menjadi null.
+- Stok aktual dan mutasi belum berubah.
+
+### 11.6 Membatalkan Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=cancel&id=1
+```
+
+**Request Body:**
+
+```json
+{}
+```
+
+**Response (200 OK):**
+
+Mengembalikan detail sesi dengan status `batal`.
+
+Pembatalan hanya berlaku untuk sesi draft dan tidak
+mengubah stok aktual maupun riwayat mutasi.
+
+### 11.7 Menyelesaikan Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=complete&id=1
+```
+
+**Request Body:**
+
+```json
+{}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Stok opname berhasil diselesaikan.",
+  "data": {
+    "ringkasan": {
+      "opname_id": 1,
+      "status": "selesai",
+      "total_item": 27,
+      "item_disesuaikan": 1
+    },
+    "opname": {}
+  }
+}
+```
+
+Objek `opname` pada contoh disingkat. Struktur aktual
+mengikuti endpoint `show` dengan status `selesai`.
+
+**Ketentuan:**
+
+- Seluruh hasil hitung fisik harus sudah disimpan.
+- Finalisasi ditolak jika stok aktual berbeda dari snapshot.
+- Stok aktual disesuaikan dengan stok fisik.
+- Mutasi jenis `opname` dibuat untuk bahan yang memiliki selisih.
+- Mutasi opname tidak memengaruhi kuota restok harian.
+- Sesi selesai atau batal tidak dapat diubah kembali.
+
+### 11.8 Respons Error
+
+| HTTP Status | Keterangan |
+|-------------|------------|
+| 400 | Parameter, JSON, atau input tidak valid |
+| 401 | Belum login |
+| 403 | Role atau token CSRF tidak valid |
+| 404 | Sesi tidak ditemukan |
+| 405 | HTTP method tidak sesuai |
+| 409 | Konflik status, draft ganda, atau perubahan stok |
+| 415 | Content-Type tidak sesuai |
+| 500 | Kesalahan internal server |
+
+Contoh konflik draft:
+
+```json
+{
+  "success": false,
+  "message": "Masih terdapat sesi stok opname berstatus draft.",
+  "data": null
+}
+```
+
+Jika terjadi konflik perubahan stok, pengguna perlu
+membatalkan draft dan melakukan penghitungan ulang.
+
+### 11.9 Pengujian
+
+Automated testing:
+
+- `tests/stok_opname_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian menggunakan database `quickbrew_test`.
+
+Dokumentasi aturan bisnis, transaksi, dan mekanisme
+stok opname tersedia pada
+[STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).

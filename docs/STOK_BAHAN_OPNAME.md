@@ -37,7 +37,18 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
    - **QRIS sebelum lunas (`PelangganController::pembayaran()` & `statusJson()`):** setelah `sinkron()` selesai dan pesanan masih `menunggu_pembayaran`, jika `cekKetersediaanStokPesanan($id)` bernilai `false`, sistem membatalkan pesanan ke Midtrans (`/cancel`), menyetel `batal`/`cancel`, dan mengembalikan `stok_habis => true` + pesan `pesan` pada JSON atau redirect `?alasan=stok_habis`.
    - **QRIS terlanjur transfer di detik bersamaan (`PembayaranService::tandaiLunas()`):** pengurangan `menu.stok` dan `bahan_baku.stok` berjalan dalam 1 transaksi `FOR UPDATE` berurutan (`ORDER BY menu_id`, `ORDER BY bahan_baku_id`) untuk mencegah *lost update* dan *deadlock*. Bila bahan tetap kurang di detik tersebut, stok bahan di-*clamp* ke `0.00`, kekurangan dicatat di `mutasi_stok_bahan` & `error_log`, dan pelunasan tetap berhasil.
 4. **Stok Opname Pasca-*Closed Order* (`21:30` WIB):**
-   - `StokOpnameModel::selesaikan()` menyetel `bahan_baku.stok = stok_fisik` (setelah toko *closed order*) dan mencatat mutasi jenis `'opname'` hanya untuk bahan yang memiliki selisih (`stok_fisik != stok_sebelum`).
+   - Jam 21.30 WIB merupakan ketentuan operasional, bukan pembatasan waktu pada API.
+   - Hanya satu sesi draft yang dapat aktif dalam satu waktu.
+   - Draft mengambil snapshot stok seluruh bahan baku aktif.
+   - Hasil hitung fisik dapat disimpan secara parsial tanpa mengubah stok aktual.
+   - Stok fisik bernilai null jika belum dihitung, sedangkan angka 0 merupakan hasil hitung yang valid.
+   - Finalisasi hanya dapat dilakukan jika seluruh bahan sudah dihitung.
+   - Finalisasi ditolak jika stok aktual berbeda dari snapshot draft.
+   - `StokOpnameModel::selesaikan()` menyetel `bahan_baku.stok = stok_fisik` dan mencatat mutasi jenis `opname` hanya untuk bahan yang memiliki selisih.
+   - Mutasi opname tidak memengaruhi kuota restok harian.
+   - Pembatalan tidak mengubah stok aktual maupun menghasilkan mutasi.
+   - Sesi selesai atau batal tidak dapat diubah kembali.
+   - Tidak diperlukan tabel atau migration tambahan.
 5. **Batas Restok Harian (`BahanBakuModel`):**
    - Batas restok berlaku per bahan baku berdasarkan satuan:
 
@@ -84,7 +95,6 @@ Enam tabel baru ditambahkan (sudah termasuk di `SQL/QuickBrew.sql`):
 ---
 
 ## 3. Ringkasan Kontrak Method Backend
-
 
 ### `BahanBakuModel` (`app/Models/BahanBakuModel.php`)
 
@@ -235,14 +245,52 @@ dan agregasi kebutuhan bahan baku.
 Pengujian konkurensi dengan dua koneksi database terpisah
 belum tercakup.
 
+
 ### `StokOpnameModel` (`app/Models/StokOpnameModel.php`)
+
+- `JAM_CLOSED_ORDER` → konstanta jam tutup pesanan (`21:30`).
 - `daftar(int $limit = 30): array`
 - `detail(int $opnameId): ?array`
+- `draftAktif(): ?array`
 - `buatDraft(int $penggunaId, ?string $catatan = null, ?string $tanggal = null): int`
-- `simpanHitungFisik(int $opnameId, array $entries): array`
+- `simpanHitungFisik(int $opnameId, array $entries, ?string $catatan = null, bool $ubahCatatan = false): array`
 - `batalkan(int $opnameId): bool`
 - `selesaikan(int $opnameId, int $penggunaId): array`
 
+#### Mekanisme Transaksi dan Penguncian
+
+- Pembuatan draft menggunakan transaction-level advisory lock PostgreSQL dengan key `71002` untuk mencegah pembuatan draft ganda melalui model.
+- Penyimpanan hasil hitung dan finalisasi menggunakan penguncian baris sesi (`SELECT FOR UPDATE`).
+- Finalisasi mengunci baris bahan baku berdasarkan urutan ID.
+- Stok aktual dibandingkan dengan snapshot sebelum penyesuaian.
+- Jika terjadi konflik, transaksi finalisasi dibatalkan.
+- Jika model dipanggil dalam transaksi yang sudah aktif, pemanggil bertanggung jawab terhadap commit atau rollback transaksi tersebut.
+
+Pemeriksaan konflik membandingkan nilai stok aktual dengan
+snapshot. Perubahan stok yang kembali ke nilai awal tidak
+terdeteksi sebagai konflik.
+
+#### Kontrak Exception
+
+| Exception | Kondisi |
+|---|---|
+| `InvalidArgumentException` | Input tidak valid atau penghitungan belum lengkap |
+| `DomainException` | Konflik draft, status sesi, atau perubahan stok |
+| `RuntimeException` | Sesi tidak ditemukan atau kegagalan operasional lainnya |
+
+#### Pengujian
+
+Automated test terkait:
+
+- `tests/stok_opname_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup siklus draft, validasi, finalisasi,
+pembatalan, mutasi, konflik stok, dan keamanan API.
+
+Pengujian konkurensi dua koneksi database belum tercakup.
+Pengujian rollback konflik menggunakan SAVEPOINT pada
+transaksi testing, bukan transaksi mandiri model.
 ---
 
 ## 4. Panduan untuk Rekan API & Front-End
@@ -303,9 +351,20 @@ belum tercakup.
 
      Dokumentasi lengkap tersedia pada [api_documentation.md](api_documentation.md#10-endpoint-resep-menu-dan-add-on-kasir--admin).
 
-  3. **Stok Opname — Rencana Implementasi**
-     - `GET|POST /api/kasir/opname.php`
-     - Daftar sesi opname, buat draft (`buatDraft`), simpan hitung fisik (`simpanHitungFisik`), batalkan, dan finalisasi (`selesaikan`).
+  3. **Stok Opname — Sudah Diimplementasikan**
+
+     - Endpoint: `/api/kasir/opname.php`.
+     - GET: `dashboard`, `list`, `show`.
+     - POST: `create`, `save`, `cancel`, `complete`.
+     - Dapat diakses oleh role `kasir` dan `admin`.
+     - Request POST wajib menggunakan JSON dan header `X-CSRF-Token`.
+     - Frontend dapat melanjutkan sesi melalui `draft_aktif` pada dashboard.
+     - Hasil hitung harus disimpan sebelum finalisasi.
+     - Frontend harus membedakan stok fisik null dengan angka 0.
+     - Jika terjadi konflik stok, pengguna perlu membatalkan draft dan melakukan penghitungan ulang.
+     - Setelah finalisasi, frontend perlu memperbarui informasi stok bahan baku, mutasi, dan stok efektif menu.
+
+     Dokumentasi lengkap tersedia pada [api_documentation.md](api_documentation.md#11-api-stok-opname).
 
 - **Front-End Pelanggan (`pembayaran.js` / `status.php`):**
   - Jika respons `?page=status-json` memuat `data.stok_habis === true` (atau URL status membawa `?alasan=stok_habis`), sembunyikan QRIS dan tampilkan `data.pesan` (*"Maaf, stok menu atau bahan yang Anda pesan baru saja habis. Silakan pesan menu lain."*) beserta tombol kembali ke `?page=menu`.
