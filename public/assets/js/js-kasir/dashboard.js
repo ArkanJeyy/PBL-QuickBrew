@@ -12,6 +12,7 @@
   var pageRoute      = antreanSection ? (antreanSection.getAttribute('data-page-route') || 'kasir') : 'kasir';
   var pageUrl        = antreanSection ? (antreanSection.getAttribute('data-page-url') || '') : '';
   var apiUrl         = antreanSection ? (antreanSection.getAttribute('data-api-url') || '') : '';
+  var assetsUrl      = antreanSection ? (antreanSection.getAttribute('data-assets-url') || '') : '';
   var tbody          = document.getElementById('antreanTbody');
   var paginationInfo = document.getElementById('paginationInfo');
   var paginationCtrl = document.getElementById('paginationControls');
@@ -33,22 +34,28 @@
 
   K.consumePendingToast(toastContainer);
 
+  var isManualRefreshing = false;
+  var antreanPolling     = null;
+
   function buildDashboardUrl(status, q, hal, per) {
     return K.buildAntreanUrl(pageRoute, status, q, hal, per);
   }
 
+  function syncReturnInputs(formEl) {
+    if (!formEl) return;
+    var rs = formEl.querySelector('input[name="return_status"]');
+    var rq = formEl.querySelector('input[name="return_q"]');
+    var rh = formEl.querySelector('input[name="return_hal"]');
+    var rp = formEl.querySelector('input[name="return_per"]');
+    if (rs) rs.value = state.status;
+    if (rq) rq.value = state.q;
+    if (rh) rh.value = String(state.hal);
+    if (rp) rp.value = String(state.per);
+  }
+
   function syncHiddenFormFields() {
-    var confirmForm = document.getElementById('confirmModalForm');
-    if (confirmForm) {
-      var rs = confirmForm.querySelector('input[name="return_status"]');
-      var rq = confirmForm.querySelector('input[name="return_q"]');
-      var rh = confirmForm.querySelector('input[name="return_hal"]');
-      var rp = confirmForm.querySelector('input[name="return_per"]');
-      if (rs) rs.value = state.status;
-      if (rq) rq.value = state.q;
-      if (rh) rh.value = String(state.hal);
-      if (rp) rp.value = String(state.per);
-    }
+    syncReturnInputs(document.getElementById('confirmModalForm'));
+    syncReturnInputs(document.getElementById('tunaiVerifyForm'));
 
     var searchForm = document.getElementById('searchPesananForm');
     if (searchForm) {
@@ -277,6 +284,7 @@
     }
 
     syncHiddenFormFields();
+    if (antreanPolling) antreanPolling.syncSnapshot(snapshot);
 
     if (window.history && typeof window.history.replaceState === 'function') {
       window.history.replaceState(null, '', buildDashboardUrl(state.status, state.q, state.hal, state.per));
@@ -288,8 +296,11 @@
       if (onDone) onDone(false);
       return;
     }
+    isManualRefreshing = true;
+    if (antreanPolling) antreanPolling.markStateChanged();
     if (tbody) tbody.classList.add('table-loading');
     K.fetchSnapshot(pageUrl, statusKey, q, hal, per).then(function (result) {
+      isManualRefreshing = false;
       if (tbody) tbody.classList.remove('table-loading');
       if (!result.ok || !result.json || !result.json.snapshot) {
         K.showToast(toastContainer, 'galat', (result.json && result.json.message) || 'Gagal memuat pembaruan antrean pesanan.');
@@ -355,6 +366,7 @@
 
       e.preventDefault();
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
 
       if (btnConfirm) {
         btnConfirm.disabled = true;
@@ -429,6 +441,10 @@
       noteBox.style.display = 'none';
     }
     if (btnDetailCancelOrd) btnDetailCancelOrd.style.display = 'none';
+    if (btnDetailPrint) {
+      btnDetailPrint.style.display = 'none';
+      btnDetailPrint.textContent = 'Cetak Struk';
+    }
     var itemsEl = document.getElementById('detailItemsList');
     if (itemsEl) {
       while (itemsEl.firstChild) itemsEl.removeChild(itemsEl.firstChild);
@@ -448,7 +464,17 @@
       }
 
       var order = result.data;
-      currentDetailOrder = { id: order.id, nomor: order.number };
+      var pres  = K.mapOrderPresentation(order);
+      var primaryAction = '';
+      var primaryLabel  = 'Cetak Struk';
+      if (pres.status === 'menunggu_pembayaran') {
+        primaryAction = pres.isQris ? 'cek_qris' : 'bayar_tunai';
+        primaryLabel  = pres.isQris ? 'Cek QRIS' : 'Bayar';
+      } else if (pres.isPaid) {
+        primaryAction = 'cetak_struk';
+        primaryLabel  = 'Cetak Struk';
+      }
+      currentDetailOrder = { id: order.id, nomor: order.number, primaryAction: primaryAction };
 
       K.setText('detailOrderTitle', (isKitchen ? 'Struk Dapur ' : 'Pesanan ') + (order.number || ''));
       K.setText('detailOrderSubtitle', order.waktu_pemesanan ? 'Dibuat pada ' + order.waktu_pemesanan : '');
@@ -480,19 +506,65 @@
       if (btnDetailCancelOrd) {
         btnDetailCancelOrd.style.display = (!isKitchen && order.status_pemesanan === 'menunggu_pembayaran') ? 'inline-block' : 'none';
       }
+      if (btnDetailPrint) {
+        if (!isKitchen && primaryAction !== '') {
+          btnDetailPrint.textContent = primaryLabel;
+          btnDetailPrint.style.display = 'inline-block';
+        } else {
+          btnDetailPrint.style.display = 'none';
+        }
+      }
 
       K.renderSimpleOrderItems(itemsEl, order.items || [], isKitchen);
 
-      if (triggerPrint) {
+      if (triggerPrint && pres.isPaid) {
         setTimeout(function () { window.print(); }, 150);
       }
     });
   }
 
+  var tunaiModalCtrl = K.initTunaiVerifyModal({
+    apiUrl: apiUrl,
+    assetsUrl: assetsUrl,
+    toastContainer: toastContainer,
+    onBeforeSubmit: function () {
+      syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
+    },
+    onStaleOrder: function () {
+      refreshSnapshot(state.status, state.q, state.hal, state.per);
+    },
+    onSuccess: function (result) {
+      var json = result.json;
+      if (json && json.snapshot) {
+        applySnapshot(json.snapshot);
+      } else if (result.ok) {
+        refreshSnapshot(state.status, state.q, state.hal, state.per);
+      }
+    },
+    onCancelOrder: function (target) {
+      openConfirmModal(target.id, target.nomor, 'batal');
+    }
+  });
+
   if (btnCloseDetail)     btnCloseDetail.addEventListener('click', closeDetailModal);
   if (btnCloseDetailFoot) btnCloseDetailFoot.addEventListener('click', closeDetailModal);
   if (btnDetailPrint) {
     btnDetailPrint.addEventListener('click', function () {
+      if (!currentDetailOrder) return;
+      if (currentDetailOrder.primaryAction === 'bayar_tunai') {
+        var tunaiTarget = currentDetailOrder;
+        closeDetailModal();
+        tunaiModalCtrl.open(tunaiTarget.id);
+        return;
+      }
+      if (currentDetailOrder.primaryAction === 'cek_qris') {
+        var target = currentDetailOrder;
+        closeDetailModal();
+        openConfirmModal(target.id, target.nomor, target.primaryAction);
+        return;
+      }
+      if (currentDetailOrder.primaryAction !== 'cetak_struk') return;
       var wasDetailMode = detailModalBox && !detailModalBox.classList.contains('is-kitchen-receipt');
       if (detailModalBox) detailModalBox.classList.add('is-kitchen-receipt');
       window.print();
@@ -539,6 +611,10 @@
         var orderId = modalBtn.getAttribute('data-order-id');
         var nomor   = modalBtn.getAttribute('data-order-nomor') || modalBtn.getAttribute('data-order') || '';
         var aksi    = modalBtn.getAttribute('data-aksi') || 'siap';
+        if (aksi === 'bayar_tunai') {
+          tunaiModalCtrl.open(orderId);
+          return;
+        }
         openConfirmModal(orderId, nomor, aksi);
       }
     });
@@ -704,5 +780,34 @@
     });
   }
 
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      tunaiModalCtrl.close();
+      closeDetailModal();
+      closeConfirmModal();
+    }
+  });
+
   K.initHeaderDropdownsAndClock();
+
+  antreanPolling = K.initAntreanAutoPolling({
+    pageUrl: pageUrl,
+    toastContainer: toastContainer,
+    initialTabCounts: tabCounts,
+    intervalMs: 6000,
+    getParams: function () {
+      return {
+        status: state.status,
+        q: state.q,
+        hal: state.hal,
+        per: state.per
+      };
+    },
+    isBusy: function () {
+      return isManualRefreshing;
+    },
+    onSnapshot: function (snapshot) {
+      applySnapshot(snapshot);
+    }
+  });
 })();
