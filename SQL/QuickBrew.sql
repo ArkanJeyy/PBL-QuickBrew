@@ -12,9 +12,12 @@
 
 BEGIN;
 
+-- Pastikan ekstensi spasial PostGIS tersedia untuk geofencing lokasi kafe
+CREATE EXTENSION IF NOT EXISTS postgis;
+
 -- Hapus objek lama agar script bisa dieksekusi berulang tanpa error
 DROP VIEW     IF EXISTS v_rekap_harian, v_rekap_menu_harian;
-DROP TABLE    IF EXISTS mutasi_stok_bahan, detail_stok_opname, stok_opname, resep_addon, resep_menu, bahan_baku, pembatasan_laju, pembayaran, detail_pemesanan, pemesanan, pengguna, meja, menu, kategori CASCADE;
+DROP TABLE    IF EXISTS lokasi_cafe, mutasi_stok_bahan, detail_stok_opname, stok_opname, resep_addon, resep_menu, bahan_baku, pembatasan_laju, pembayaran, detail_pemesanan, pemesanan, pengguna, meja, menu, kategori CASCADE;
 DROP FUNCTION IF EXISTS set_diperbarui_pada() CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -220,6 +223,17 @@ CREATE TABLE mutasi_stok_bahan (
     FOREIGN KEY (pengguna_id)    REFERENCES pengguna(id)    ON UPDATE CASCADE ON DELETE SET NULL
 );
 
+CREATE TABLE lokasi_cafe (
+    id              SERIAL PRIMARY KEY,
+    nama_lokasi     VARCHAR(120)   NOT NULL,
+    koordinat       GEOGRAPHY(Point, 4326) NOT NULL,
+    radius_meter    NUMERIC(8, 2)  NOT NULL DEFAULT 50.00 CHECK (radius_meter > 0),
+    aktif           BOOLEAN        NOT NULL DEFAULT TRUE,
+    diperbarui_oleh INT            NULL,
+    diperbarui_pada TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (diperbarui_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+);
+
 -- ---------------------------------------------------------------------
 -- Index untuk query yang sering dipakai
 -- ---------------------------------------------------------------------
@@ -235,6 +249,7 @@ CREATE INDEX idx_resep_menu_bahan       ON resep_menu (bahan_baku_id);
 CREATE INDEX idx_resep_addon_id         ON resep_addon (addon_id);
 CREATE INDEX idx_mutasi_bahan_waktu     ON mutasi_stok_bahan (bahan_baku_id, waktu DESC);
 CREATE INDEX idx_opname_tanggal_status  ON stok_opname (tanggal_opname DESC, status);
+CREATE INDEX idx_lokasi_cafe_koordinat_gist ON lokasi_cafe USING GIST (koordinat);
 
 -- ---------------------------------------------------------------------
 -- Trigger: isi otomatis pemesanan.diperbarui_pada setiap ada UPDATE
@@ -252,6 +267,10 @@ CREATE TRIGGER trg_pemesanan_diperbarui
 
 CREATE TRIGGER trg_bahan_baku_diperbarui
     BEFORE UPDATE ON bahan_baku
+    FOR EACH ROW EXECUTE FUNCTION set_diperbarui_pada();
+
+CREATE TRIGGER trg_lokasi_cafe_diperbarui
+    BEFORE UPDATE ON lokasi_cafe
     FOR EACH ROW EXECUTE FUNCTION set_diperbarui_pada();
 
 -- ---------------------------------------------------------------------
@@ -448,5 +467,9 @@ FROM (VALUES
     ('boba',        'Topping Boba',        45.00)
 ) AS v(addon_id, nama_bahan, takaran)
 JOIN bahan_baku b ON b.nama_bahan = v.nama_bahan;
+
+-- Lokasi Kafe (PostGIS): Gedung Teknik Sipil Polinema (ST_MakePoint(lng, lat))
+INSERT INTO lokasi_cafe (nama_lokasi, koordinat, radius_meter, aktif) VALUES
+('QuickBrew — Gedung Teknik Sipil Polinema', ST_SetSRID(ST_MakePoint(112.614585, -7.943972), 4326)::geography, 50.00, TRUE);
 
 COMMIT;
