@@ -25,19 +25,37 @@
     return 'Rp ' + String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   }
 
+  var toastTimer = null;
+
   function showToast(tipe, pesan) {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
     if (K && typeof K.showToast === 'function') {
       K.showToast(toastContainer, tipe, pesan);
-      return;
+    } else if (toastContainer && pesan) {
+      while (toastContainer.firstChild) {
+        toastContainer.removeChild(toastContainer.firstChild);
+      }
+      var t = document.createElement('div');
+      t.className = 'kasir-flash kasir-flash--' + (tipe || 'info');
+      t.setAttribute('role', 'status');
+      t.textContent = String(pesan || '');
+      toastContainer.appendChild(t);
     }
     if (!toastContainer) return;
-    var t = document.createElement('div');
-    t.className = 'api-toast api-toast--' + (tipe || 'info');
-    t.textContent = String(pesan || '');
-    toastContainer.appendChild(t);
-    setTimeout(function () {
-      if (t.parentNode) t.parentNode.removeChild(t);
-    }, 3600);
+    toastTimer = setTimeout(function () {
+      var box = toastContainer.firstElementChild;
+      if (!box) return;
+      box.style.transition = 'opacity 0.3s ease';
+      box.style.opacity = '0';
+      setTimeout(function () {
+        if (box.parentNode === toastContainer) {
+          toastContainer.removeChild(box);
+        }
+      }, 310);
+    }, 5000);
   }
 
   function parseJsonTag(id, fallback) {
@@ -415,15 +433,14 @@
 
   var drinkFieldset       = document.getElementById('drinkCustomFieldset');
   var customCategorySub   = document.getElementById('customCategorySub');
-  var inputCustSize       = document.getElementById('inputCustSize');
-  var inputCustType       = document.getElementById('inputCustType');
-  var inputCustSugar      = document.getElementById('inputCustSugar');
-  var inputCustIce        = document.getElementById('inputCustIce');
+  var iceLevelFieldGroup  = document.getElementById('iceLevelFieldGroup');
+  var inputSizePriceM     = document.getElementById('inputSizePriceM');
+  var inputSizePriceL     = document.getElementById('inputSizePriceL');
   var inputAddonExtraShot = document.getElementById('inputAddonExtraShot');
   var inputAddonJelly     = document.getElementById('inputAddonJelly');
   var inputAddonBoba      = document.getElementById('inputAddonBoba');
 
-  [inputAddonExtraShot, inputAddonJelly, inputAddonBoba].forEach(function (inp) {
+  [inputSizePriceM, inputSizePriceL, inputAddonExtraShot, inputAddonJelly, inputAddonBoba].forEach(function (inp) {
     if (!inp) return;
     inp.addEventListener('blur', function () {
       var raw = String(inp.value || '').trim();
@@ -435,6 +452,66 @@
       inp.value = Number.isNaN(parsed) ? '' : formatPlusRupiah(parsed);
     });
   });
+
+  function setPillActive(btn, active) {
+    if (!btn) return;
+    btn.classList.toggle('is-active', Boolean(active));
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
+
+  function isPillActive(group, val) {
+    var btn = drinkFieldset
+      ? drinkFieldset.querySelector('.owner-opt-pill[data-cust-group="' + group + '"][data-cust-val="' + val + '"]')
+      : null;
+    return Boolean(btn && btn.classList.contains('is-active'));
+  }
+
+  function getActiveGroupValues(group) {
+    if (!drinkFieldset) return [];
+    var out = [];
+    drinkFieldset.querySelectorAll('.owner-opt-pill[data-cust-group="' + group + '"].is-active').forEach(function (btn) {
+      var v = btn.getAttribute('data-cust-val');
+      if (v) out.push(v);
+    });
+    return out;
+  }
+
+  function isAddonToggleActive(addonId) {
+    var btn = drinkFieldset
+      ? drinkFieldset.querySelector('.owner-addon-toggle[data-addon-toggle="' + addonId + '"]')
+      : null;
+    return Boolean(btn && btn.classList.contains('is-active'));
+  }
+
+  function syncCustomSubControls() {
+    var mActive   = isPillActive('size', 'M');
+    var lActive   = isPillActive('size', 'L');
+    var iceActive = isPillActive('type', 'Ice');
+
+    if (inputSizePriceM) inputSizePriceM.disabled = !mActive;
+    if (inputSizePriceL) inputSizePriceL.disabled = !lActive;
+    if (iceLevelFieldGroup) iceLevelFieldGroup.classList.toggle('is-sub-disabled', !iceActive);
+
+    if (inputAddonExtraShot) inputAddonExtraShot.disabled = !isAddonToggleActive('extra-shot');
+    if (inputAddonJelly)     inputAddonJelly.disabled     = !isAddonToggleActive('grass-jelly');
+    if (inputAddonBoba)      inputAddonBoba.disabled      = !isAddonToggleActive('boba');
+  }
+
+  if (drinkFieldset) {
+    drinkFieldset.addEventListener('click', function (e) {
+      var pill = e.target.closest('.owner-opt-pill');
+      if (pill) {
+        setPillActive(pill, !pill.classList.contains('is-active'));
+        syncCustomSubControls();
+        return;
+      }
+      var addonBtn = e.target.closest('.owner-addon-toggle');
+      if (addonBtn) {
+        setPillActive(addonBtn, !addonBtn.classList.contains('is-active'));
+        syncCustomSubControls();
+      }
+    });
+  }
 
   function revokePreviewUrl() {
     if (state.previewObjectUrl) {
@@ -542,21 +619,33 @@
 
   function resetCustomizationInputs(customObj) {
     var hasCustom = Boolean(customObj && typeof customObj === 'object');
+    if (!drinkFieldset) return;
+
     if (!hasCustom) {
-      if (inputCustSize)       inputCustSize.value       = '';
-      if (inputCustType)       inputCustType.value       = '';
-      if (inputCustSugar)      inputCustSugar.value      = '';
-      if (inputCustIce)        inputCustIce.value        = '';
+      drinkFieldset.querySelectorAll('.owner-opt-pill, .owner-addon-toggle').forEach(function (btn) {
+        setPillActive(btn, true);
+      });
+      if (inputSizePriceM)     inputSizePriceM.value     = '';
+      if (inputSizePriceL)     inputSizePriceL.value     = '';
       if (inputAddonExtraShot) inputAddonExtraShot.value = '';
       if (inputAddonJelly)     inputAddonJelly.value     = '';
       if (inputAddonBoba)      inputAddonBoba.value      = '';
+      syncCustomSubControls();
       return;
     }
 
-    if (inputCustSize)  inputCustSize.value  = String(customObj.size  || '');
-    if (inputCustType)  inputCustType.value  = String(customObj.type  || '');
-    if (inputCustSugar) inputCustSugar.value = String(customObj.sugar || '');
-    if (inputCustIce)   inputCustIce.value   = String(customObj.ice   || '');
+    ['size', 'type', 'sugar', 'ice'].forEach(function (grp) {
+      var grpData = customObj[grp];
+      var opts = Array.isArray(grpData) ? grpData : (grpData && Array.isArray(grpData.options) ? grpData.options : null);
+      drinkFieldset.querySelectorAll('.owner-opt-pill[data-cust-group="' + grp + '"]').forEach(function (btn) {
+        var val = btn.getAttribute('data-cust-val');
+        setPillActive(btn, opts ? opts.indexOf(val) !== -1 : true);
+      });
+    });
+
+    var sizePrices = (customObj.size && customObj.size.prices) ? customObj.size.prices : {};
+    if (inputSizePriceM) inputSizePriceM.value = sizePrices.M !== undefined ? formatPlusRupiah(sizePrices.M) : '';
+    if (inputSizePriceL) inputSizePriceL.value = sizePrices.L !== undefined ? formatPlusRupiah(sizePrices.L) : '';
 
     var addonsMap = {};
     if (Array.isArray(customObj.addons)) {
@@ -566,6 +655,13 @@
     } else if (customObj.addons && typeof customObj.addons === 'object') {
       addonsMap = customObj.addons;
     }
+
+    ['extra-shot', 'grass-jelly', 'boba'].forEach(function (aid) {
+      var tBtn = drinkFieldset.querySelector('.owner-addon-toggle[data-addon-toggle="' + aid + '"]');
+      var entry = addonsMap[aid];
+      var isAct = entry ? (entry.active === undefined ? true : Boolean(entry.active)) : (Object.keys(addonsMap).length === 0);
+      setPillActive(tBtn, isAct);
+    });
 
     if (inputAddonExtraShot) {
       inputAddonExtraShot.value = addonsMap['extra-shot'] && addonsMap['extra-shot'].price !== undefined
@@ -582,6 +678,7 @@
         ? formatPlusRupiah(addonsMap['boba'].price)
         : '';
     }
+    syncCustomSubControls();
   }
 
   function openAddMenuModal() {
@@ -678,20 +775,33 @@
       });
   }
 
+  function resolvePriceOrDefault(inputEl, defaultPrice) {
+    var raw = inputEl ? String(inputEl.value || '').trim() : '';
+    if (raw === '') return defaultPrice;
+    var parsed = parseDigitsOnly(raw);
+    return Number.isNaN(parsed) ? defaultPrice : Math.max(0, Math.round(parsed));
+  }
+
   function buildCustomizationPayload(categorySlug) {
     if (categorySlug !== 'minuman') return null;
-    var esVal   = parseDigitsOnly(inputAddonExtraShot ? inputAddonExtraShot.value : 0);
-    var jlVal   = parseDigitsOnly(inputAddonJelly ? inputAddonJelly.value : 0);
-    var bobaVal = parseDigitsOnly(inputAddonBoba ? inputAddonBoba.value : 0);
+    var sizes  = getActiveGroupValues('size');
+    var types  = getActiveGroupValues('type');
+    var sugars = getActiveGroupValues('sugar');
+    var ices   = types.indexOf('Ice') !== -1 ? getActiveGroupValues('ice') : [];
+
+    var sizePrices = {};
+    if (sizes.indexOf('M') !== -1) sizePrices.M = resolvePriceOrDefault(inputSizePriceM, 3000);
+    if (sizes.indexOf('L') !== -1) sizePrices.L = resolvePriceOrDefault(inputSizePriceL, 5000);
+
     return {
-      size:  inputCustSize  ? String(inputCustSize.value  || '').trim() : '',
-      type:  inputCustType  ? String(inputCustType.value  || '').trim() : '',
-      sugar: inputCustSugar ? String(inputCustSugar.value || '').trim() : '',
-      ice:   inputCustIce   ? String(inputCustIce.value   || '').trim() : '',
+      size:  { options: sizes, prices: sizePrices },
+      type:  { options: types },
+      sugar: { options: sugars },
+      ice:   { options: ices },
       addons: [
-        { id: 'extra-shot',  label: 'Ekstra Espresso', price: Number.isNaN(esVal) ? 0 : Math.max(0, Math.round(esVal)) },
-        { id: 'grass-jelly', label: 'Cincau',          price: Number.isNaN(jlVal) ? 0 : Math.max(0, Math.round(jlVal)) },
-        { id: 'boba',        label: 'Boba',            price: Number.isNaN(bobaVal) ? 0 : Math.max(0, Math.round(bobaVal)) }
+        { id: 'extra-shot',  label: 'Extra Shot',  active: isAddonToggleActive('extra-shot'),  price: resolvePriceOrDefault(inputAddonExtraShot, 4000) },
+        { id: 'grass-jelly', label: 'Grass Jelly', active: isAddonToggleActive('grass-jelly'), price: resolvePriceOrDefault(inputAddonJelly, 3000) },
+        { id: 'boba',        label: 'Boba',        active: isAddonToggleActive('boba'),        price: resolvePriceOrDefault(inputAddonBoba, 3000) }
       ]
     };
   }
@@ -730,6 +840,16 @@
         showToast('galat', 'Silakan pilih status ketersediaan menu.');
         if (inputMenuStatus) inputMenuStatus.focus();
         return;
+      }
+      if (catVal === 'minuman') {
+        if (getActiveGroupValues('size').length === 0) {
+          showToast('galat', 'Pilih minimal 1 ukuran untuk kategori Minuman.');
+          return;
+        }
+        if (getActiveGroupValues('type').length === 0) {
+          showToast('galat', 'Pilih minimal 1 tipe minuman (Hot atau Ice).');
+          return;
+        }
       }
 
       state.isSubmitting = true;

@@ -31,9 +31,9 @@ $defaultSugarStr = 'Normal Gula | Sedikit Gula | Ekstra Gula';
 $defaultIceStr   = 'Normal Es | Sedikit Es | Ekstra Es';
 
 $addonMap = [
-    'extra-shot'  => ['label' => 'Ekstra Espresso', 'price' => 4000],
-    'grass-jelly' => ['label' => 'Cincau',          'price' => 3000],
-    'boba'        => ['label' => 'Boba',            'price' => 3000],
+    'extra-shot'  => ['label' => 'Extra Shot',  'price' => 4000],
+    'grass-jelly' => ['label' => 'Grass Jelly', 'price' => 3000],
+    'boba'        => ['label' => 'Boba',        'price' => 3000],
 ];
 foreach (($opsiKustom['addons']['items'] ?? []) as $ad) {
     $aid = (string) ($ad['id'] ?? '');
@@ -444,50 +444,115 @@ $fallbackImgUrl = asset('images/logo.png');
                         </div>
 
                         <fieldset id="drinkCustomFieldset" class="owner-custom-fieldset">
+                            <!-- 1. Ukuran (Tombol Toggle Pill + Tambahan Harga M & L) -->
                             <div class="owner-field">
-                                <label for="inputCustSize" class="owner-label">Ukuran</label>
-                                <input type="text"
-                                       id="inputCustSize"
-                                       class="owner-input"
-                                       value=""
-                                       placeholder="<?= e($defaultSizeStr) ?>">
+                                <span class="owner-label">Ukuran</span>
+                                <div class="owner-pill-grid cols-3" role="group" aria-label="Pilihan ukuran minuman">
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="size" data-cust-val="S" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>S</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="size" data-cust-val="M" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>M</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="size" data-cust-val="L" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>L</span>
+                                    </button>
+                                </div>
+                                <div class="owner-size-prices-row">
+                                    <div class="owner-mini-price-col">
+                                        <label for="inputSizePriceM" class="owner-sublabel">Tambahan M</label>
+                                        <input type="text"
+                                               id="inputSizePriceM"
+                                               class="owner-input owner-input-sm owner-addon-price-input"
+                                               inputmode="numeric"
+                                               autocomplete="off"
+                                               value=""
+                                               placeholder="<?= e($fmtPlusRp((int) ($sizePrices['M'] ?? 3000))) ?>">
+                                    </div>
+                                    <div class="owner-mini-price-col">
+                                        <label for="inputSizePriceL" class="owner-sublabel">Tambahan L</label>
+                                        <input type="text"
+                                               id="inputSizePriceL"
+                                               class="owner-input owner-input-sm owner-addon-price-input"
+                                               inputmode="numeric"
+                                               autocomplete="off"
+                                               value=""
+                                               placeholder="<?= e($fmtPlusRp((int) ($sizePrices['L'] ?? 5000))) ?>">
+                                    </div>
+                                </div>
                             </div>
 
+                            <!-- 2. Tipe Minuman -->
                             <div class="owner-field">
-                                <label for="inputCustType" class="owner-label">Tipe Minuman</label>
-                                <input type="text"
-                                       id="inputCustType"
-                                       class="owner-input"
-                                       value=""
-                                       placeholder="<?= e($defaultTypeStr) ?>">
+                                <span class="owner-label">Tipe Minuman</span>
+                                <div class="owner-pill-grid cols-2" role="group" aria-label="Pilihan tipe minuman">
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="type" data-cust-val="Hot" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Hot</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="type" data-cust-val="Ice" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Ice</span>
+                                    </button>
+                                </div>
                             </div>
 
+                            <!-- 3. Level Gula -->
                             <div class="owner-field">
-                                <label for="inputCustSugar" class="owner-label">Level Gula</label>
-                                <input type="text"
-                                       id="inputCustSugar"
-                                       class="owner-input"
-                                       value=""
-                                       placeholder="<?= e($defaultSugarStr) ?>">
+                                <span class="owner-label">Level Gula</span>
+                                <div class="owner-pill-grid cols-3" role="group" aria-label="Pilihan level gula">
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="sugar" data-cust-val="Normal Sugar" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Normal Sugar</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="sugar" data-cust-val="Less Sugar" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Less Sugar</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="sugar" data-cust-val="Extra Sugar" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Extra Sugar</span>
+                                    </button>
+                                </div>
                             </div>
 
-                            <div class="owner-field">
-                                <label for="inputCustIce" class="owner-label">Level Es</label>
-                                <input type="text"
-                                       id="inputCustIce"
-                                       class="owner-input"
-                                       value=""
-                                       placeholder="<?= e($defaultIceStr) ?>">
+                            <!-- 4. Level Ice -->
+                            <div class="owner-field" id="iceLevelFieldGroup">
+                                <span class="owner-label">Level Ice</span>
+                                <div class="owner-pill-grid cols-3" role="group" aria-label="Pilihan level ice">
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="ice" data-cust-val="Normal Ice" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Normal Ice</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="ice" data-cust-val="Less Ice" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Less Ice</span>
+                                    </button>
+                                    <button type="button" class="owner-opt-pill is-active" data-cust-group="ice" data-cust-val="Extra Ice" aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Extra Ice</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="owner-topping-section">
-                                <h4 class="owner-topping-heading">Tambahan / Topping</h4>
+                                <h4 class="owner-topping-heading">Add-on / Topping</h4>
 
-                                <div class="owner-field">
-                                    <label for="inputAddonExtraShot" class="owner-label">Ekstra Espresso</label>
+                                <div class="owner-addon-card" data-addon-card="extra-shot">
+                                    <button type="button"
+                                            class="owner-addon-toggle is-active"
+                                            data-addon-toggle="extra-shot"
+                                            aria-pressed="true">
+                                        <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                        <span>Extra Shot</span>
+                                    </button>
                                     <input type="text"
                                            id="inputAddonExtraShot"
-                                           class="owner-input owner-addon-price-input"
+                                           class="owner-input owner-input-sm owner-addon-price-input"
+                                           aria-label="Harga tambahan Extra Shot"
                                            inputmode="numeric"
                                            autocomplete="off"
                                            value=""
@@ -495,22 +560,36 @@ $fallbackImgUrl = asset('images/logo.png');
                                 </div>
 
                                 <div class="owner-topping-two-cols">
-                                    <div class="owner-field">
-                                        <label for="inputAddonJelly" class="owner-label">Cincau</label>
+                                    <div class="owner-addon-card" data-addon-card="grass-jelly">
+                                        <button type="button"
+                                                class="owner-addon-toggle is-active"
+                                                data-addon-toggle="grass-jelly"
+                                                aria-pressed="true">
+                                            <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                            <span>Grass Jelly</span>
+                                        </button>
                                         <input type="text"
                                                id="inputAddonJelly"
-                                               class="owner-input owner-addon-price-input"
+                                               class="owner-input owner-input-sm owner-addon-price-input"
+                                               aria-label="Harga tambahan Grass Jelly"
                                                inputmode="numeric"
                                                autocomplete="off"
                                                value=""
                                                placeholder="<?= e($fmtPlusRp((int) $addonMap['grass-jelly']['price'])) ?>">
                                     </div>
 
-                                    <div class="owner-field">
-                                        <label for="inputAddonBoba" class="owner-label">Boba</label>
+                                    <div class="owner-addon-card" data-addon-card="boba">
+                                        <button type="button"
+                                                class="owner-addon-toggle is-active"
+                                                data-addon-toggle="boba"
+                                                aria-pressed="true">
+                                            <span class="pill-check" aria-hidden="true">&#10003;</span>
+                                            <span>Boba</span>
+                                        </button>
                                         <input type="text"
                                                id="inputAddonBoba"
-                                               class="owner-input owner-addon-price-input"
+                                               class="owner-input owner-input-sm owner-addon-price-input"
+                                               aria-label="Harga tambahan Boba"
                                                inputmode="numeric"
                                                autocomplete="off"
                                                value=""
