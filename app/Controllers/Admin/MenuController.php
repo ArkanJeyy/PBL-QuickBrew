@@ -468,6 +468,90 @@ final class AdminMenuController
         }
     }
 
+    /** Mengunggah foto menu baru. */
+    public function upload(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+
+        if (!wajib_admin_api()) {
+            return;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Allow: POST');
+
+            $this->kirimError(
+                405,
+                'Method tidak diizinkan, gunakan POST.'
+            );
+
+            return;
+        }
+
+        if (!$this->validasiCsrf()) {
+            return;
+        }
+
+        // Upload foto wajib menggunakan multipart/form-data.
+        $contentType = strtolower(trim(explode(
+            ';',
+            $_SERVER['CONTENT_TYPE'] ?? ''
+        )[0]));
+
+        if ($contentType !== 'multipart/form-data') {
+            $this->kirimError(
+                415,
+                'Content-Type harus multipart/form-data.'
+            );
+
+            return;
+        }
+
+        // Memastikan field image tersedia.
+        $file = $_FILES['image'] ?? null;
+
+        if (!is_array($file)) {
+            $this->kirimError(
+                400,
+                'Foto menu wajib diunggah melalui field image.'
+            );
+
+            return;
+        }
+
+        try {
+            $data = MenuImageHelper::upload($file);
+
+            http_response_code(201);
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Foto menu berhasil diunggah.',
+                'data'    => $data,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        } catch (InvalidArgumentException $e) {
+            $status = (int) $e->getCode();
+
+            if (!in_array($status, [400, 413, 415], true)) {
+                $status = 400;
+            }
+
+            $this->kirimError($status, $e->getMessage());
+
+        } catch (Throwable $e) {
+            error_log(
+                '[QuickBrew API AdminMenu upload] '
+                . $e->getMessage()
+            );
+
+            $this->kirimError(
+                500,
+                'Terjadi kesalahan saat mengunggah foto menu.'
+            );
+        }
+    }
+
     /** Memvalidasi token CSRF untuk request perubahan menu. */
     private function validasiCsrf(): bool
     {

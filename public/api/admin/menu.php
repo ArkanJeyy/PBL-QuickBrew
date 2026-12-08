@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../config/config.php';
 require_once APP_ROOT . '/app/Helpers/helpers.php';
+require_once APP_ROOT . '/app/Helpers/MenuImageHelper.php';
 require_once APP_ROOT . '/app/Models/MenuModel.php';
 require_once APP_ROOT . '/app/Controllers/Admin/MenuController.php';
 
@@ -32,6 +33,10 @@ $routes = [
     'store' => [
         'methods' => ['POST'],
         'handler' => 'store',
+    ],
+    'upload' => [
+        'methods' => ['POST'],
+        'handler' => 'upload',
     ],
     'update' => [
         'methods' => ['PUT', 'PATCH'],
