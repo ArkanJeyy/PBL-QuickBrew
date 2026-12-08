@@ -428,8 +428,12 @@
     padding-inline: 8px;
   }
 
-  :is(.stok-opname-table, .stok-riwayat-table) {
+  .stok-opname-table {
     table-layout: fixed;
+  }
+
+  .stok-riwayat-table {
+    min-width: 520px;
   }
 
   .stok-opname-table thead th:first-child {
