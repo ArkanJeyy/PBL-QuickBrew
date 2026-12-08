@@ -256,7 +256,7 @@
     var svg        = document.getElementById('ownerDonutSvg');
     var totalText  = document.getElementById('ownerDonutTotalText');
     var legendsEl  = document.getElementById('ownerDonutLegends');
-    var list       = Array.isArray(itemPerKat) ? itemPerKat : [];
+    var list       = Array.isArray(itemPerKat) ? itemPerKat.slice() : [];
     var total      = Number(totalItemLunas || 0);
 
     if (totalText) totalText.textContent = String(total);
@@ -264,38 +264,46 @@
     var warnaKategori = {
       Makanan: '#5A3E2B',
       Minuman: '#C4A882',
-      Dessert: '#E2C9A6'
+      Dessert: '#E8D5BC'
     };
-    var palette = ['#5A3E2B', '#C4A882', '#E2C9A6', '#8C7E74', '#D97706'];
-    var radius  = 45.0;
+    var palette = ['#5A3E2B', '#C4A882', '#E8D5BC', '#8C7E74', '#D97706'];
+    var radius  = 46.0;
     var circum  = 2 * Math.PI * radius;
+
+    // Urutan tetap sesuai Figma: Makanan -> Minuman -> Dessert (kategori lain menyusul)
+    var urutan = { Makanan: 0, Minuman: 1, Dessert: 2 };
+    list.sort(function (a, b) {
+      var ua = urutan[String(a.nama_kategori || '')];
+      var ub = urutan[String(b.nama_kategori || '')];
+      return (ua === undefined ? 99 : ua) - (ub === undefined ? 99 : ub);
+    });
 
     if (svg) {
       svg.querySelectorAll('.donut-seg-circle').forEach(function (c) { c.remove(); });
       var anchorText = svg.querySelector('text');
       var track = svg.querySelector('.donut-track');
       if (track) track.style.display = total > 0 ? 'none' : '';
-      var terisi = list.filter(function (k) { return Number(k.jumlah_item || 0) > 0; }).length;
-      var celah  = terisi > 1 ? 1.6 : 0.0;
-      var offset = 0.0;
+      var terisi  = list.filter(function (k) { return Number(k.jumlah_item || 0) > 0; }).length;
+      var tumpang = terisi > 1 ? 0.35 : 0.0;
+      var offset  = 0.0;
       list.forEach(function (kat, idx) {
         var nama   = String(kat.nama_kategori || '');
         var jumlah = Number(kat.jumlah_item || 0);
         var warna  = warnaKategori[nama] || palette[idx % palette.length];
         var dash   = (total > 0 && jumlah > 0) ? (jumlah / total) * circum : 0.0;
         if (dash > 0) {
-          var drawLen = Math.max(0.5, dash - celah);
+          var drawLen = Math.min(circum, dash + tumpang);
           var seg = createSvgEl('circle', {
             class: 'donut-seg-circle',
             cx: 60,
             cy: 60,
-            r: 45,
+            r: 46,
             fill: 'none',
             stroke: warna,
-            'stroke-width': 20,
+            'stroke-width': 14,
             'stroke-linecap': 'butt',
             'stroke-dasharray': drawLen.toFixed(2) + ' ' + Math.max(0, circum - drawLen).toFixed(2),
-            'stroke-dashoffset': '-' + (offset + celah / 2).toFixed(2),
+            'stroke-dashoffset': '-' + offset.toFixed(2),
             transform: 'rotate(-90 60 60)'
           });
           if (anchorText) svg.insertBefore(seg, anchorText);

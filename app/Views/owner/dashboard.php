@@ -80,19 +80,25 @@ $polylineStr = implode(' ', array_map(static fn (array $pt): string => $pt['x'] 
 
 // Persiapan SVG Donut "Item Lunas per Kategori"
 $totalItemLunas = (int) ($snapshot['total_item_lunas'] ?? 0);
-$donutRadius    = 45.0;
+$donutRadius    = 46.0;
 $donutCircum    = 2 * M_PI * $donutRadius;
 $warnaKategori  = [
     'Makanan' => '#5A3E2B',
     'Minuman' => '#C4A882',
-    'Dessert' => '#E2C9A6',
+    'Dessert' => '#E8D5BC',
 ];
-$paletteCadangan = ['#5A3E2B', '#C4A882', '#E2C9A6', '#8C7E74', '#D97706'];
+$paletteCadangan = ['#5A3E2B', '#C4A882', '#E8D5BC', '#8C7E74', '#D97706'];
 $donutSegments   = [];
 $offsetAkum      = 0.0;
-// Celah tipis antar-segmen agar sambungan warna terlihat tegas (hanya bila > 1 segmen terisi)
+// Urutan tetap sesuai Figma: Makanan -> Minuman -> Dessert (kategori lain menyusul di belakang)
+$urutanKategori = ['Makanan' => 0, 'Minuman' => 1, 'Dessert' => 2];
+usort($kategori, static function (array $a, array $b) use ($urutanKategori): int {
+    return ($urutanKategori[(string) ($a['nama_kategori'] ?? '')] ?? 99)
+       <=> ($urutanKategori[(string) ($b['nama_kategori'] ?? '')] ?? 99);
+});
+// Segmen menyambung rapat searah jarum jam (seperti Figma); tumpang tindih 0.35 menutup garis seam anti-aliasing
 $segmenTerisi = count(array_filter($kategori, static fn (array $k): bool => (int) ($k['jumlah_item'] ?? 0) > 0));
-$donutCelah   = $segmenTerisi > 1 ? 1.6 : 0.0;
+$donutTumpang = $segmenTerisi > 1 ? 0.35 : 0.0;
 foreach ($kategori as $idx => $kat) {
     $namaKat = (string) ($kat['nama_kategori'] ?? '');
     $jumlah  = (int) ($kat['jumlah_item'] ?? 0);
@@ -105,9 +111,9 @@ foreach ($kategori as $idx => $kat) {
         'jumlah'     => $jumlah,
         'persen'     => $persen,
         'warna'      => $warna,
-        'dash_len'   => $dashLen > 0 ? max(0.5, $dashLen - $donutCelah) : 0.0,
-        'dash_gap'   => max(0.0, $donutCircum - max(0.5, $dashLen - $donutCelah)),
-        'dashoffset' => $offsetAkum + ($donutCelah / 2),
+        'dash_len'   => $dashLen > 0 ? min($donutCircum, $dashLen + $donutTumpang) : 0.0,
+        'dash_gap'   => max(0.0, $donutCircum - min($donutCircum, $dashLen + $donutTumpang)),
+        'dashoffset' => $offsetAkum,
     ];
     $offsetAkum += $dashLen;
 }
@@ -431,26 +437,26 @@ $fmtLamaMenunggu = static function (int $menit): string {
                     <h2 class="bottom-card-title">Item Lunas per Kategori</h2>
                     <div class="donut-chart-container owner-donut-wrap">
                         <div class="donut-visual">
-                            <svg id="ownerDonutSvg" width="168" height="168" viewBox="0 0 120 120" shape-rendering="geometricPrecision">
-                                <circle class="donut-track" cx="60" cy="60" r="45" fill="none" stroke="#F4ECE1" stroke-width="20"<?= $totalItemLunas > 0 ? ' style="display:none;"' : '' ?>></circle>
+                            <svg id="ownerDonutSvg" width="172" height="172" viewBox="0 0 120 120" shape-rendering="geometricPrecision">
+                                <circle class="donut-track" cx="60" cy="60" r="46" fill="none" stroke="#F4ECE1" stroke-width="14"<?= $totalItemLunas > 0 ? ' style="display:none;"' : '' ?>></circle>
                                 <?php foreach ($donutSegments as $seg): ?>
                                     <?php if ($seg['dash_len'] > 0): ?>
-                                        <circle class="donut-seg-circle" cx="60" cy="60" r="45" fill="none"
-                                                stroke="<?= e($seg['warna']) ?>" stroke-width="20" stroke-linecap="butt"
+                                        <circle class="donut-seg-circle" cx="60" cy="60" r="46" fill="none"
+                                                stroke="<?= e($seg['warna']) ?>" stroke-width="14" stroke-linecap="butt"
                                                 stroke-dasharray="<?= number_format($seg['dash_len'], 2, '.', '') ?> <?= number_format($seg['dash_gap'], 2, '.', '') ?>"
                                                 stroke-dashoffset="-<?= number_format($seg['dashoffset'], 2, '.', '') ?>"
                                                 transform="rotate(-90 60 60)"></circle>
                                     <?php endif; ?>
                                 <?php endforeach; ?>
-                                <text id="ownerDonutTotalText" x="60" y="57" text-anchor="middle" font-size="16" font-weight="700" fill="#2D231C"><?= $totalItemLunas ?></text>
-                                <text x="60" y="70" text-anchor="middle" font-size="8.5" fill="#8C7E74">Item Lunas</text>
+                                <text id="ownerDonutTotalText" x="60" y="57" text-anchor="middle" font-size="14" font-weight="700" fill="#2D231C"><?= $totalItemLunas ?></text>
+                                <text x="60" y="69" text-anchor="middle" font-size="7.5" fill="#8C7E74">Item Lunas</text>
                             </svg>
                         </div>
 
                         <div class="donut-legends owner-donut-legends" id="ownerDonutLegends">
                             <?php if ($donutSegments === []): ?>
                                 <div class="legend-item">
-                                    <span class="legend-dot" style="background: #E2C9A6;"></span>
+                                    <span class="legend-dot" style="background: #E8D5BC;"></span>
                                     <div class="legend-text">
                                         <span class="legend-name">Belum ada data</span>
                                         <span class="legend-val">0 item | 0%</span>
