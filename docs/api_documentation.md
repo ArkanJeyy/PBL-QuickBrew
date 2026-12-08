@@ -795,6 +795,7 @@ Mengembalikan daftar pesanan, diurutkan dari yang terbaru, lengkap dengan ringka
 | `status` | string | semua | Filter status: `menunggu_pembayaran`, `diproses`, `siap`, `selesai`, `batal` |
 | `limit` | integer | `50` | Jumlah data per halaman (maks. `200`) |
 | `offset` | integer | `0` | Lewati sejumlah data awal (untuk halaman berikutnya) |
+| `tanggal` | string | Tidak | YYYY-MM-DD atau `semua`. Default semua tanggal. |
 
 #### Contoh Request
 ```bash
@@ -990,6 +991,73 @@ Content-Type: application/json
 | `409` | Transisi tidak diizinkan dari status saat ini | `Perubahan status tidak diizinkan dari status saat ini.` |
 | `415` | `Content-Type` bukan JSON | `Content-Type harus application/json` |
 | `422` | Field `status` kosong atau nilainya tidak valid | `Nilai status tidak valid.` |
+
+---
+
+### 6.4 Daftar Histori Pesanan dengan Pagination
+
+**URL:** `GET /public/api/kasir/pemesanan.php?action=list`
+
+**Deskripsi:** Mengambil daftar pesanan berdasarkan tanggal,
+status, dan pencarian dengan pagination di PostgreSQL.
+
+**Autentikasi:** Session login kasir atau admin.
+
+#### Parameter Query
+
+| Parameter | Default | Keterangan |
+|-----------|---------|------------|
+| `tanggal` | Hari ini | YYYY-MM-DD atau `semua` |
+| `status` | `semua` | semua, menunggu, diproses, siap, selesai, batal |
+| `q` | Kosong | Pencarian nomor pesanan, meja, pelanggan, atau menu (maks. 100 karakter) |
+| `hal` | 1 | Nomor halaman |
+| `per` | 10 | Jumlah data per halaman (1-100) |
+
+#### Contoh Request
+
+```http
+GET /public/api/kasir/pemesanan.php?action=list&tanggal=2026-12-08
+GET /public/api/kasir/pemesanan.php?action=list&tanggal=semua&hal=2&per=10
+```
+
+#### Struktur Respons (200 OK)
+
+| Field dalam `data` | Keterangan |
+|-------------------|------------|
+| `tanggal` | Tanggal terpilih |
+| `status` | Status terpilih |
+| `q` | Kata pencarian |
+| `hal` | Halaman aktif |
+| `per` | Jumlah data per halaman |
+| `tabCounts` | Jumlah pesanan setiap status |
+| `paginasi` | items, total, halaman, per_halaman, total_halaman, dari, sampai |
+
+#### Ketentuan
+
+- Filter tanggal berdasarkan `waktu_pemesanan` dalam WIB.
+- Tanggal masa depan tidak diperbolehkan.
+- Status `dibayar` digabungkan ke tab `diproses`.
+- Hitungan tab berdasarkan tanggal tanpa filter pencarian.
+- Pagination tidak dibatasi pada 100 pesanan terbaru.
+- Data kosong tetap mengembalikan HTTP 200.
+- Endpoint lama tetap kompatibel.
+
+#### Respons Error
+
+| HTTP Status | Keterangan |
+|-------------|------------|
+| 400 | Parameter tidak valid |
+| 401 | Belum login |
+| 403 | Role tidak diizinkan |
+| 405 | Method atau action tidak sesuai |
+| 422 | Status tidak valid |
+| 500 | Kesalahan internal server |
+
+#### Pengujian
+
+Automated test: `tests/filter_tanggal_pesanan_test.php`.
+
+Hasil pengujian lokal: 67 lulus, 0 gagal.
 ---
 
 ## 7. Endpoint Admin Pengguna
