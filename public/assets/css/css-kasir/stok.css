@@ -34,7 +34,6 @@
 
 .stok-section-header p,
 .stok-feedback,
-.stok-demo-note,
 .stok-dialog p {
   color: var(--color-text-muted);
   font-size: 0.875rem;
@@ -42,18 +41,6 @@
 
 .stok-section-header p {
   margin: 4px 0 0;
-}
-
-.stok-demo-note {
-  margin: 0 0 16px;
-}
-
-.stok-demo-note {
-  padding: 10px 14px;
-  border-left: 3px solid var(--color-brand-primary);
-  border-radius: 6px;
-  color: var(--color-brand-primary);
-  background: var(--color-sidebar-bg);
 }
 
 .stok-content .stok-menu-habis {
@@ -442,8 +429,12 @@
     padding-inline: 8px;
   }
 
-  :is(.stok-opname-table, .stok-riwayat-table) {
+  .stok-opname-table {
     table-layout: fixed;
+  }
+
+  .stok-riwayat-table {
+    min-width: 520px;
   }
 
   .stok-opname-table thead th:first-child {
