@@ -45,7 +45,7 @@
 
             <form action="<?= e(url('login')) ?>" method="POST">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? csrf_token()) ?>">
-                <input type="hidden" name="redirect" value="<?= e(!empty($redirect) ? $redirect : url('kasir')) ?>">
+                <input type="hidden" name="redirect" value="<?= e($redirect ?? '') ?>">
 
                 <div class="form-group">
                     <label for="username">Username</label>

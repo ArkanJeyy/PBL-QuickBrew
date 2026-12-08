@@ -217,7 +217,7 @@ check(
     '$_SESSION[staf] berisi [id, nama, username, role] setelah web login sukses'
 );
 
-// Uji juga role admin dengan redirect kosong/eksternal -> diarahkan ke url('kasir')
+// Uji juga role admin (Owner) dengan redirect kosong/eksternal -> diarahkan ke url('owner')
 $kasirSessionBackup = $_SESSION;
 $_SESSION = [];
 $_POST = [
@@ -234,9 +234,9 @@ ob_start();
 $authCtrlAdmin->login();
 ob_end_clean();
 check(
-    $redirectAdmin === url('kasir')
+    $redirectAdmin === url('owner')
     && ($_SESSION['staf']['role'] ?? '') === 'admin',
-    'Login admin menolak URL redirect eksternal dan mengarahkan ke dashboard kasir internal'
+    'Login admin menolak URL redirect eksternal dan mengarahkan ke dashboard owner internal'
 );
 $_SESSION = $kasirSessionBackup;
 

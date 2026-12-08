@@ -870,13 +870,71 @@ final class PemesananModel
     }
 
     /**
+     * Menambahkan kondisi filter tanggal pemesanan berdasarkan WIB.
+     * Null, string kosong, atau 'semua' berarti tanpa filter tanggal.
+     */
+    private static function tambahFilterTanggal(
+        ?string $tanggal,
+        array &$conditions,
+        array &$params
+    ): void {
+        $tanggal = $tanggal ?? '';
+
+        if (strpos($tanggal, "\0") !== false) {
+            throw new InvalidArgumentException(
+                'Parameter tanggal tidak valid.'
+            );
+        }
+
+        $tanggal = trim($tanggal);
+
+        if ($tanggal === '' || $tanggal === 'semua') {
+            return;
+        }
+
+        $zonaWaktu = new DateTimeZone('Asia/Jakarta');
+
+        $awal = DateTimeImmutable::createFromFormat(
+            '!Y-m-d',
+            $tanggal,
+            $zonaWaktu
+        );
+
+        if (
+            !$awal
+            || $awal->format('Y-m-d') !== $tanggal
+            || (int) $awal->format('Y') < 1
+        ) {
+            throw new InvalidArgumentException(
+                'Format tanggal harus Y-m-d dan tanggal harus valid.'
+            );
+        }
+
+        $hariIni = new DateTimeImmutable('today', $zonaWaktu);
+
+        if ($awal > $hariIni) {
+            throw new InvalidArgumentException(
+                'Tanggal tidak boleh melebihi hari ini.'
+            );
+        }
+
+        $akhir = $awal->modify('+1 day');
+
+        $conditions[] = 'p.waktu_pemesanan >= :tanggal_awal';
+        $conditions[] = 'p.waktu_pemesanan < :tanggal_akhir';
+
+        $params[':tanggal_awal'] = $awal->format('Y-m-d H:i:s');
+        $params[':tanggal_akhir'] = $akhir->format('Y-m-d H:i:s');
+    }
+
+    /**
      * Daftar antrean pesanan untuk dashboard kasir (tanpa N+1 query), diurutkan terbaru dulu.
      * Bila $status diisi (mis. 'diproses', 'siap', 'selesai', 'batal', 'menunggu_pembayaran'),
      * hanya mengembalikan pesanan dengan status tersebut.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function daftarAntrean(?string $status = null, int $limit = 50, int $offset = 0): array
+    public static function daftarAntrean(?string $status = null, int $limit = 50, int $offset = 0, ?string $tanggal = null): array
     {
         $limit  = max(1, min(200, $limit));
         $offset = max(0, $offset);
@@ -885,7 +943,24 @@ final class PemesananModel
             $status = null;
         }
 
-        $where = $status !== null ? 'WHERE p.status_pemesanan = :status' : '';
+        $conditions = [];
+        $params = [];
+
+        if ($status !== null) {
+            $conditions[] = 'p.status_pemesanan = :status';
+            $params[':status'] = $status;
+        }
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
+
+        $where = $conditions !== []
+            ? 'WHERE ' . implode(' AND ', $conditions)
+            : '';
+
         $sql = "
             SELECT p.id,
                    m.no_meja,
@@ -921,9 +996,10 @@ final class PemesananModel
         ";
 
         $stmt = db()->prepare($sql);
-        if ($status !== null) {
-            $stmt->bindValue(':status', $status, PDO::PARAM_STR);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_STR);
         }
+
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();
@@ -959,37 +1035,81 @@ final class PemesananModel
      *
      * @return array{belum_bayar:int, lunas_hari_ini:int, pendapatan_hari_ini:int, per_status:array<string,int>}
      */
-    public static function hitungRingkas(): array
-    {
-        $row = db()->query("
-            SELECT COUNT(*) FILTER (WHERE p.status_pemesanan = 'menunggu_pembayaran')::int AS belum_bayar,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'diproses')::int            AS cnt_diproses,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'siap')::int                AS cnt_siap,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'selesai')::int             AS cnt_selesai,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'batal')::int               AS cnt_batal,
-                   COUNT(*) FILTER (
-                       WHERE b.status_pembayaran = 'paid'
-                         AND b.waktu_pembayaran::date = CURRENT_DATE
-                   )::int AS lunas_hari_ini,
-                   COALESCE(SUM(b.total_bayar) FILTER (
-                       WHERE b.status_pembayaran = 'paid'
-                         AND b.waktu_pembayaran::date = CURRENT_DATE
-                   ), 0)::int AS pendapatan_hari_ini
-              FROM pemesanan p
-              LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
-        ")->fetch() ?: [];
+
+    public static function hitungRingkas(
+        ?string $tanggal = null
+    ): array {
+        $conditions = [];
+        $params = [];
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
+
+        $whereSql = $conditions !== []
+            ? 'WHERE ' . implode(' AND ', $conditions)
+            : '';
+
+        $sql = "
+            SELECT COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'menunggu_pembayaran'
+                )::int AS belum_bayar,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan IN ('diproses', 'dibayar')
+                )::int AS cnt_diproses,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'siap'
+                )::int AS cnt_siap,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'selesai'
+                )::int AS cnt_selesai,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'batal'
+                )::int AS cnt_batal,
+
+                COUNT(*) FILTER (
+                    WHERE b.status_pembayaran = 'paid'
+                        AND b.waktu_pembayaran::date = CURRENT_DATE
+                )::int AS lunas_hari_ini,
+
+                COALESCE(SUM(b.total_bayar) FILTER (
+                    WHERE b.status_pembayaran = 'paid'
+                        AND b.waktu_pembayaran::date = CURRENT_DATE
+                ), 0)::int AS pendapatan_hari_ini
+
+            FROM pemesanan p
+            LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
+            {$whereSql}
+        ";
+
+        $stmt = db()->prepare($sql);
+
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_STR);
+        }
+
+        $stmt->execute();
+
+        $row = $stmt->fetch() ?: [];
 
         $belumBayar = (int) ($row['belum_bayar'] ?? 0);
+
         return [
-            'belum_bayar'         => $belumBayar,
-            'lunas_hari_ini'      => (int) ($row['lunas_hari_ini'] ?? 0),
+            'belum_bayar' => $belumBayar,
+            'lunas_hari_ini' => (int) ($row['lunas_hari_ini'] ?? 0),
             'pendapatan_hari_ini' => (int) ($row['pendapatan_hari_ini'] ?? 0),
-            'per_status'          => [
+            'per_status' => [
                 'menunggu_pembayaran' => $belumBayar,
-                'diproses'            => (int) ($row['cnt_diproses'] ?? 0),
-                'siap'                => (int) ($row['cnt_siap'] ?? 0),
-                'selesai'             => (int) ($row['cnt_selesai'] ?? 0),
-                'batal'               => (int) ($row['cnt_batal'] ?? 0),
+                'diproses' => (int) ($row['cnt_diproses'] ?? 0),
+                'siap' => (int) ($row['cnt_siap'] ?? 0),
+                'selesai' => (int) ($row['cnt_selesai'] ?? 0),
+                'batal' => (int) ($row['cnt_batal'] ?? 0),
             ],
         ];
     }
@@ -1144,7 +1264,8 @@ final class PemesananModel
         ?string $filterStatus = null,
         string $cari = '',
         int $halaman = 1,
-        int $perHalaman = 10
+        int $perHalaman = 10,
+        ?string $tanggal = null
     ): array {
         $perHalaman = max(1, min(100, $perHalaman));
         $halaman    = max(1, $halaman);
@@ -1154,6 +1275,12 @@ final class PemesananModel
 
         $conditions = [];
         $params     = [];
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
 
         switch ($statusKey) {
             case 'menunggu':

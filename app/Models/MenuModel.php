@@ -19,6 +19,7 @@ final class MenuModel
                                  m.deskripsi,
                                  m.stok AS stok_jadi,
                                  LEAST(m.stok, COALESCE(kap.maks_porsi_bahan, m.stok))::int AS stok,
+                                 m.aktif,
                                  k.nama_kategori
                             FROM menu m
                             JOIN kategori k ON k.id = m.kategori_id
@@ -103,6 +104,19 @@ final class MenuModel
     {
         $rows = db()->query(
             self::SELECT . " WHERE m.aktif ORDER BY k.id, m.id"
+        )->fetchAll();
+
+        return array_map([self::class, 'map'], $rows);
+    }
+
+    /**
+     * Mengambil seluruh menu aktif dan nonaktif untuk admin.
+     * Tidak menggunakan data fallback.
+     */
+    public static function allForAdmin(): array
+    {
+        $rows = db()->query(
+            self::SELECT . " ORDER BY k.id, m.id"
         )->fetchAll();
 
         return array_map([self::class, 'map'], $rows);

@@ -487,36 +487,27 @@ curl -X POST "http://localhost:8000/public/api/auth.php?action=logout"
 
 ## 5. Endpoint Manajemen Menu (Admin)
 
-**Base URL**: `http://localhost:8000/public/api/admin/menu.php`
+**Base URL:** `http://localhost:8000/public/api/admin/menu.php`
 
-Endpoint ini digunakan untuk operasi CRUD manajemen data menu oleh **Admin**. Seluruh endpoint dilindungi oleh guard `wajib_admin_api()` yang mewajibkan sesi login staf aktif dengan role `admin` (melalui `POST /auth.php?action=login`) atau header `Authorization: Bearer <token>`.
+Endpoint ini digunakan untuk mengelola data menu oleh admin.
 
-> Jika diakses tanpa autentikasi atau oleh akun selain `admin` (misalnya `kasir`), server akan menolak permintaan dengan status **403 Forbidden**:
-> ```json
-> {
->   "success": false,
->   "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.",
->   "data": null
-> }
-> ```
+### Autentikasi
+
+- Wajib login menggunakan akun dengan role `admin`.
+- Menggunakan cookie sesi `PHPSESSID`.
+- Method POST, PUT, PATCH, dan DELETE wajib menyertakan header `X-CSRF-Token`.
+- Request tambah dan update menggunakan `Content-Type: application/json`.
 
 ---
 
 ### 5.1 Daftar Semua Menu
 
-#### URL
 `GET /admin/menu.php`
 
-#### Deskripsi
-Mengembalikan seluruh daftar menu yang tersimpan di database untuk keperluan pengelolaan admin.
-
-#### Contoh Request
-```bash
-curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
-  -b "PHPSESSID=<session_id_admin>"
-```
+Mengembalikan seluruh menu aktif, nonaktif, dan menu dengan stok habis tanpa menggunakan data fallback.
 
 #### Respons Berhasil (200 OK)
+
 ```json
 {
   "success": true,
@@ -526,9 +517,10 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
       "id": 1,
       "name": "Americano",
       "price": 20000,
-      "description": "Espresso dengan air dan es, memiliki rasa kopi yang ringan dan menyegarkan.",
+      "description": "Espresso dengan air dan es.",
       "status": "available",
-      "stock": 50,
+      "stock": 40,
+      "finished_stock": 50,
       "active": true,
       "category": "minuman",
       "image": "images/menu/americano.png",
@@ -539,35 +531,35 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php" \
 }
 ```
 
-#### Respons Error
-| Kode | Kondisi | Contoh Body |
-|---|---|---|
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
-| `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
+#### Keterangan Field
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `active` | boolean | Status keaktifan menu |
+| `stock` | integer | Stok efektif berdasarkan stok jadi dan ketersediaan bahan baku |
+| `finished_stock` | integer | Stok jadi yang tersimpan di database |
+| `status` | string | `available` atau `soldout` |
+| `customizable` | boolean | Apakah menu mendukung kustomisasi |
+
+Frontend menggunakan `finished_stock` sebagai nilai awal pada form edit stok.
 
 ---
 
 ### 5.2 Detail Satu Menu
 
-#### URL
 `GET /admin/menu.php?action=show&id={id}`
 
-#### Deskripsi
-Mengembalikan detail satu item menu berdasarkan ID menu.
+Mengembalikan detail menu berdasarkan ID, termasuk menu nonaktif.
 
 #### Parameter Query
-| Parameter | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `action` | string | ✅ | Harus bernilai `show` |
-| `id` | integer | ✅ | ID menu yang ingin dilihat |
 
-#### Contoh Request
-```bash
-curl -X GET "http://localhost:8000/public/api/admin/menu.php?action=show&id=1" \
-  -b "PHPSESSID=<session_id_admin>"
-```
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `action` | string | Ya | `show` |
+| `id` | integer | Ya | ID menu |
 
 #### Respons Berhasil (200 OK)
+
 ```json
 {
   "success": true,
@@ -576,9 +568,10 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php?action=show&id=1" \
     "id": 1,
     "name": "Americano",
     "price": 20000,
-    "description": "Espresso dengan air dan es, memiliki rasa kopi yang ringan dan menyegarkan.",
+    "description": "Espresso dengan air dan es.",
     "status": "available",
-    "stock": 50,
+    "stock": 40,
+    "finished_stock": 50,
     "active": true,
     "category": "minuman",
     "image": "images/menu/americano.png",
@@ -588,44 +581,32 @@ curl -X GET "http://localhost:8000/public/api/admin/menu.php?action=show&id=1" \
 }
 ```
 
-#### Respons Error
-| Kode | Kondisi | Contoh Body |
-|---|---|---|
-| `400` | Parameter `id` tidak valid | `{"success": false, "message": "Parameter id tidak valid.", "data": null}` |
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
-| `404` | Menu tidak ditemukan | `{"success": false, "message": "Menu tidak ditemukan.", "data": null}` |
-| `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
-
 ---
 
 ### 5.3 Tambah Menu Baru
 
-#### URL
 `POST /admin/menu.php?action=store`
 
-#### Deskripsi
-Menambahkan item menu baru ke database.
-
-#### Parameter Query
-| Parameter | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `action` | string | ✅ | Harus bernilai `store` |
+Menambahkan menu baru ke database.
 
 #### Request Body (JSON)
+
 | Field | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `name` | string | ✅ | Nama menu |
-| `price` | integer | ✅ | Harga menu dalam Rupiah |
-| `category` | string | ✅ | Slug atau nama kategori (`minuman`, `makanan`, `dessert`) |
-| `description` | string | ❌ | Deskripsi singkat menu |
-| `image` | string | ❌ | Nama file gambar menu (misal: `"kopi-hitam.png"`) |
-| `stock` | integer | ❌ | Jumlah stok awal (default: `0`) |
-| `active` | boolean | ❌ | Status ketersediaan menu (default: `true`) |
+|-------|------|-------|------------|
+| `name` | string | Ya | Nama menu |
+| `price` | integer | Ya | Harga dalam Rupiah |
+| `category` | string | Ya | Kategori menu |
+| `description` | string | Tidak | Deskripsi menu |
+| `image` | string | Tidak | Nama file gambar menu |
+| `stock` | integer | Tidak | Stok jadi awal, default `0` |
+| `active` | boolean | Tidak | Status aktif, default `true` |
 
 #### Contoh Request
+
 ```bash
 curl -X POST "http://localhost:8000/public/api/admin/menu.php?action=store" \
   -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: <csrf_token>" \
   -b "PHPSESSID=<session_id_admin>" \
   -d '{
     "name": "Kopi Hitam",
@@ -639,6 +620,7 @@ curl -X POST "http://localhost:8000/public/api/admin/menu.php?action=store" \
 ```
 
 #### Respons Berhasil (201 Created)
+
 ```json
 {
   "success": true,
@@ -649,47 +631,38 @@ curl -X POST "http://localhost:8000/public/api/admin/menu.php?action=store" \
 }
 ```
 
-#### Respons Error
-| Kode | Kondisi | Contoh Body |
-|---|---|---|
-| `400` | Kategori tidak ditemukan | `{"success": false, "message": "Kategori 'snack' tidak ditemukan.", "data": null}` |
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
-| `405` | Method bukan POST | `{"success": false, "message": "Method tidak diizinkan, gunakan POST.", "data": null}` |
-| `422` | Field wajib (`name`, `price`, `category`) kosong | `{"success": false, "message": "Field 'name' wajib diisi.", "data": null}` |
-| `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
-
 ---
 
 ### 5.4 Perbarui Data Menu
 
-#### URL
-`PUT /admin/menu.php?action=update&id={id}`  
-*(atau `PATCH /admin/menu.php?action=update&id={id}`)*
+`PUT /admin/menu.php?action=update&id={id}`
 
-#### Deskripsi
-Memperbarui sebagian atau seluruh data menu yang sudah ada berdasarkan ID menu.
+atau
 
-#### Parameter Query
-| Parameter | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `action` | string | ✅ | Harus bernilai `update` |
-| `id` | integer | ✅ | ID menu yang akan diperbarui |
+`PATCH /admin/menu.php?action=update&id={id}`
 
-#### Request Body (JSON — Opsional/Parsial)
+Memperbarui sebagian atau seluruh data menu berdasarkan ID.
+
+#### Request Body (JSON)
+
+Seluruh field bersifat opsional, tetapi minimal satu field harus dikirim.
+
 | Field | Tipe | Keterangan |
-|---|---|---|
+|-------|------|------------|
 | `name` | string | Nama menu baru |
 | `price` | integer | Harga menu baru |
-| `category` | string | Slug kategori baru (`minuman`, `makanan`, `dessert`) |
+| `category` | string | Kategori menu baru |
 | `description` | string | Deskripsi menu baru |
 | `image` | string | Nama file gambar baru |
-| `stock` | integer | Jumlah stok terbaru |
-| `active` | boolean | Status aktif menu (`true` / `false`) |
+| `stock` | integer | Jumlah stok jadi terbaru |
+| `active` | boolean | Status keaktifan menu |
 
 #### Contoh Request
+
 ```bash
-curl -X PUT "http://localhost:8000/public/api/admin/menu.php?action=update&id=29" \
+curl -X PATCH "http://localhost:8000/public/api/admin/menu.php?action=update&id=29" \
   -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: <csrf_token>" \
   -b "PHPSESSID=<session_id_admin>" \
   -d '{
     "price": 18000,
@@ -698,6 +671,7 @@ curl -X PUT "http://localhost:8000/public/api/admin/menu.php?action=update&id=29
 ```
 
 #### Respons Berhasil (200 OK)
+
 ```json
 {
   "success": true,
@@ -708,38 +682,38 @@ curl -X PUT "http://localhost:8000/public/api/admin/menu.php?action=update&id=29
 }
 ```
 
-#### Respons Error
-| Kode | Kondisi | Contoh Body |
-|---|---|---|
-| `400` | Parameter `id` tidak valid / kategori tidak ditemukan | `{"success": false, "message": "Parameter id tidak valid.", "data": null}` |
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
-| `405` | Method bukan PUT/PATCH | `{"success": false, "message": "Method tidak diizinkan, gunakan PUT/PATCH.", "data": null}` |
-| `422` | Body kosong atau tidak ada field valid | `{"success": false, "message": "Tidak ada data untuk diupdate.", "data": null}` |
-| `500` | Kesalahan server | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
+#### Menonaktifkan Menu
+
+Gunakan endpoint update dengan request body berikut:
+
+```json
+{
+  "active": false
+}
+```
+
+Menu nonaktif tetap ditampilkan pada daftar admin, tetapi tidak ditampilkan pada katalog pelanggan.
 
 ---
 
 ### 5.5 Hapus Menu
 
-#### URL
 `DELETE /admin/menu.php?action=delete&id={id}`
 
-#### Deskripsi
-Menghapus item menu dari database berdasarkan ID menu.
+Menghapus menu berdasarkan ID.
 
-#### Parameter Query
-| Parameter | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `action` | string | ✅ | Harus bernilai `delete` |
-| `id` | integer | ✅ | ID menu yang akan dihapus |
+Menu yang masih memiliki relasi data yang membatasi penghapusan tidak dapat dihapus. Admin dapat menonaktifkan menu sebagai alternatif.
 
 #### Contoh Request
+
 ```bash
 curl -X DELETE "http://localhost:8000/public/api/admin/menu.php?action=delete&id=29" \
+  -H "X-CSRF-Token: <csrf_token>" \
   -b "PHPSESSID=<session_id_admin>"
 ```
 
 #### Respons Berhasil (200 OK)
+
 ```json
 {
   "success": true,
@@ -750,13 +724,140 @@ curl -X DELETE "http://localhost:8000/public/api/admin/menu.php?action=delete&id
 }
 ```
 
-#### Respons Error
-| Kode | Kondisi | Contoh Body |
-|---|---|---|
-| `400` | Parameter `id` tidak valid | `{"success": false, "message": "Parameter id tidak valid.", "data": null}` |
-| `403` | Bukan role `admin` atau belum login | `{"success": false, "message": "Akses ditolak. Hanya admin yang dapat mengakses endpoint ini.", "data": null}` |
-| `405` | Method bukan DELETE | `{"success": false, "message": "Method tidak diizinkan, gunakan DELETE.", "data": null}` |
-| `500` | Kesalahan server (misal menu masih terikat relasi pesanan) | `{"success": false, "message": "Terjadi kesalahan pada server.", "data": null}` |
+#### Respons Konflik (409 Conflict)
+
+Terjadi ketika menu masih memiliki data terkait yang membatasi penghapusan, misalnya riwayat transaksi.
+
+---
+
+### 5.6 Pengambilan Token CSRF
+
+`GET /admin/menu.php?action=csrf`
+
+Mengambil token CSRF untuk request tambah, update, dan hapus menu.
+
+#### Respons Berhasil (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Token CSRF berhasil diambil.",
+  "data": {
+    "csrf_token": "<csrf_token>"
+  }
+}
+```
+
+Gunakan token tersebut pada header request:
+
+```http
+X-CSRF-Token: <csrf_token>
+```
+
+---
+
+### 5.7 Upload Foto Menu
+
+`POST /admin/menu.php?action=upload`
+
+Mengunggah foto menu ke direktori `public/assets/images/menu/` tanpa langsung mengubah data menu pada database.
+
+#### Header
+
+| Header | Nilai |
+|--------|-------|
+| `Content-Type` | `multipart/form-data` |
+| `X-CSRF-Token` | Token CSRF dari endpoint `action=csrf` |
+
+#### Request Body (Form Data)
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `image` | file | Ya | Foto JPG, JPEG, PNG, atau WEBP, maksimal 2 MB |
+
+#### Contoh Request
+
+```bash
+curl -X POST "http://localhost:8000/public/api/admin/menu.php?action=upload" \
+  -b "PHPSESSID=SESSION_ID" \
+  -H "X-CSRF-Token: TOKEN_CSRF" \
+  -F "image=@foto-menu.png"
+```
+
+#### Respons Berhasil (201 Created)
+
+```json
+{
+  "success": true,
+  "message": "Foto menu berhasil diunggah.",
+  "data": {
+    "filename": "menu-a1b2c3d4e5f678901234567890abcdef.png",
+    "image": "images/menu/menu-a1b2c3d4e5f678901234567890abcdef.png",
+    "mime": "image/png",
+    "size": 125840
+  }
+}
+```
+
+| Field Respons | Keterangan |
+|---------------|------------|
+| `filename` | Nama file untuk field `image` pada request tambah atau update menu |
+| `image` | Path gambar relatif terhadap `public/assets/` |
+| `mime` | MIME type gambar berdasarkan isi file |
+| `size` | Ukuran file dalam byte |
+
+#### Ketentuan Upload
+
+- Hanya dapat diakses oleh admin dengan sesi dan token CSRF yang valid.
+- Ukuran maksimal foto adalah 2 MB (2.097.152 byte).
+- Format gambar divalidasi berdasarkan MIME dan struktur file.
+- Nama file dibuat secara unik oleh server.
+- Upload tidak langsung mengubah data menu.
+- Gunakan `data.filename` pada request tambah atau update menu.
+- Foto lama dan foto yang tidak digunakan belum dihapus secara otomatis.
+- Frontend yang menggunakan FormData tidak perlu mengatur header Content-Type secara manual.
+
+---
+
+### 5.8 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Action, ID, JSON, kategori, atau file upload tidak valid |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role bukan admin atau token CSRF tidak valid |
+| `404` | Menu tidak ditemukan |
+| `405` | HTTP method tidak sesuai action |
+| `409` | Menu tidak dapat dihapus karena memiliki data terkait |
+| `413` | Ukuran foto melebihi batas 2 MB yang diperiksa API |
+| `415` | Content-Type atau format gambar tidak didukung |
+| `422` | Validasi input menu gagal |
+| `500` | Kesalahan internal server |
+
+Format umum respons error:
+
+```json
+{
+  "success": false,
+  "message": "Menu tidak ditemukan.",
+  "data": null
+}
+```
+
+---
+
+### 5.9 Ketentuan Manajemen Menu
+
+- Menu aktif, nonaktif, dan stok habis tersedia pada daftar admin.
+- Menu nonaktif tidak ditampilkan pada katalog pelanggan.
+- Field `price` dan `stock` harus berupa integer.
+- Field `active` harus berupa boolean.
+- Field `stock` pada request perubahan menu merupakan stok jadi, bukan stok efektif.
+- Endpoint tidak menggunakan CORS wildcard.
+- Frontend menggunakan `credentials: 'same-origin'` untuk mengirim cookie sesi.
+
+Pengujian otomatis tersedia pada `tests/admin_menu_api_test.php`.
+
 ---
 
 ## 6. Endpoint Kasir / Staf (Pemesanan)
@@ -795,6 +896,7 @@ Mengembalikan daftar pesanan, diurutkan dari yang terbaru, lengkap dengan ringka
 | `status` | string | semua | Filter status: `menunggu_pembayaran`, `diproses`, `siap`, `selesai`, `batal` |
 | `limit` | integer | `50` | Jumlah data per halaman (maks. `200`) |
 | `offset` | integer | `0` | Lewati sejumlah data awal (untuk halaman berikutnya) |
+| `tanggal` | string | Tidak | YYYY-MM-DD atau `semua`. Default semua tanggal. |
 
 #### Contoh Request
 ```bash
@@ -990,6 +1092,73 @@ Content-Type: application/json
 | `409` | Transisi tidak diizinkan dari status saat ini | `Perubahan status tidak diizinkan dari status saat ini.` |
 | `415` | `Content-Type` bukan JSON | `Content-Type harus application/json` |
 | `422` | Field `status` kosong atau nilainya tidak valid | `Nilai status tidak valid.` |
+
+---
+
+### 6.4 Daftar Histori Pesanan dengan Pagination
+
+**URL:** `GET /public/api/kasir/pemesanan.php?action=list`
+
+**Deskripsi:** Mengambil daftar pesanan berdasarkan tanggal,
+status, dan pencarian dengan pagination di PostgreSQL.
+
+**Autentikasi:** Session login kasir atau admin.
+
+#### Parameter Query
+
+| Parameter | Default | Keterangan |
+|-----------|---------|------------|
+| `tanggal` | Hari ini | YYYY-MM-DD atau `semua` |
+| `status` | `semua` | semua, menunggu, diproses, siap, selesai, batal |
+| `q` | Kosong | Pencarian nomor pesanan, meja, pelanggan, atau menu (maks. 100 karakter) |
+| `hal` | 1 | Nomor halaman |
+| `per` | 10 | Jumlah data per halaman (1-100) |
+
+#### Contoh Request
+
+```http
+GET /public/api/kasir/pemesanan.php?action=list&tanggal=2026-12-08
+GET /public/api/kasir/pemesanan.php?action=list&tanggal=semua&hal=2&per=10
+```
+
+#### Struktur Respons (200 OK)
+
+| Field dalam `data` | Keterangan |
+|-------------------|------------|
+| `tanggal` | Tanggal terpilih |
+| `status` | Status terpilih |
+| `q` | Kata pencarian |
+| `hal` | Halaman aktif |
+| `per` | Jumlah data per halaman |
+| `tabCounts` | Jumlah pesanan setiap status |
+| `paginasi` | items, total, halaman, per_halaman, total_halaman, dari, sampai |
+
+#### Ketentuan
+
+- Filter tanggal berdasarkan `waktu_pemesanan` dalam WIB.
+- Tanggal masa depan tidak diperbolehkan.
+- Status `dibayar` digabungkan ke tab `diproses`.
+- Hitungan tab berdasarkan tanggal tanpa filter pencarian.
+- Pagination tidak dibatasi pada 100 pesanan terbaru.
+- Data kosong tetap mengembalikan HTTP 200.
+- Endpoint lama tetap kompatibel.
+
+#### Respons Error
+
+| HTTP Status | Keterangan |
+|-------------|------------|
+| 400 | Parameter tidak valid |
+| 401 | Belum login |
+| 403 | Role tidak diizinkan |
+| 405 | Method atau action tidak sesuai |
+| 422 | Status tidak valid |
+| 500 | Kesalahan internal server |
+
+#### Pengujian
+
+Automated test: `tests/filter_tanggal_pesanan_test.php`.
+
+Hasil pengujian lokal: 72 lulus, 0 gagal.
 ---
 
 ## 7. Endpoint Admin Pengguna
