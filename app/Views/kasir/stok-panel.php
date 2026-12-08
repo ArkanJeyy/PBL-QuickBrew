@@ -74,16 +74,13 @@
     </div>
 </section>
 
-<section id="stok-opname" data-stok-panel="stok-opname" data-stok-api-opname="<?= e(BASE_URL . '/api/kasir/opname.php') ?>" aria-labelledby="opname-heading" hidden>
+<section id="stok-opname" data-stok-panel="stok-opname" aria-labelledby="opname-heading" hidden>
     <div class="stok-section-header">
         <div>
             <h2 id="opname-heading">Form Stok Opname</h2>
-            <p data-stok-opname-jam></p>
+            <p>Opname dilakukan setelah tutup pesanan pukul 21.30 WIB.</p>
         </div>
-        <div class="stok-aksi-bahan">
-            <button type="button" class="stok-button" data-stok-opname-muat>Muat Ulang</button>
-            <button type="button" class="stok-button stok-button--primary" data-stok-mulai disabled>Mulai Opname</button>
-        </div>
+        <button type="button" class="stok-button stok-button--primary" data-stok-mulai>Mulai Opname</button>
     </div>
     <p class="stok-feedback" role="status" data-stok-opname-pesan></p>
     <div data-stok-editor hidden>
@@ -93,10 +90,10 @@
         </div>
         <label class="stok-field">
             Catatan sesi (opsional)
-            <input type="text" maxlength="1000" data-stok-catatan>
+            <input type="text" maxlength="255" data-stok-catatan>
         </label>
         <div class="stok-opname-toolbar">
-            <label class="stok-opname-filter">
+            <label class="stok-opname-filter" data-stok-opname-filter-wrap>
                 <input type="checkbox" data-stok-opname-filter>
                 Belum Diisi
             </label>
@@ -111,19 +108,18 @@
                 <tbody data-stok-opname-item></tbody>
             </table>
         </div>
-        <div class="stok-actions stok-opname-actions">
-            <button type="button" class="stok-button" data-stok-open="stok-batal-opname" aria-haspopup="dialog">Batalkan Draft</button>
+        <div class="stok-actions stok-opname-actions" data-stok-opname-aksi>
             <button type="button" class="stok-button" data-stok-simpan>Simpan Draft</button>
-            <button type="button" class="stok-button stok-button--primary" data-stok-open="stok-konfirmasi" aria-haspopup="dialog" disabled>Selesaikan Opname</button>
+            <button type="button" class="stok-button stok-button--primary" data-stok-open="stok-konfirmasi" disabled>Selesaikan Opname</button>
         </div>
     </div>
     <section class="stok-riwayat-opname" aria-labelledby="riwayat-opname-heading">
         <div class="stok-section-header"><h3 id="riwayat-opname-heading">Riwayat Sesi Opname</h3></div>
-        <p class="stok-opname-kosong" data-stok-riwayat-kosong hidden>Belum ada sesi opname yang selesai atau dibatalkan.</p>
-        <div class="stok-table-wrap" tabindex="0" role="region" aria-label="Daftar sesi opname" data-stok-riwayat-tabel hidden>
+        <p class="stok-opname-kosong" data-stok-riwayat-kosong>Belum ada sesi opname yang selesai.</p>
+        <div class="stok-table-wrap" tabindex="0" role="region" aria-label="Daftar sesi opname yang selesai" data-stok-riwayat-tabel hidden>
             <table class="stok-table stok-riwayat-table" aria-labelledby="riwayat-opname-heading">
                 <thead>
-                    <tr><th scope="col">Mulai (WIB)</th><th scope="col">Selesai (WIB)</th><th scope="col">Status</th><th scope="col">Bahan</th><th scope="col">Ada Selisih</th><th scope="col">Aksi</th></tr>
+                    <tr><th scope="col">Mulai (WIB)</th><th scope="col">Selesai (WIB)</th><th scope="col">Bahan</th><th scope="col">Ada Selisih</th><th scope="col">Aksi</th></tr>
                 </thead>
                 <tbody data-stok-riwayat-opname></tbody>
             </table>
@@ -173,21 +169,10 @@
 <dialog class="stok-dialog" id="stok-konfirmasi" aria-labelledby="stok-konfirmasi-judul">
     <form method="dialog">
         <h2 id="stok-konfirmasi-judul">Selesaikan stok opname?</h2>
-        <p>Stok bahan baku akan disesuaikan dengan hasil hitung fisik. Sesi yang selesai tidak bisa diedit kembali.</p>
+        <p>Stok bahan pada simulasi akan disesuaikan dengan hasil hitung fisik.</p>
         <div class="stok-actions">
             <button type="submit" class="stok-button" value="batal" autofocus>Batal</button>
             <button type="submit" class="stok-button stok-button--primary" value="selesai">Selesaikan Opname</button>
-        </div>
-    </form>
-</dialog>
-
-<dialog class="stok-dialog" id="stok-batal-opname" aria-labelledby="stok-batal-opname-judul">
-    <form method="dialog">
-        <h2 id="stok-batal-opname-judul">Batalkan draft opname?</h2>
-        <p>Sesi akan masuk ke riwayat dengan status Dibatalkan. Stok bahan baku tetap seperti semula.</p>
-        <div class="stok-actions">
-            <button type="submit" class="stok-button" value="kembali" autofocus>Kembali</button>
-            <button type="submit" class="stok-button stok-button--primary" value="batal">Batalkan Draft</button>
         </div>
     </form>
 </dialog>
@@ -197,7 +182,6 @@
         <h2 id="stok-detail-opname-heading">Detail Stok Opname</h2>
         <button type="button" class="stok-button" data-stok-close autofocus>Tutup</button>
     </div>
-    <p data-stok-detail-status></p>
     <p data-stok-detail-waktu></p>
     <p class="stok-detail-catatan" data-stok-detail-catatan></p>
     <div class="stok-table-wrap" tabindex="0" role="region" aria-label="Rincian hasil hitung fisik">
