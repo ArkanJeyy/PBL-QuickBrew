@@ -1140,3 +1140,2300 @@ curl -X DELETE "http://localhost:8000/public/api/admin/pengguna.php?action=delet
 | `409` | Username sudah digunakan |
 | `422` | Validasi input gagal |
 | `500` | Kesalahan server |
+---
+
+## 8. Endpoint Admin Laporan Penjualan
+
+**Base URL endpoint:** `http://localhost:8000/public/api/admin/laporan.php`
+
+### Autentikasi
+
+Endpoint ini wajib menggunakan sesi login dengan role `admin`.
+
+1. Login melalui endpoint autentikasi (bagian 4.1).
+2. Kirim cookie sesi `PHPSESSID` pada request berikutnya.
+3. Untuk frontend yang menggunakan `fetch`, gunakan `credentials: 'same-origin'`.
+
+Akses tanpa login ditolak dengan HTTP `401`, sedangkan akses menggunakan role selain admin ditolak dengan HTTP `403`.
+
+### URL
+
+`GET /admin/laporan.php`
+
+### Deskripsi
+
+Mengambil laporan penjualan berdasarkan periode tanggal tertentu untuk kebutuhan dashboard admin. Endpoint bersifat read-only dan menggunakan `LaporanModel` untuk pengolahan data.
+
+Laporan hanya menghitung transaksi dengan `status_pembayaran = 'paid'` berdasarkan `waktu_pembayaran`, bukan waktu pembuatan pesanan.
+
+### Parameter Query
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+|-----------|------|-------|---------|------------|
+| `action` | string | Tidak | `dashboard` | Jenis laporan yang ingin diambil |
+| `dari` | string | Ya | - | Tanggal awal dengan format `YYYY-MM-DD` |
+| `sampai` | string | Ya | - | Tanggal akhir dengan format `YYYY-MM-DD` |
+| `limit` | integer | Tidak | `10` | Jumlah maksimal menu terlaris (1–100) |
+| `kategori_id` | integer | Tidak | - | Filter menu berdasarkan ID kategori positif |
+
+### Daftar Action
+
+| Action | Deskripsi |
+|--------|-----------|
+| `ringkasan` | Ringkasan pendapatan, transaksi, item terjual, dan rata-rata nilai transaksi |
+| `harian` | Rekap penjualan setiap tanggal dalam periode |
+| `menu_terlaris` | Peringkat menu berdasarkan jumlah terjual dan pendapatan |
+| `per_jam` | Rekap transaksi dan pendapatan berdasarkan jam pembayaran |
+| `per_metode` | Rekap penjualan berdasarkan metode pembayaran |
+| `per_kategori` | Rekap penjualan berdasarkan kategori menu |
+| `dashboard` | Menggabungkan seluruh enam jenis laporan |
+
+### Ketentuan Laporan
+
+- Format tanggal wajib `YYYY-MM-DD` dan harus merupakan tanggal kalender yang valid.
+- Tanggal awal tidak boleh melebihi tanggal akhir.
+- Rentang periode maksimal 366 hari, termasuk tanggal awal dan akhir.
+- Perhitungan tanggal dan jam menggunakan zona waktu WIB.
+- Parameter `limit` dan `kategori_id` hanya berlaku pada action `menu_terlaris` dan bagian menu terlaris pada action `dashboard`.
+- Seluruh nilai nominal menggunakan satuan rupiah.
+- Total pendapatan menggunakan `pembayaran.total_bayar`, termasuk pajak 10%.
+- Pendapatan menu dan kategori menggunakan subtotal item sebelum pajak.
+- Pendapatan tidak sama dengan laba atau keuntungan bersih.
+
+---
+
+### 8.1 Ringkasan Penjualan
+
+#### URL
+
+`GET /admin/laporan.php?action=ringkasan&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan ringkasan penjualan pada periode yang dipilih beserta perbandingan terhadap periode sebelumnya dengan durasi yang sama.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=ringkasan&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Respons Berhasil (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": {
+    "periode": {
+      "dari": "2026-12-01",
+      "sampai": "2026-12-05",
+      "jumlah_hari": 5
+    },
+    "total_pendapatan": 88000,
+    "jumlah_transaksi": 1,
+    "item_terjual": 3,
+    "rata_rata_nilai": 88000,
+    "periode_sebelumnya": {
+      "dari": "2026-11-26",
+      "sampai": "2026-11-30",
+      "total_pendapatan": 193600,
+      "jumlah_transaksi": 4,
+      "item_terjual": 7,
+      "rata_rata_nilai": 48400
+    },
+    "perbandingan": {
+      "total_pendapatan": {
+        "selisih": -105600,
+        "persen": -54.5
+      },
+      "jumlah_transaksi": {
+        "selisih": -3,
+        "persen": -75
+      },
+      "item_terjual": {
+        "selisih": -4,
+        "persen": -57.1
+      },
+      "rata_rata_nilai": {
+        "selisih": 39600,
+        "persen": 81.8
+      }
+    }
+  }
+}
+```
+
+#### Keterangan Field
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `periode` | object | Informasi rentang tanggal laporan |
+| `total_pendapatan` | integer | Total pembayaran lunas termasuk pajak |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `rata_rata_nilai` | number | Rata-rata nilai per transaksi |
+| `periode_sebelumnya` | object | Ringkasan periode pembanding |
+| `perbandingan` | object | Selisih dan persentase perubahan setiap indikator |
+
+> Jika nilai periode sebelumnya dan periode sekarang sama-sama nol, persentase bernilai `0`. Jika nilai sebelumnya nol tetapi nilai sekarang positif, persentase bernilai `null`.
+
+---
+
+### 8.2 Penjualan Harian
+
+#### URL
+
+`GET /admin/laporan.php?action=harian&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap penjualan untuk setiap tanggal dalam periode. Tanggal tanpa transaksi tetap ditampilkan dengan nilai nol.
+
+Cocok untuk grafik tren penjualan harian.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=harian&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+`data` berupa array objek dengan field berikut:
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `tanggal` | string | Tanggal penjualan (`YYYY-MM-DD`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+
+#### Contoh Respons
+
+Contoh ilustrasi periode satu hari:
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "tanggal": "2026-12-01",
+      "jumlah_transaksi": 1,
+      "item_terjual": 3,
+      "total_pendapatan": 88000
+    }
+  ]
+}
+```
+
+---
+
+### 8.3 Menu Terlaris
+
+#### URL
+
+`GET /admin/laporan.php?action=menu_terlaris&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan peringkat menu berdasarkan jumlah item terjual, kemudian berdasarkan pendapatan menu.
+
+Menu dengan jumlah terjual dan pendapatan yang sama dapat memiliki peringkat yang sama.
+
+#### Parameter Tambahan
+
+| Parameter | Tipe | Default | Keterangan |
+|-----------|------|---------|------------|
+| `limit` | integer | `10` | Maksimal jumlah menu (1–100) |
+| `kategori_id` | integer | - | Filter berdasarkan ID kategori |
+
+#### Contoh Request
+
+```bash
+# Top 5 menu terlaris
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=menu_terlaris&dari=2026-12-01&sampai=2026-12-05&limit=5" \
+  -b "PHPSESSID=<session_id_admin>"
+
+# Top 5 menu terlaris pada kategori ID 1
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=menu_terlaris&dari=2026-12-01&sampai=2026-12-05&limit=5&kategori_id=1" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+`data` berupa array objek dengan field berikut:
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `menu_id` | integer | ID menu |
+| `nama_menu` | string | Nama menu |
+| `kategori` | string | Nama kategori |
+| `total_terjual` | integer | Total kuantitas menu terjual |
+| `pendapatan_menu` | integer | Total subtotal menu sebelum pajak |
+| `peringkat` | integer | Peringkat menu |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "menu_id": 1,
+      "nama_menu": "Americano",
+      "kategori": "Minuman",
+      "total_terjual": 3,
+      "pendapatan_menu": 60000,
+      "peringkat": 1
+    }
+  ]
+}
+```
+
+> Jika tidak terdapat penjualan yang sesuai dengan filter, `data` berupa array kosong.
+
+---
+
+### 8.4 Penjualan Per Jam
+
+#### URL
+
+`GET /admin/laporan.php?action=per_jam&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap transaksi berdasarkan jam pembayaran selama periode yang dipilih.
+
+Selalu menghasilkan 24 baris, mulai pukul 00:00 sampai 23:00, termasuk jam tanpa transaksi.
+
+Cocok untuk mengetahui jam ramai penjualan.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_jam&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `jam` | integer | Jam pembayaran (0–23) |
+| `label` | string | Label jam (`HH:00`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+
+Contoh satu objek dalam array `data`:
+
+```json
+{
+  "jam": 10,
+  "label": "10:00",
+  "jumlah_transaksi": 1,
+  "total_pendapatan": 88000
+}
+```
+
+---
+
+### 8.5 Penjualan Per Metode Pembayaran
+
+#### URL
+
+`GET /admin/laporan.php?action=per_metode&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap transaksi berdasarkan metode pembayaran, seperti tunai dan QRIS, beserta persentase kontribusinya.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_metode&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `metode` | string | Metode pembayaran (`tunai` atau `qris`) |
+| `jumlah_transaksi` | integer | Jumlah transaksi lunas |
+| `total_pendapatan` | integer | Total pembayaran lunas |
+| `persen_transaksi` | number | Persentase jumlah transaksi |
+| `persen_pendapatan` | number | Persentase pendapatan |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Laporan penjualan berhasil diambil.",
+  "data": [
+    {
+      "metode": "tunai",
+      "jumlah_transaksi": 1,
+      "total_pendapatan": 88000,
+      "persen_transaksi": 100,
+      "persen_pendapatan": 100
+    }
+  ]
+}
+```
+
+> Metode tanpa transaksi lunas tidak ditampilkan. Jika tidak ada transaksi lunas, `data` berupa array kosong.
+
+---
+
+### 8.6 Penjualan Per Kategori
+
+#### URL
+
+`GET /admin/laporan.php?action=per_kategori&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan rekap penjualan berdasarkan kategori menu. Seluruh kategori tetap ditampilkan, termasuk kategori tanpa penjualan.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=per_kategori&dari=2026-12-01&sampai=2026-12-05" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `kategori_id` | integer | ID kategori |
+| `kategori` | string | Nama kategori |
+| `item_terjual` | integer | Total kuantitas item terjual |
+| `pendapatan_menu` | integer | Total subtotal item sebelum pajak |
+| `persen_pendapatan` | number | Persentase pendapatan kategori terhadap total subtotal item |
+
+Contoh satu objek dalam array `data`:
+
+```json
+{
+  "kategori_id": 1,
+  "kategori": "Minuman",
+  "item_terjual": 3,
+  "pendapatan_menu": 80000,
+  "persen_pendapatan": 100
+}
+```
+
+---
+
+### 8.7 Dashboard Laporan
+
+#### URL
+
+`GET /admin/laporan.php?action=dashboard&dari={tanggal}&sampai={tanggal}`
+
+#### Deskripsi
+
+Mengembalikan seluruh jenis laporan penjualan dalam satu request. Direkomendasikan untuk pemuatan awal halaman dashboard laporan admin.
+
+Action `dashboard` digunakan secara otomatis jika parameter `action` tidak dikirim.
+
+#### Contoh Request
+
+```bash
+curl -X GET "http://localhost:8000/public/api/admin/laporan.php?action=dashboard&dari=2026-12-01&sampai=2026-12-05&limit=5" \
+  -b "PHPSESSID=<session_id_admin>"
+```
+
+#### Struktur Data Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.ringkasan` | object | Ringkasan penjualan (bagian 8.1) |
+| `data.harian` | array | Penjualan harian (bagian 8.2) |
+| `data.menu_terlaris` | array | Menu terlaris (bagian 8.3) |
+| `data.per_jam` | array | Penjualan per jam (bagian 8.4) |
+| `data.per_metode` | array | Penjualan per metode (bagian 8.5) |
+| `data.per_kategori` | array | Penjualan per kategori (bagian 8.6) |
+
+#### Contoh Integrasi Frontend
+
+```javascript
+async function ambilLaporan(dari, sampai) {
+    const params = new URLSearchParams({
+        action: 'dashboard',
+        dari: dari,
+        sampai: sampai,
+        limit: '5'
+    });
+
+    const response = await fetch(
+        `/public/api/admin/laporan.php?${params}`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+```
+
+---
+
+### 8.8 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Parameter tanggal kosong, format salah, tanggal tidak valid, rentang tanggal terbalik, rentang melebihi 366 hari, action tidak valid, limit tidak valid, atau kategori ID tidak valid |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role pengguna bukan admin |
+| `405` | HTTP method selain GET |
+| `500` | Kesalahan internal server |
+
+#### Contoh Respons Error (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Parameter dari dan sampai wajib diisi.",
+  "data": null
+}
+```
+
+#### Contoh Respons Error (405 Method Not Allowed)
+
+```json
+{
+  "success": false,
+  "message": "Method tidak diizinkan, gunakan GET.",
+  "data": null
+}
+```
+
+> Periode tanpa transaksi bukan merupakan error. Endpoint tetap mengembalikan HTTP `200` dengan nilai nol atau array kosong sesuai jenis laporan.
+
+---
+
+### 8.9 Pengujian API Laporan
+
+Automated test tersedia pada:
+
+- `tests/laporan_api_test.php`
+- `tests/laporan_model_test.php`
+
+Pengujian mencakup autentikasi, otorisasi role, action laporan, konsistensi respons, validasi parameter, HTTP method, dan filter laporan.
+
+Jalankan pengujian menggunakan database khusus `quickbrew_test`.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/laporan_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME
+```
+
+Dokumentasi teknis pengolahan data laporan tersedia pada [LAPORAN_MODEL.md](LAPORAN_MODEL.md).
+
+---
+
+## 9. Endpoint Bahan Baku dan Restok (Kasir & Admin)
+
+### Autentikasi
+
+Endpoint hanya dapat diakses oleh staf dengan role `kasir` atau `admin`
+yang memiliki session login aktif.
+
+Request POST dan PATCH wajib menyertakan header:
+
+- `Content-Type: application/json`
+- `X-CSRF-Token: <token_csrf>`
+
+Token CSRF diperoleh melalui action `dashboard` dan harus digunakan
+dengan session login yang sama.
+
+### URL
+
+`/kasir/bahan.php`
+
+Contoh base URL lokal:
+
+`http://localhost:8000/public/api/kasir/bahan.php`
+
+### Deskripsi
+
+Endpoint untuk mengelola master bahan baku, memantau ketersediaan stok,
+melakukan restok, dan melihat riwayat mutasi stok.
+
+### Daftar Action
+
+| Method | Action | Keterangan |
+|--------|--------|------------|
+| GET | `dashboard` | Mengambil seluruh data dashboard |
+| GET | `list` | Mengambil daftar bahan baku |
+| GET | `show` | Mengambil detail bahan baku |
+| GET | `ringkasan` | Mengambil ringkasan status stok |
+| GET | `mutasi` | Mengambil riwayat mutasi stok |
+| POST | `create` | Menambahkan bahan baku |
+| PATCH | `update` | Memperbarui metadata bahan baku |
+| POST | `restok` | Menambahkan stok bahan baku |
+
+Action default:
+
+- GET: `dashboard`
+- POST: `create`
+- PATCH: `update`
+
+### Ketentuan Batas Restok Harian
+
+Batas restok berlaku untuk setiap bahan baku berdasarkan satuannya.
+
+| Satuan | Batas Restok per Hari |
+|--------|----------------------|
+| `gram` | 5000 |
+| `ml` | 5000 |
+| `pcs` | 200 |
+| `loyang` | 10 |
+
+Ketentuan:
+
+- Kuota dihitung berdasarkan akumulasi mutasi stok masuk pada hari berjalan.
+- Perhitungan tanggal menggunakan zona waktu Asia/Jakarta (WIB).
+- Stok awal bahan baku baru termasuk dalam kuota restok harian.
+- Kuota kembali penuh pada pergantian tanggal.
+- Sisa kuota tidak diakumulasikan ke hari berikutnya.
+- Batas restok harian bukan batas maksimum penyimpanan stok.
+- Pengurangan stok akibat penjualan tidak mengembalikan kuota restok.
+- Mutasi opname dan koreksi tidak dihitung sebagai restok.
+- Satuan bahan baku yang sudah terdaftar tidak dapat diubah.
+- Stok tidak dapat diubah langsung melalui action update.
+- Restok yang melebihi sisa kuota ditolak dengan HTTP 400.
+- Perubahan stok dan pencatatan mutasi dilakukan dalam satu transaksi.
+- Penguncian baris bahan baku menggunakan SELECT FOR UPDATE.
+
+### Struktur Data Bahan Baku
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `id` | integer | ID bahan baku |
+| `nama_bahan` | string | Nama bahan baku |
+| `satuan` | string | gram, ml, pcs, atau loyang |
+| `stok` | number | Stok saat ini |
+| `stok_minimum` | number | Batas minimum stok |
+| `aktif` | boolean | Status aktif bahan baku |
+| `status` | string | tersedia, menipis, atau habis |
+| `diperbarui_pada` | string | Waktu pembaruan terakhir |
+| `batas_restok_harian` | number | Batas restok berdasarkan satuan |
+| `restok_hari_ini` | number | Total stok masuk hari ini |
+| `sisa_restok_harian` | number | Sisa kuota restok hari ini |
+
+Ketentuan status stok:
+
+- `tersedia`: bahan aktif dan stok lebih besar dari stok minimum.
+- `menipis`: bahan aktif, stok lebih besar dari nol, dan stok kurang
+  dari atau sama dengan stok minimum.
+- `habis`: stok nol atau bahan tidak aktif.
+
+---
+
+### 9.1 Dashboard Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=dashboard`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `hanya_aktif` | boolean | Tidak | Filter daftar bahan aktif, default false |
+| `limit` | integer | Tidak | Jumlah mutasi terbaru, 1-200, default 50 |
+
+Parameter hanya_aktif menerima nilai true, false, 1, atau 0.
+
+Filter hanya_aktif hanya memengaruhi daftar bahan baku,
+bukan ringkasan dan riwayat mutasi.
+
+#### Struktur Respons (200 OK)
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `data.bahan_baku` | array | Daftar bahan baku |
+| `data.ringkasan` | object | Ringkasan status stok |
+| `data.mutasi` | array | Riwayat mutasi terbaru |
+| `data.csrf_token` | string | Token CSRF untuk POST dan PATCH |
+
+#### Contoh Respons
+
+```json
+{
+  "success": true,
+  "message": "Dashboard bahan baku berhasil diambil.",
+  "data": {
+    "bahan_baku": [
+      {
+        "id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "stok_minimum": 200,
+        "aktif": true,
+        "status": "tersedia",
+        "diperbarui_pada": "2026-12-05 10:00:00",
+        "batas_restok_harian": 5000,
+        "restok_hari_ini": 0,
+        "sisa_restok_harian": 5000
+      }
+    ],
+    "ringkasan": {
+      "total": 1,
+      "tersedia": 1,
+      "menipis": 0,
+      "habis": 0
+    },
+    "mutasi": [],
+    "csrf_token": "<token_csrf>"
+  }
+}
+```
+
+Contoh di atas menggunakan data ilustrasi.
+
+---
+
+### 9.2 Daftar Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=list`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `hanya_aktif` | boolean | Tidak | Filter bahan aktif, default false |
+
+#### Contoh Request
+
+```text
+GET /kasir/bahan.php?action=list&hanya_aktif=true
+```
+
+#### Respons Berhasil (200 OK)
+
+Field `data` berisi array bahan baku yang diurutkan berdasarkan nama.
+
+---
+
+### 9.3 Detail Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=show&id={id}`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `id` | integer | Ya | ID bahan baku |
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail bahan baku berhasil diambil.",
+  "data": {
+    "id": 1,
+    "nama_bahan": "Espresso Beans",
+    "satuan": "gram",
+    "stok": 3000,
+    "stok_minimum": 200,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 10:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 0,
+    "sisa_restok_harian": 5000
+  }
+}
+```
+
+Jika bahan baku tidak ditemukan, endpoint mengembalikan HTTP 404.
+
+---
+
+### 9.4 Ringkasan Bahan Baku
+
+#### URL
+
+`GET /kasir/bahan.php?action=ringkasan`
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Ringkasan bahan baku berhasil diambil.",
+  "data": {
+    "total": 27,
+    "tersedia": 25,
+    "menipis": 1,
+    "habis": 1
+  }
+}
+```
+
+Ringkasan mencakup seluruh bahan baku, termasuk bahan tidak aktif.
+
+---
+
+### 9.5 Riwayat Mutasi Stok
+
+#### URL
+
+`GET /kasir/bahan.php?action=mutasi`
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Keterangan |
+|-----------|------|-------|------------|
+| `id` | integer | Tidak | Filter ID bahan baku |
+| `limit` | integer | Tidak | Jumlah data, 1-200, default 50 |
+
+#### Contoh Request
+
+```text
+GET /kasir/bahan.php?action=mutasi&id=1&limit=10
+```
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Riwayat mutasi berhasil diambil.",
+  "data": [
+    {
+      "id": 1,
+      "bahan_baku_id": 1,
+      "nama_bahan": "Espresso Beans",
+      "satuan": "gram",
+      "jenis": "masuk",
+      "perubahan": 1000,
+      "stok_sebelum": 3000,
+      "stok_sesudah": 4000,
+      "pemesanan_id": null,
+      "stok_opname_id": null,
+      "pengguna_id": 1,
+      "nama_pengguna": "Admin",
+      "catatan": "Restok bahan masuk",
+      "waktu": "2026-12-05 10:00:00"
+    }
+  ]
+}
+```
+
+Jenis mutasi:
+
+- `masuk`
+- `keluar_penjualan`
+- `opname`
+- `koreksi`
+- `rusak`
+
+Riwayat diurutkan dari mutasi terbaru.
+
+---
+
+### 9.6 Tambah Bahan Baku
+
+#### URL
+
+`POST /kasir/bahan.php?action=create`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `nama_bahan` | string | Ya | Nama unik, maksimal 120 karakter |
+| `satuan` | string | Ya | gram, ml, pcs, atau loyang |
+| `stok` | number | Tidak | Stok awal, default 0 |
+| `stok_minimum` | number | Tidak | Batas minimum, default 0 |
+| `aktif` | boolean | Tidak | Status aktif, default true |
+
+Stok awal dan stok minimum tidak boleh negatif.
+Nilai stok maksimal memiliki dua angka desimal.
+
+#### Contoh Request Body
+
+```json
+{
+  "nama_bahan": "Bubuk Cokelat",
+  "satuan": "gram",
+  "stok": 1000,
+  "stok_minimum": 200,
+  "aktif": true
+}
+```
+
+#### Contoh Respons (201 Created)
+
+```json
+{
+  "success": true,
+  "message": "Bahan baku berhasil ditambahkan.",
+  "data": {
+    "id": 28,
+    "nama_bahan": "Bubuk Cokelat",
+    "satuan": "gram",
+    "stok": 1000,
+    "stok_minimum": 200,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 10:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 1000,
+    "sisa_restok_harian": 4000
+  }
+}
+```
+
+Stok awal positif dicatat sebagai mutasi masuk.
+Nama bahan baku duplikat ditolak dengan HTTP 409.
+
+---
+
+### 9.7 Perbarui Metadata Bahan Baku
+
+#### URL
+
+`PATCH /kasir/bahan.php?action=update&id={id}`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `nama_bahan` | string | Tidak | Nama unik, maksimal 120 karakter |
+| `stok_minimum` | number | Tidak | Batas minimum stok |
+| `aktif` | boolean | Tidak | Status aktif bahan baku |
+
+Minimal satu field metadata harus dikirimkan.
+
+Field satuan dapat dikirimkan jika nilainya sama dengan satuan
+yang sudah tersimpan. Perubahan satuan tidak diizinkan.
+
+Field stok tidak boleh dikirimkan melalui action update.
+
+#### Contoh Request Body
+
+```json
+{
+  "nama_bahan": "Bubuk Cokelat Premium",
+  "stok_minimum": 300
+}
+```
+
+#### Respons Berhasil (200 OK)
+
+Field `data` berisi objek bahan baku terbaru.
+
+Pesan respons:
+
+`Bahan baku berhasil diperbarui.`
+
+---
+
+### 9.8 Restok Bahan Baku
+
+#### URL
+
+`POST /kasir/bahan.php?action=restok&id={id}`
+
+#### Request Body
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `jumlah_tambah` | number | Ya | Lebih besar dari nol, maksimal dua desimal |
+| `catatan` | string | Tidak | Maksimal 255 karakter, boleh null |
+
+#### Contoh Request Body
+
+```json
+{
+  "jumlah_tambah": 2500,
+  "catatan": "Restok bahan dari supplier"
+}
+```
+
+#### Contoh Respons (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Restok bahan baku berhasil.",
+  "data": {
+    "id": 28,
+    "nama_bahan": "Bubuk Cokelat Premium",
+    "satuan": "gram",
+    "stok": 3500,
+    "stok_minimum": 300,
+    "aktif": true,
+    "status": "tersedia",
+    "diperbarui_pada": "2026-12-05 11:00:00",
+    "batas_restok_harian": 5000,
+    "restok_hari_ini": 3500,
+    "sisa_restok_harian": 1500
+  }
+}
+```
+
+#### Contoh Restok Melebihi Kuota (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Restok melebihi batas harian. Batas: 5000.00 gram, restok hari ini: 3500.00 gram, sisa kuota: 1500.00 gram.",
+  "data": null
+}
+```
+
+Request restok yang ditolak karena kuota tidak mencukupi
+tidak mengubah stok dan tidak menghasilkan mutasi baru.
+
+Setiap request restok yang berhasil merupakan transaksi baru.
+Frontend tidak boleh mengirim ulang request secara otomatis
+tanpa memastikan hasil transaksi sebelumnya.
+
+---
+
+### 9.9 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Action, parameter, JSON, satuan, atau nilai input tidak valid; kuota restok tidak mencukupi |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role tidak diizinkan atau token CSRF tidak valid |
+| `404` | Bahan baku tidak ditemukan |
+| `405` | HTTP method tidak diizinkan atau method tidak sesuai dengan action perubahan data |
+| `409` | Nama bahan baku sudah digunakan |
+| `415` | Content-Type bukan application/json pada POST/PATCH |
+| `500` | Kesalahan internal server |
+
+#### Contoh Respons Error CSRF (403 Forbidden)
+
+```json
+{
+  "success": false,
+  "message": "Token CSRF tidak valid atau tidak tersedia.",
+  "data": null
+}
+```
+
+#### Contoh Respons Error Duplikat (409 Conflict)
+
+```json
+{
+  "success": false,
+  "message": "Nama bahan baku sudah digunakan.",
+  "data": null
+}
+```
+
+---
+
+### 9.10 Contoh Integrasi Frontend
+
+```javascript
+const bahanApi = '/public/api/kasir/bahan.php';
+
+let csrfToken = null;
+
+async function ambilDashboardBahan() {
+    const response = await fetch(
+        `${bahanApi}?action=dashboard`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    csrfToken = result.data.csrf_token;
+
+    return result.data;
+}
+
+async function requestBahan(action, method, body, id = null) {
+    if (!csrfToken) {
+        await ambilDashboardBahan();
+    }
+
+    const params = new URLSearchParams({ action });
+
+    if (id !== null) {
+        params.set('id', String(id));
+    }
+
+    const response = await fetch(
+        `${bahanApi}?${params}`,
+        {
+            method,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify(body)
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+// Tambah bahan baku.
+async function tambahBahan(data) {
+    return requestBahan('create', 'POST', data);
+}
+
+// Perbarui metadata bahan baku.
+async function updateBahan(id, data) {
+    return requestBahan('update', 'PATCH', data, id);
+}
+
+// Restok bahan baku.
+async function restokBahan(id, jumlah, catatan = null) {
+    return requestBahan(
+        'restok',
+        'POST',
+        {
+            jumlah_tambah: jumlah,
+            catatan
+        },
+        id
+    );
+}
+```
+
+Frontend disarankan menampilkan informasi:
+
+- Stok bahan baku saat ini.
+- Status ketersediaan bahan baku.
+- Batas restok harian.
+- Total restok hari ini.
+- Sisa kuota restok harian.
+- Pesan validasi dari backend.
+
+Jika sisa kuota nol, tombol restok dapat dinonaktifkan sampai
+kuota tersedia kembali.
+
+Informasi kuota perlu diperbarui setelah create atau restok.
+Validasi backend tetap menjadi sumber keputusan akhir karena
+kuota dapat berubah akibat transaksi staf lain.
+
+---
+
+### 9.11 Pengujian API Bahan Baku
+
+Automated test tersedia pada:
+
+- `tests/bahan_baku_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup:
+
+- Autentikasi dan otorisasi.
+- Validasi satuan bahan baku.
+- Pembuatan bahan baku dan stok awal.
+- Perubahan metadata.
+- Akumulasi batas restok harian.
+- Integritas riwayat mutasi.
+- Endpoint GET.
+- Validasi parameter dan HTTP method.
+- Validasi token CSRF.
+- Simulasi pergantian tanggal.
+
+Jalankan pengujian menggunakan database khusus quickbrew_test.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/bahan_baku_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME
+```
+
+Hasil pengujian lokal (5 Desember 2026):
+
+| Pengujian | Lulus | Gagal |
+|-----------|-------|-------|
+| API Bahan Baku | 65 | 0 |
+| Regression Testing | 389 | 0 |
+
+Regression testing mencakup 14 file pengujian dengan durasi
+69,97 detik pada PHP 8.2.12.
+
+Pengujian request POST dan PATCH dengan JSON valid juga dilakukan
+secara manual melalui Postman. Pengujian konkurensi dengan dua
+koneksi database terpisah belum tercakup.
+
+Dokumentasi teknis model bahan baku dan stok opname tersedia pada
+[STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
+---
+
+## 10. Endpoint Resep Menu dan Add-on (Kasir & Admin)
+
+### Autentikasi
+
+- Memerlukan session login staf yang valid.
+- Dapat diakses oleh role `kasir` dan `admin`.
+- Request PUT wajib menyertakan token CSRF melalui header
+  `X-CSRF-Token`.
+- Token CSRF dapat diperoleh melalui action `dashboard`.
+- Request PUT menggunakan Content-Type `application/json`.
+
+### URL
+
+```text
+/public/api/kasir/resep.php
+```
+
+### Deskripsi
+
+Endpoint ini digunakan untuk melihat dan mengelola komposisi
+bahan baku pada resep menu dan add-on.
+
+Resep menentukan kebutuhan bahan baku per porsi yang digunakan
+dalam perhitungan ketersediaan stok dan pemrosesan pesanan.
+
+### Daftar Action
+
+| Method | Action | Parameter Query | Deskripsi |
+|--------|--------|-----------------|-----------|
+| GET | `dashboard` | - | Dashboard resep lengkap |
+| GET | `list_menu` | - | Daftar seluruh resep menu |
+| GET | `show_menu` | `menu_id` | Detail resep satu menu |
+| GET | `list_addon` | - | Daftar seluruh resep add-on |
+| GET | `show_addon` | `addon_id` | Detail resep satu add-on |
+| PUT | `update_menu` | `menu_id` | Mengganti komposisi resep menu |
+| PUT | `update_addon` | `addon_id` | Mengganti komposisi resep add-on |
+
+Action default untuk GET adalah `dashboard`.
+
+Request PUT wajib menentukan action secara eksplisit.
+
+### Ketentuan Pengelolaan Resep
+
+1. Takaran resep menggunakan satuan dari master bahan baku.
+2. Resep menu menggunakan takaran standar per porsi.
+3. Ukuran S, M, dan L menggunakan resep dasar yang sama.
+4. Kebutuhan bahan add-on dihitung secara terpisah dari
+   resep dasar menu.
+5. Request PUT mengganti seluruh komposisi resep sebelumnya.
+6. Komposisi resep pada request PUT tidak boleh kosong.
+7. Bahan baku tidak boleh duplikat dalam satu resep.
+8. ID bahan baku harus berupa integer positif dan terdaftar
+   pada master bahan baku.
+9. Takaran harus berupa angka positif dengan maksimal
+   dua angka desimal.
+10. Batas teknis takaran adalah 99999999.99, sesuai tipe
+    data NUMERIC(10,2) pada database.
+11. Perubahan resep tidak langsung mengurangi stok bahan baku.
+12. Perubahan resep tidak menghasilkan mutasi stok.
+13. Bahan baku tidak aktif tetap dapat tercatat dalam resep,
+    tetapi memengaruhi ketersediaan menu atau add-on.
+14. Penyimpanan resep dilakukan secara transaksional.
+15. Penyimpanan resep menu menggunakan row-level lock.
+16. Penyimpanan resep add-on menggunakan transaction-level
+    advisory lock untuk add-on yang sama.
+
+Batas teknis takaran bukan batas operasional penggunaan bahan
+baku per porsi.
+
+### Struktur Data Resep Menu
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `menu_id` | integer | ID menu |
+| `nama_menu` | string | Nama menu |
+| `jumlah_bahan` | integer | Jumlah komponen bahan |
+| `memiliki_resep` | boolean | Status keberadaan resep |
+| `items` | array | Daftar komponen resep |
+
+### Struktur Data Resep Add-on
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `addon_id` | string | ID add-on |
+| `label` | string | Nama add-on |
+| `price` | integer | Harga add-on |
+| `tersedia` | boolean | Status ketersediaan add-on |
+| `jumlah_bahan` | integer | Jumlah komponen bahan |
+| `memiliki_resep` | boolean | Status keberadaan resep |
+| `items` | array | Daftar komponen resep |
+
+### Struktur Komponen Resep
+
+| Field | Tipe | Deskripsi |
+|-------|------|-----------|
+| `id` | integer | ID baris komponen resep |
+| `menu_id` | integer | ID menu, khusus resep menu |
+| `addon_id` | string | ID add-on, khusus resep add-on |
+| `label` | string | Nama add-on, khusus resep add-on |
+| `price` | integer | Harga add-on, khusus resep add-on |
+| `bahan_baku_id` | integer | ID bahan baku |
+| `nama_bahan` | string | Nama bahan baku |
+| `satuan` | string | Satuan bahan baku |
+| `stok` | number | Stok bahan baku saat ini |
+| `takaran` | number | Kebutuhan bahan per porsi |
+| `aktif` | boolean | Status aktif bahan baku |
+
+Seluruh ID, nama, stok, harga, dan takaran pada contoh respons
+berikut merupakan ilustrasi. Nilai aktual mengikuti database
+dan konfigurasi sistem.
+
+---
+
+### 10.1 Dashboard Resep
+
+Menampilkan seluruh resep menu, resep add-on, master bahan
+baku, dan token CSRF dalam satu request.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=dashboard
+```
+
+#### Response (200 OK)
+
+Contoh struktur respons yang disingkat:
+
+```json
+{
+  "success": true,
+  "message": "Dashboard resep berhasil diambil.",
+  "data": {
+    "resep_menu": [],
+    "resep_addon": [],
+    "bahan_baku": [],
+    "csrf_token": "<csrf_token>"
+  }
+}
+```
+
+Keterangan:
+
+- `resep_menu`: daftar menu beserta komposisi resep.
+- `resep_addon`: daftar add-on beserta komposisi resep.
+- `bahan_baku`: daftar master bahan baku.
+- `csrf_token`: token untuk request perubahan data.
+
+Struktur `bahan_baku` mengikuti struktur data pada endpoint
+bahan baku dan restok.
+
+Array pada contoh disingkat untuk memperlihatkan struktur
+respons dashboard.
+
+---
+
+### 10.2 Daftar Resep Menu
+
+Menampilkan seluruh menu, termasuk menu yang belum memiliki
+komposisi resep.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=list_menu
+```
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Daftar resep menu berhasil diambil.",
+  "data": [
+    {
+      "menu_id": 1,
+      "nama_menu": "Americano",
+      "jumlah_bahan": 1,
+      "memiliki_resep": true,
+      "items": [
+        {
+          "id": 1,
+          "menu_id": 1,
+          "bahan_baku_id": 1,
+          "nama_bahan": "Espresso Beans",
+          "satuan": "gram",
+          "stok": 3000,
+          "takaran": 18,
+          "aktif": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+Menu tanpa resep tetap ditampilkan dengan:
+
+- `jumlah_bahan`: 0
+- `memiliki_resep`: false
+- `items`: []
+
+---
+
+### 10.3 Detail Resep Menu
+
+Menampilkan komposisi resep berdasarkan ID menu.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=show_menu&menu_id=1
+```
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Deskripsi |
+|-----------|------|-------|-----------|
+| `menu_id` | integer | Ya | ID menu yang ingin ditampilkan |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail resep menu berhasil diambil.",
+  "data": {
+    "menu_id": 1,
+    "nama_menu": "Americano",
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 1,
+        "menu_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 18,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+Jika menu tidak ditemukan, API mengembalikan HTTP 404.
+
+---
+
+### 10.4 Daftar Resep Add-on
+
+Menampilkan seluruh add-on yang terdaftar pada konfigurasi
+sistem beserta komposisi dan status ketersediaannya.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=list_addon
+```
+
+#### Daftar ID Add-on
+
+| ID | Nama |
+|----|------|
+| `extra-shot` | Extra Shot |
+| `grass-jelly` | Grass Jelly |
+| `boba` | Boba |
+
+Daftar ID add-on mengikuti konfigurasi `customization_options()`.
+
+#### Response (200 OK)
+
+Contoh respons yang menampilkan satu add-on:
+
+```json
+{
+  "success": true,
+  "message": "Daftar resep add-on berhasil diambil.",
+  "data": [
+    {
+      "addon_id": "extra-shot",
+      "label": "Extra Shot",
+      "price": 5000,
+      "tersedia": true,
+      "jumlah_bahan": 1,
+      "memiliki_resep": true,
+      "items": [
+        {
+          "id": 1,
+          "addon_id": "extra-shot",
+          "label": "Extra Shot",
+          "price": 5000,
+          "bahan_baku_id": 1,
+          "nama_bahan": "Espresso Beans",
+          "satuan": "gram",
+          "stok": 3000,
+          "takaran": 9,
+          "aktif": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+Add-on dinyatakan tersedia apabila seluruh bahan pada
+resepnya aktif dan stok setiap bahan mencukupi kebutuhan
+satu porsi add-on.
+
+Add-on tanpa komposisi resep mengikuti perilaku model yang
+sudah ada, yaitu dianggap tersedia.
+
+---
+
+### 10.5 Detail Resep Add-on
+
+Menampilkan komposisi resep berdasarkan ID add-on.
+
+#### Request
+
+```http
+GET /public/api/kasir/resep.php?action=show_addon&addon_id=extra-shot
+```
+
+#### Parameter Query
+
+| Parameter | Tipe | Wajib | Deskripsi |
+|-----------|------|-------|-----------|
+| `addon_id` | string | Ya | ID add-on pada konfigurasi sistem |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Detail resep add-on berhasil diambil.",
+  "data": {
+    "addon_id": "extra-shot",
+    "label": "Extra Shot",
+    "price": 5000,
+    "tersedia": true,
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 1,
+        "addon_id": "extra-shot",
+        "label": "Extra Shot",
+        "price": 5000,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 9,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+Jika ID add-on tidak terdaftar pada konfigurasi sistem,
+API mengembalikan HTTP 400.
+
+---
+
+### 10.6 Perbarui Resep Menu
+
+Mengganti seluruh komposisi resep pada menu tertentu.
+
+#### Request
+
+```http
+PUT /public/api/kasir/resep.php?action=update_menu&menu_id=1
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: <csrf_token>
+```
+
+#### Request Body
+
+```json
+{
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "takaran": 20
+    }
+  ]
+}
+```
+
+#### Parameter Body
+
+| Field | Tipe | Wajib | Deskripsi |
+|-------|------|-------|-----------|
+| `items` | array | Ya | Seluruh komposisi resep baru |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan baku |
+| `items[].takaran` | number | Ya | Takaran bahan per porsi |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Resep menu berhasil diperbarui.",
+  "data": {
+    "menu_id": 1,
+    "nama_menu": "Americano",
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 101,
+        "menu_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 20,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+#### Ketentuan
+
+- Request harus menyertakan seluruh komposisi resep.
+- Komponen lama yang tidak disertakan akan dihapus.
+- ID baris komponen resep dapat berubah setelah penyimpanan.
+- Gunakan `bahan_baku_id` sebagai identitas bahan.
+- Penyimpanan tidak mengubah stok bahan baku.
+- Penyimpanan tidak mencatat mutasi stok.
+- Jika validasi gagal, komposisi sebelumnya tidak berubah.
+
+---
+
+### 10.7 Perbarui Resep Add-on
+
+Mengganti seluruh komposisi resep pada add-on tertentu.
+
+#### Request
+
+```http
+PUT /public/api/kasir/resep.php?action=update_addon&addon_id=extra-shot
+Content-Type: application/json
+Accept: application/json
+X-CSRF-Token: <csrf_token>
+```
+
+#### Request Body
+
+```json
+{
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "takaran": 10.5
+    }
+  ]
+}
+```
+
+#### Parameter Body
+
+| Field | Tipe | Wajib | Deskripsi |
+|-------|------|-------|-----------|
+| `items` | array | Ya | Seluruh komposisi resep add-on |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan baku |
+| `items[].takaran` | number | Ya | Takaran bahan per porsi add-on |
+
+#### Response (200 OK)
+
+```json
+{
+  "success": true,
+  "message": "Resep add-on berhasil diperbarui.",
+  "data": {
+    "addon_id": "extra-shot",
+    "label": "Extra Shot",
+    "price": 5000,
+    "tersedia": true,
+    "jumlah_bahan": 1,
+    "memiliki_resep": true,
+    "items": [
+      {
+        "id": 102,
+        "addon_id": "extra-shot",
+        "label": "Extra Shot",
+        "price": 5000,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok": 3000,
+        "takaran": 10.5,
+        "aktif": true
+      }
+    ]
+  }
+}
+```
+
+#### Ketentuan
+
+- ID add-on harus terdaftar pada konfigurasi sistem.
+- Request mengganti seluruh komposisi resep add-on.
+- Harga dan nama add-on tidak dapat diubah melalui endpoint ini.
+- Perubahan resep tidak langsung mengurangi stok.
+- Status ketersediaan dihitung berdasarkan komposisi terbaru.
+- Penyimpanan resep add-on yang sama diserialisasi menggunakan
+  transaction-level advisory lock PostgreSQL.
+
+---
+
+### 10.8 Respons Error dan Validasi
+
+| Kode | Kondisi |
+|------|---------|
+| `400` | Action, parameter, ID, JSON, atau takaran tidak valid |
+| `401` | Belum login atau sesi berakhir |
+| `403` | Role tidak diizinkan atau token CSRF tidak valid |
+| `404` | Menu tidak ditemukan |
+| `405` | HTTP method tidak diizinkan atau tidak sesuai action |
+| `409` | Konflik referensi data menu atau bahan baku |
+| `415` | Content-Type bukan application/json pada PUT |
+| `500` | Kesalahan internal server |
+
+#### Contoh Error Komposisi Kosong (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Items wajib berupa array dan minimal berisi satu bahan baku.",
+  "data": null
+}
+```
+
+#### Contoh Error Bahan Duplikat (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Bahan baku tidak boleh duplikat dalam satu resep.",
+  "data": null
+}
+```
+
+#### Contoh Error Takaran (400 Bad Request)
+
+```json
+{
+  "success": false,
+  "message": "Takaran bahan baku maksimal dua angka desimal.",
+  "data": null
+}
+```
+
+#### Contoh Error CSRF (403 Forbidden)
+
+```json
+{
+  "success": false,
+  "message": "Token CSRF tidak valid atau tidak tersedia.",
+  "data": null
+}
+```
+
+#### Contoh Error Menu Tidak Ditemukan (404 Not Found)
+
+```json
+{
+  "success": false,
+  "message": "Menu tidak ditemukan.",
+  "data": null
+}
+```
+
+---
+
+### 10.9 Contoh Integrasi Frontend
+
+```javascript
+const resepApi = '/public/api/kasir/resep.php';
+
+let csrfTokenResep = null;
+
+async function requestGetResep(action, params = {}) {
+    const query = new URLSearchParams({
+        action,
+        ...params
+    });
+
+    const response = await fetch(
+        `${resepApi}?${query}`,
+        {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json'
+            }
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+async function ambilDashboardResep() {
+    const data = await requestGetResep('dashboard');
+
+    csrfTokenResep = data.csrf_token;
+
+    return data;
+}
+
+async function ambilDaftarResepMenu() {
+    return requestGetResep('list_menu');
+}
+
+async function ambilDetailResepMenu(menuId) {
+    return requestGetResep('show_menu', {
+        menu_id: String(menuId)
+    });
+}
+
+async function ambilDaftarResepAddon() {
+    return requestGetResep('list_addon');
+}
+
+async function ambilDetailResepAddon(addonId) {
+    return requestGetResep('show_addon', {
+        addon_id: addonId
+    });
+}
+
+async function simpanResep(action, params, items) {
+    if (!csrfTokenResep) {
+        await ambilDashboardResep();
+    }
+
+    const query = new URLSearchParams({
+        action,
+        ...params
+    });
+
+    const response = await fetch(
+        `${resepApi}?${query}`,
+        {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfTokenResep
+            },
+            body: JSON.stringify({
+                items
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message);
+    }
+
+    return result.data;
+}
+
+async function updateResepMenu(menuId, items) {
+    return simpanResep(
+        'update_menu',
+        {
+            menu_id: String(menuId)
+        },
+        items
+    );
+}
+
+async function updateResepAddon(addonId, items) {
+    return simpanResep(
+        'update_addon',
+        {
+            addon_id: addonId
+        },
+        items
+    );
+}
+```
+
+#### Contoh Penggunaan
+
+```javascript
+// Mengambil dashboard.
+const dashboard = await ambilDashboardResep();
+
+// Mengambil detail resep menu.
+const resepMenu = await ambilDetailResepMenu(1);
+
+// Menyiapkan seluruh komposisi resep.
+const items = resepMenu.items.map(item => ({
+    bahan_baku_id: item.bahan_baku_id,
+    takaran: item.takaran
+}));
+
+// Mengubah takaran salah satu komponen.
+if (items.length > 0) {
+    items[0].takaran = 20;
+
+    // Menyimpan seluruh komposisi.
+    await updateResepMenu(1, items);
+}
+
+// Memperbarui tampilan dashboard.
+await ambilDashboardResep();
+```
+
+#### Rekomendasi Integrasi UI
+
+Frontend disarankan menyediakan:
+
+- Daftar menu dan add-on.
+- Indikator menu yang belum memiliki resep.
+- Daftar komposisi bahan baku.
+- Pilihan bahan baku dari master bahan.
+- Input takaran sesuai satuan bahan.
+- Informasi stok bahan saat ini.
+- Status ketersediaan add-on.
+- Tombol tambah dan hapus komponen resep.
+- Tombol simpan seluruh komposisi.
+- Pesan validasi dari backend.
+
+Frontend perlu mencegah pemilihan bahan yang sama lebih dari
+satu kali dan menolak penyimpanan komposisi kosong.
+
+Karena PUT mengganti seluruh komposisi, frontend harus
+mengirim seluruh daftar bahan, bukan hanya bahan yang berubah.
+
+Informasi resep dan ketersediaan perlu diperbarui setelah
+penyimpanan berhasil.
+
+Validasi backend tetap menjadi sumber keputusan akhir.
+
+---
+
+### 10.10 Pengujian API Resep Menu dan Add-on
+
+Automated test tersedia pada:
+
+- `tests/resep_menu_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian mencakup:
+
+- Autentikasi dan otorisasi.
+- Penyimpanan resep menu.
+- Penggantian seluruh komposisi resep.
+- Penyimpanan resep add-on.
+- Validasi ID bahan baku.
+- Validasi takaran.
+- Penolakan bahan baku duplikat.
+- Seluruh action GET.
+- Validasi parameter dan HTTP method.
+- Validasi Content-Type.
+- Validasi token CSRF.
+- Integritas stok bahan baku.
+- Integritas riwayat mutasi.
+- Agregasi kebutuhan bahan menu dan add-on.
+- Ketersediaan bahan aktif dan tidak aktif.
+
+Jalankan pengujian menggunakan database khusus quickbrew_test.
+
+PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/resep_menu_api_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Hasil pengujian lokal (6 Desember 2026):
+
+| Pengujian | Hasil |
+|-----------|-------|
+| Automated Testing API Resep Menu dan Add-on | Lulus seluruhnya |
+| Regression Testing | Lulus seluruhnya |
+
+Pengujian manual melalui Postman mencakup request GET dan PUT,
+validasi input, keamanan, serta integritas data.
+
+Automated testing menggunakan transaksi rollback untuk
+mengembalikan perubahan data pengujian.
+
+Pengujian request PUT dengan JSON valid dilakukan secara
+manual melalui Postman, sedangkan penyimpanan komposisi
+pada automated testing diuji melalui model.
+
+Pengujian konkurensi advisory lock dengan dua koneksi
+database terpisah belum tercakup.
+
+Dokumentasi teknis model bahan baku, resep, dan stok opname
+tersedia pada [STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
+
+---
+
+## 11. API Stok Opname
+
+API untuk membuat sesi opname, menyimpan hasil penghitungan
+fisik, membatalkan sesi, dan menyesuaikan stok bahan baku.
+
+- **Base endpoint:** `/public/api/kasir/opname.php`
+- **Role:** Kasir dan Admin.
+- **Autentikasi:** Session login staf.
+- **Format:** JSON.
+- **Header POST:** `Content-Type: application/json` dan
+  `X-CSRF-Token`.
+
+### Daftar Endpoint
+
+| Method | Action | Parameter Query | Deskripsi |
+|--------|--------|-----------------|-----------|
+| GET | `dashboard` | `limit` (opsional) | Dashboard opname |
+| GET | `list` | `limit` (opsional) | Riwayat sesi |
+| GET | `show` | `id` | Detail sesi |
+| POST | `create` | - | Membuat draft |
+| POST | `save` | `id` | Menyimpan hasil hitung |
+| POST | `cancel` | `id` | Membatalkan draft |
+| POST | `complete` | `id` | Finalisasi opname |
+
+Default action GET adalah `dashboard`.
+Parameter `limit` memiliki nilai default 30 dengan rentang 1-100.
+
+### 11.1 Dashboard Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=dashboard
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Dashboard stok opname berhasil diambil.",
+  "data": {
+    "draft_aktif": null,
+    "riwayat": [],
+    "jam_closed_order": "21:30",
+    "csrf_token": "<csrf_token>"
+  }
+}
+```
+
+`draft_aktif` berisi detail sesi yang sedang berjalan atau null.
+Token CSRF digunakan untuk seluruh request POST.
+
+### 11.2 Daftar Sesi Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=list&limit=30
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Daftar stok opname berhasil diambil.",
+  "data": [
+    {
+      "id": 1,
+      "tanggal_opname": "2026-12-07",
+      "pengguna_id": 2,
+      "nama_pengguna": "Kasir",
+      "status": "selesai",
+      "catatan": "Opname akhir operasional",
+      "dibuat_pada": "2026-12-07 21:30:00",
+      "diselesaikan_pada": "2026-12-07 21:45:00",
+      "jumlah_item": 27,
+      "jumlah_terisi": 27,
+      "jumlah_selisih": 1
+    }
+  ]
+}
+```
+
+Status sesi terdiri dari `draft`, `selesai`, dan `batal`.
+
+### 11.3 Detail Sesi Stok Opname
+
+```http
+GET /public/api/kasir/opname.php?action=show&id=1
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Detail stok opname berhasil diambil.",
+  "data": {
+    "id": 1,
+    "tanggal_opname": "2026-12-07",
+    "pengguna_id": 2,
+    "nama_pengguna": "Kasir",
+    "status": "draft",
+    "catatan": "Opname akhir operasional",
+    "dibuat_pada": "2026-12-07 21:30:00",
+    "diselesaikan_pada": null,
+    "items": [
+      {
+        "id": 1,
+        "stok_opname_id": 1,
+        "bahan_baku_id": 1,
+        "nama_bahan": "Espresso Beans",
+        "satuan": "gram",
+        "stok_sistem": 3000,
+        "stok_fisik": 2900,
+        "selisih": -100,
+        "keterangan": "Selisih penghitungan"
+      }
+    ]
+  }
+}
+```
+
+Contoh respons disingkat menjadi satu item bahan.
+
+`stok_fisik` dan `selisih` bernilai null jika bahan belum
+dihitung. Nilai 0 merupakan hasil penghitungan yang valid.
+
+### 11.4 Membuat Draft Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=create
+```
+
+**Request Body:**
+
+```json
+{
+  "catatan": "Opname akhir operasional",
+  "tanggal_opname": "2026-12-07"
+}
+```
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `catatan` | string/null | Tidak | Maksimal 1000 karakter |
+| `tanggal_opname` | string/null | Tidak | YYYY-MM-DD, default hari ini |
+
+**Response (201 Created):**
+
+Mengembalikan detail sesi dengan status `draft` dan
+snapshot seluruh bahan baku aktif.
+
+Struktur data mengikuti endpoint `show`.
+
+**Ketentuan:**
+
+- Request body `{}` diperbolehkan.
+- Tanggal masa depan tidak diperbolehkan.
+- Hanya satu draft yang dapat aktif dalam satu waktu.
+- Pengguna pembuat sesi diambil dari session login.
+
+### 11.5 Menyimpan Hasil Hitung Fisik
+
+```http
+POST /public/api/kasir/opname.php?action=save&id=1
+```
+
+**Request Body:**
+
+```json
+{
+  "catatan": "Penghitungan tahap pertama",
+  "items": [
+    {
+      "bahan_baku_id": 1,
+      "stok_fisik": 2900.50,
+      "keterangan": "Selisih penghitungan"
+    }
+  ]
+}
+```
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `catatan` | string/null | Tidak | Maksimal 1000 karakter |
+| `items` | array | Kondisional | Daftar bahan yang diperbarui |
+| `items[].bahan_baku_id` | integer | Ya | ID bahan dalam snapshot |
+| `items[].stok_fisik` | number/null | Ya | Hasil penghitungan fisik |
+| `items[].keterangan` | string/null | Tidak | Maksimal 255 karakter |
+
+**Response (200 OK):**
+
+Mengembalikan detail sesi terbaru dengan struktur
+yang sama seperti endpoint `show`.
+
+**Ketentuan:**
+
+- Sesi harus berstatus draft.
+- Minimal mengirim satu item atau field catatan.
+- Penyimpanan dapat dilakukan secara parsial.
+- ID bahan tidak boleh duplikat.
+- Stok fisik berupa angka nonnegatif, maksimal dua desimal
+  dan tidak melebihi 9999999999.99.
+- Nilai null digunakan untuk mengosongkan hasil hitung.
+- Catatan sesi yang tidak dikirim tetap dipertahankan.
+- Keterangan item yang tidak dikirim pada item yang
+  diperbarui akan menjadi null.
+- Stok aktual dan mutasi belum berubah.
+
+### 11.6 Membatalkan Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=cancel&id=1
+```
+
+**Request Body:**
+
+```json
+{}
+```
+
+**Response (200 OK):**
+
+Mengembalikan detail sesi dengan status `batal`.
+
+Pembatalan hanya berlaku untuk sesi draft dan tidak
+mengubah stok aktual maupun riwayat mutasi.
+
+### 11.7 Menyelesaikan Stok Opname
+
+```http
+POST /public/api/kasir/opname.php?action=complete&id=1
+```
+
+**Request Body:**
+
+```json
+{}
+```
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Stok opname berhasil diselesaikan.",
+  "data": {
+    "ringkasan": {
+      "opname_id": 1,
+      "status": "selesai",
+      "total_item": 27,
+      "item_disesuaikan": 1
+    },
+    "opname": {}
+  }
+}
+```
+
+Objek `opname` pada contoh disingkat. Struktur aktual
+mengikuti endpoint `show` dengan status `selesai`.
+
+**Ketentuan:**
+
+- Seluruh hasil hitung fisik harus sudah disimpan.
+- Finalisasi ditolak jika stok aktual berbeda dari snapshot.
+- Stok aktual disesuaikan dengan stok fisik.
+- Mutasi jenis `opname` dibuat untuk bahan yang memiliki selisih.
+- Mutasi opname tidak memengaruhi kuota restok harian.
+- Sesi selesai atau batal tidak dapat diubah kembali.
+
+### 11.8 Respons Error
+
+| HTTP Status | Keterangan |
+|-------------|------------|
+| 400 | Parameter, JSON, atau input tidak valid |
+| 401 | Belum login |
+| 403 | Role atau token CSRF tidak valid |
+| 404 | Sesi tidak ditemukan |
+| 405 | HTTP method tidak sesuai |
+| 409 | Konflik status, draft ganda, atau perubahan stok |
+| 415 | Content-Type tidak sesuai |
+| 500 | Kesalahan internal server |
+
+Contoh konflik draft:
+
+```json
+{
+  "success": false,
+  "message": "Masih terdapat sesi stok opname berstatus draft.",
+  "data": null
+}
+```
+
+Jika terjadi konflik perubahan stok, pengguna perlu
+membatalkan draft dan melakukan penghitungan ulang.
+
+### 11.9 Pengujian
+
+Automated testing:
+
+- `tests/stok_opname_api_test.php`
+- `tests/bahan_baku_opname_test.php`
+
+Pengujian menggunakan database `quickbrew_test`.
+
+Dokumentasi aturan bisnis, transaksi, dan mekanisme
+stok opname tersedia pada
+[STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).

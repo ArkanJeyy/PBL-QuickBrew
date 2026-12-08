@@ -621,7 +621,7 @@ class KasirController
     }
 
     /**
-     * Menampilkan Halaman Stok Menu (hanya lihat).
+     * Menampilkan halaman Stok Kasir.
      */
     public function stok(): void
     {
@@ -631,12 +631,13 @@ class KasirController
             return;
         }
 
-        // Samakan nama key dengan yang dibaca view stok.php
         $stok = array_map(static fn (array $m): array => [
-            'nama_menu' => $m['name'],
-            'harga'     => $m['price'],
-            'stok'      => $m['stock'],
-            'gambar'    => $m['image'],
+            'menu_id'      => $m['id'],
+            'nama_menu'    => $m['name'],
+            'harga'        => $m['price'],
+            'stok_efektif' => $m['stock'],
+            'stok_jadi'    => $m['finished_stock'],
+            'gambar'       => $m['image'],
         ], MenuModel::allForApi());
 
         view('kasir/stok', [

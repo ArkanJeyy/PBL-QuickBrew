@@ -1,0 +1,496 @@
+.stok-content {
+  min-width: 0;
+}
+
+.stok-content [hidden] {
+  display: none;
+}
+
+.stok-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.stok-content .stok-page-title {
+  margin: 0;
+  color: var(--color-text-main);
+}
+
+.stok-section-header :is(h2, h3),
+.stok-dialog h2 {
+  margin: 0;
+  color: var(--color-text-main);
+}
+
+.stok-section-header h2,
+.stok-dialog h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.stok-section-header p,
+.stok-feedback,
+.stok-demo-note,
+.stok-dialog p {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.stok-section-header p {
+  margin: 4px 0 0;
+}
+
+.stok-demo-note {
+  margin: 0 0 16px;
+}
+
+.stok-demo-note {
+  padding: 10px 14px;
+  border-left: 3px solid var(--color-brand-primary);
+  border-radius: 6px;
+  color: var(--color-brand-primary);
+  background: var(--color-sidebar-bg);
+}
+
+.stok-content .stok-menu-habis {
+  background: #f1efed;
+}
+
+.stok-menu-habis img {
+  filter: grayscale(1);
+}
+
+.stok-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--color-text-main);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.stok-field :is(input, select),
+.stok-table :is(input, select) {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-main);
+  background: var(--color-card-bg);
+  font: inherit;
+}
+
+.stok-field :is(input, select):focus-visible,
+.stok-table :is(input, select):focus-visible,
+.stok-button:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.stok-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.stok-summary div,
+.stok-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card-bg);
+}
+
+.stok-summary div {
+  padding: 12px 16px;
+}
+
+.stok-summary dt {
+  font-size: 0.8125rem;
+}
+
+.stok-summary dd {
+  margin: 4px 0 0;
+  color: var(--color-brand-primary);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.stok-table-wrap {
+  overflow-x: auto;
+}
+
+.stok-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.stok-table :is(th, td) {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.stok-table thead {
+  color: var(--color-brand-primary);
+  background: var(--color-bg-page);
+}
+
+.stok-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.stok-table input {
+  min-width: 6rem;
+  max-width: 10rem;
+}
+
+.stok-table input:invalid {
+  border-color: #a62323;
+}
+
+.stok-aksi-bahan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.stok-detail-bahan-header,
+.stok-detail-kuota-angka {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.stok-detail-bahan-header .stok-detail-bahan-identitas {
+  flex: 1 1 120px;
+  overflow-wrap: anywhere;
+}
+
+.stok-dialog .stok-detail-bahan-header h2 {
+  margin-bottom: 4px;
+}
+
+.stok-detail-bahan-ikon {
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--color-brand-light);
+}
+
+.stok-detail-bahan-angka {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.stok-detail-bahan-angka dt,
+.stok-dialog .stok-detail-kuota p {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.stok-detail-bahan-angka dd {
+  margin-top: 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stok-detail-kuota {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.stok-detail-kuota h3 {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+}
+
+.stok-detail-kuota-progres {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 12px 0 8px;
+  accent-color: var(--badge-success-text);
+}
+
+.stok-detail-kuota-angka {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+:is([data-stok-bahan-pesan], [data-stok-mutasi-pesan]):not(:empty) {
+  margin-bottom: 12px;
+}
+
+.stok-dialog p.stok-form-error {
+  color: #a62323;
+}
+
+.stok-dialog .stok-detail-kuota [data-stok-kuota-sisa] {
+  color: var(--badge-success-text);
+  font-weight: 600;
+}
+
+.stok-opname-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+
+.stok-opname-filter {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.stok-opname-filter input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-brand-primary);
+}
+
+.stok-opname-kosong {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-brand-primary);
+  background: var(--color-card-bg);
+  font-size: 0.875rem;
+}
+
+.stok-riwayat-opname {
+  margin-top: 24px;
+}
+
+.stok-detail-catatan {
+  margin: 4px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.stok-resep-pilih {
+  max-width: 420px;
+}
+
+.stok-badge {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: var(--color-bg-page);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stok-badge[data-status="tersedia"] {
+  color: var(--badge-success-text);
+  background: var(--badge-success-bg);
+}
+
+.stok-badge[data-status="menipis"] {
+  color: var(--badge-warning-text);
+  background: var(--badge-warning-bg);
+}
+
+.stok-badge[data-status="habis"] {
+  color: #a62323;
+  background: #fbe4e4;
+}
+
+.stok-table [data-perubahan="minus"] {
+  color: #a62323;
+  font-weight: 600;
+}
+
+.stok-table [data-perubahan="plus"] {
+  color: var(--badge-success-text);
+  font-weight: 600;
+}
+
+.stok-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.stok-button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-brand-primary);
+  background: var(--color-card-bg);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stok-button--primary {
+  border-color: var(--color-brand-primary);
+  color: white;
+  background: var(--color-brand-primary);
+}
+
+.stok-button:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px var(--color-brand-primary);
+}
+
+.stok-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.stok-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  color: var(--color-text-main);
+  background: var(--color-card-bg);
+}
+
+.stok-dialog::backdrop {
+  background: rgb(45 35 28 / 55%);
+}
+
+.stok-dialog--riwayat {
+  width: min(680px, calc(100% - 32px));
+}
+
+.stok-dialog--bahan {
+  width: min(620px, calc(100% - 32px));
+}
+
+.stok-dialog h2 {
+  margin-bottom: 14px;
+}
+
+.stok-dialog .stok-section-header h2 {
+  margin-bottom: 0;
+}
+
+@media (max-width: 767px) {
+  .halaman-stok {
+    flex-direction: column;
+  }
+
+  .stok-sidebar {
+    position: static;
+    width: 100%;
+    padding: 8px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .stok-sidebar .sidebar-brand,
+  .stok-sidebar .sidebar-nav > a,
+  .stok-sidebar .sidebar-footer {
+    display: none;
+  }
+
+  .stok-sidebar + .kasir-main {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 540px) {
+  .kasir-main .stok-content {
+    padding-inline: 16px;
+  }
+
+  .stok-summary {
+    gap: 6px;
+  }
+
+  .stok-summary div {
+    padding-inline: 8px;
+  }
+
+  :is(.stok-opname-table, .stok-riwayat-table) {
+    table-layout: fixed;
+  }
+
+  .stok-opname-table thead th:first-child {
+    width: 27%;
+  }
+
+  .stok-opname-table thead th:nth-child(4) {
+    width: 26%;
+  }
+
+  :is(.stok-opname-table, .stok-riwayat-table) :is(th, td) {
+    padding: 8px 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .stok-opname-table input {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 16px;
+  }
+
+  .stok-opname-actions .stok-button {
+    flex: 1 1 130px;
+    min-height: 44px;
+  }
+
+  .stok-resep-table {
+    table-layout: fixed;
+  }
+
+  .stok-resep-table thead th:first-child {
+    width: 43%;
+  }
+
+  .stok-resep-table thead th:nth-child(2) {
+    width: 23%;
+  }
+
+  .stok-resep-table thead th:last-child {
+    width: 18%;
+  }
+
+  .stok-resep-table :is(th, td) {
+    padding: 8px 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .stok-resep-table :is(input, select) {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 16px;
+  }
+
+  .stok-resep-table .stok-button {
+    padding-inline: 4px;
+  }
+
+  .stok-resep-actions .stok-button {
+    flex: 1 1 130px;
+    min-height: 44px;
+  }
+}
