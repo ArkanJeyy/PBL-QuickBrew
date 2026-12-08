@@ -168,8 +168,19 @@ if ($isHariIni) {
         <!-- ===== Top Header ===== -->
         <header class="top-header">
             <div class="top-header-left">
-                <h1>Pesanan</h1>
-                <p>Kelola pembayaran dan pengantaran pesanan ke meja.</p>
+                <div class="kasir-header-title-wrap">
+                    <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1>Pesanan</h1>
+                        <p>Kelola pembayaran dan pengantaran pesanan ke meja.</p>
+                    </div>
+                </div>
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
