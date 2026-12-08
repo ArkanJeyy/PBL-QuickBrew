@@ -110,6 +110,15 @@ final class KasirPemesananController
             return;
         }
 
+        if (
+            strpos($tanggal, "\0") !== false
+            || strpos($status, "\0") !== false
+            || strpos($cari, "\0") !== false
+        ) {
+            $this->kirim(400, false, 'Parameter filter tidak valid.');
+            return;
+        }
+
         $tanggal = trim($tanggal);
         $status  = strtolower(trim($status));
         $cari    = trim($cari);

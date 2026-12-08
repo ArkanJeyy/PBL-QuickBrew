@@ -1057,7 +1057,7 @@ GET /public/api/kasir/pemesanan.php?action=list&tanggal=semua&hal=2&per=10
 
 Automated test: `tests/filter_tanggal_pesanan_test.php`.
 
-Hasil pengujian lokal: 67 lulus, 0 gagal.
+Hasil pengujian lokal: 72 lulus, 0 gagal.
 ---
 
 ## 7. Endpoint Admin Pengguna

@@ -878,7 +878,15 @@ final class PemesananModel
         array &$conditions,
         array &$params
     ): void {
-        $tanggal = trim($tanggal ?? '');
+        $tanggal = $tanggal ?? '';
+
+        if (strpos($tanggal, "\0") !== false) {
+            throw new InvalidArgumentException(
+                'Parameter tanggal tidak valid.'
+            );
+        }
+
+        $tanggal = trim($tanggal);
 
         if ($tanggal === '' || $tanggal === 'semua') {
             return;

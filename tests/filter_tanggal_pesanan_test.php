@@ -728,6 +728,10 @@ try {
         ['Pencarian array', ['q' => ['Americano']], 400],
         ['Pencarian terlalu panjang', ['q' => str_repeat('a', 101)], 400],
         ['Pencarian mengandung NUL', ['q' => "abc\0def"], 400],
+        ['Tanggal mengandung NUL', ['tanggal' => "2026-12-\0" . "08"], 400],
+        ['Tanggal diakhiri NUL', ['tanggal' => $hariIni . "\0"], 400],
+        ['Pencarian diakhiri NUL', ['q' => "Americano\0"], 400],
+        ['Status diakhiri NUL', ['status' => "selesai\0"], 400],
     ];
 
     foreach ($invalidCases as [$label, $params, $expected]) {
@@ -790,6 +794,15 @@ try {
     check(
         $legacyInvalid['status'] === 400,
         'API lama menolak tanggal tidak valid'
+    );
+
+    $legacyNul = requestPesanan([
+        'tanggal' => "2026-12-\0" . "08",
+    ], 'index');
+
+    check(
+        $legacyNul['status'] === 400,
+        'API lama menolak tanggal mengandung NUL'
     );
 
 } catch (Throwable $e) {
