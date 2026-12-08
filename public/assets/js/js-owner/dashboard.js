@@ -264,15 +264,19 @@
     var warnaKategori = {
       Makanan: '#5A3E2B',
       Minuman: '#C4A882',
-      Dessert: '#E8D5BC'
+      Dessert: '#E2C9A6'
     };
-    var palette = ['#5A3E2B', '#C4A882', '#E8D5BC', '#8C7E74', '#D97706'];
+    var palette = ['#5A3E2B', '#C4A882', '#E2C9A6', '#8C7E74', '#D97706'];
     var radius  = 45.0;
     var circum  = 2 * Math.PI * radius;
 
     if (svg) {
       svg.querySelectorAll('.donut-seg-circle').forEach(function (c) { c.remove(); });
-      var holeCircle = svg.querySelector('circle[fill="white"]');
+      var anchorText = svg.querySelector('text');
+      var track = svg.querySelector('.donut-track');
+      if (track) track.style.display = total > 0 ? 'none' : '';
+      var terisi = list.filter(function (k) { return Number(k.jumlah_item || 0) > 0; }).length;
+      var celah  = terisi > 1 ? 1.6 : 0.0;
       var offset = 0.0;
       list.forEach(function (kat, idx) {
         var nama   = String(kat.nama_kategori || '');
@@ -280,6 +284,7 @@
         var warna  = warnaKategori[nama] || palette[idx % palette.length];
         var dash   = (total > 0 && jumlah > 0) ? (jumlah / total) * circum : 0.0;
         if (dash > 0) {
+          var drawLen = Math.max(0.5, dash - celah);
           var seg = createSvgEl('circle', {
             class: 'donut-seg-circle',
             cx: 60,
@@ -289,11 +294,11 @@
             stroke: warna,
             'stroke-width': 20,
             'stroke-linecap': 'butt',
-            'stroke-dasharray': dash.toFixed(2) + ' ' + Math.max(0, circum - dash).toFixed(2),
-            'stroke-dashoffset': '-' + offset.toFixed(2),
+            'stroke-dasharray': drawLen.toFixed(2) + ' ' + Math.max(0, circum - drawLen).toFixed(2),
+            'stroke-dashoffset': '-' + (offset + celah / 2).toFixed(2),
             transform: 'rotate(-90 60 60)'
           });
-          if (holeCircle) svg.insertBefore(seg, holeCircle);
+          if (anchorText) svg.insertBefore(seg, anchorText);
           else svg.appendChild(seg);
           offset += dash;
         }
