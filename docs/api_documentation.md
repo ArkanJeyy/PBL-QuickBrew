@@ -756,18 +756,82 @@ X-CSRF-Token: <csrf_token>
 
 ---
 
-### 5.7 Respons Error dan Validasi
+### 5.7 Upload Foto Menu
+
+`POST /admin/menu.php?action=upload`
+
+Mengunggah foto menu ke direktori `public/assets/images/menu/` tanpa langsung mengubah data menu pada database.
+
+#### Header
+
+| Header | Nilai |
+|--------|-------|
+| `Content-Type` | `multipart/form-data` |
+| `X-CSRF-Token` | Token CSRF dari endpoint `action=csrf` |
+
+#### Request Body (Form Data)
+
+| Field | Tipe | Wajib | Keterangan |
+|-------|------|-------|------------|
+| `image` | file | Ya | Foto JPG, JPEG, PNG, atau WEBP, maksimal 2 MB |
+
+#### Contoh Request
+
+```bash
+curl -X POST "http://localhost:8000/public/api/admin/menu.php?action=upload" \
+  -b "PHPSESSID=SESSION_ID" \
+  -H "X-CSRF-Token: TOKEN_CSRF" \
+  -F "image=@foto-menu.png"
+```
+
+#### Respons Berhasil (201 Created)
+
+```json
+{
+  "success": true,
+  "message": "Foto menu berhasil diunggah.",
+  "data": {
+    "filename": "menu-a1b2c3d4e5f678901234567890abcdef.png",
+    "image": "images/menu/menu-a1b2c3d4e5f678901234567890abcdef.png",
+    "mime": "image/png",
+    "size": 125840
+  }
+}
+```
+
+| Field Respons | Keterangan |
+|---------------|------------|
+| `filename` | Nama file untuk field `image` pada request tambah atau update menu |
+| `image` | Path gambar relatif terhadap `public/assets/` |
+| `mime` | MIME type gambar berdasarkan isi file |
+| `size` | Ukuran file dalam byte |
+
+#### Ketentuan Upload
+
+- Hanya dapat diakses oleh admin dengan sesi dan token CSRF yang valid.
+- Ukuran maksimal foto adalah 2 MB (2.097.152 byte).
+- Format gambar divalidasi berdasarkan MIME dan struktur file.
+- Nama file dibuat secara unik oleh server.
+- Upload tidak langsung mengubah data menu.
+- Gunakan `data.filename` pada request tambah atau update menu.
+- Foto lama dan foto yang tidak digunakan belum dihapus secara otomatis.
+- Frontend yang menggunakan FormData tidak perlu mengatur header Content-Type secara manual.
+
+---
+
+### 5.8 Respons Error dan Validasi
 
 | Kode | Kondisi |
 |------|---------|
-| `400` | Action, parameter, ID, JSON, atau kategori tidak valid |
+| `400` | Action, ID, JSON, kategori, atau file upload tidak valid |
 | `401` | Belum login atau sesi berakhir |
 | `403` | Role bukan admin atau token CSRF tidak valid |
 | `404` | Menu tidak ditemukan |
-| `405` | HTTP method tidak diizinkan |
-| `409` | Konflik relasi data saat penghapusan menu |
-| `415` | Content-Type bukan application/json pada tambah atau update |
-| `422` | Validasi input gagal |
+| `405` | HTTP method tidak sesuai action |
+| `409` | Menu tidak dapat dihapus karena memiliki data terkait |
+| `413` | Ukuran foto melebihi batas 2 MB yang diperiksa API |
+| `415` | Content-Type atau format gambar tidak didukung |
+| `422` | Validasi input menu gagal |
 | `500` | Kesalahan internal server |
 
 Format umum respons error:
@@ -782,7 +846,7 @@ Format umum respons error:
 
 ---
 
-### 5.8 Ketentuan Manajemen Menu
+### 5.9 Ketentuan Manajemen Menu
 
 - Menu aktif, nonaktif, dan stok habis tersedia pada daftar admin.
 - Menu nonaktif tidak ditampilkan pada katalog pelanggan.
