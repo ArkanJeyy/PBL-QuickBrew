@@ -160,7 +160,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
                 </svg>
                 <span>Dashboard</span>
             </a>
-            <a href="<?= e(url('kasir-menu')) ?>" class="nav-link">
+            <a href="<?= e(url('owner-menu')) ?>" class="nav-link">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path>
                     <path d="M7 2v20"></path>
