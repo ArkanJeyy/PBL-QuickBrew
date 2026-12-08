@@ -28,6 +28,7 @@ putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=' . TEST_APP_SECRET);
 putenv('APP_ENV=production');
 putenv('TRUSTED_PROXY=false');
+putenv('GEOFENCE_ENABLED=false');
 
 $root = dirname(__DIR__);
 require_once $root . '/config/config.php';
