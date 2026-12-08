@@ -11,6 +11,8 @@ require_once APP_ROOT . '/app/Models/MenuModel.php';
 require_once APP_ROOT . '/app/Models/MejaModel.php';
 require_once APP_ROOT . '/app/Models/PemesananModel.php';
 require_once APP_ROOT . '/app/Models/PenggunaModel.php';
+require_once APP_ROOT . '/app/Models/LokasiCafeModel.php';
+require_once APP_ROOT . '/app/Services/GeofenceService.php';
 require_once APP_ROOT . '/app/Controllers/Pelanggan/PelangganController.php';
 require_once APP_ROOT . '/app/Controllers/AuthController.php';
 require_once APP_ROOT . '/app/Controllers/Kasir/KasirController.php';
@@ -25,6 +27,7 @@ $routes = [
     'pembayaran' => [PelangganController::class, 'pembayaran'], // setelah checkout: ?page=pembayaran&id=..&t=..
     'status'     => [PelangganController::class, 'status'],     // status pesanan: ?page=status&id=..&t=..
     'status-json'=> [PelangganController::class, 'statusJson'], // polling status pesanan JSON: ?page=status-json&id=..&t=..
+    'lokasi-gate'=> [PelangganController::class, 'lokasiGate'], // gerbang verifikasi lokasi PostGIS
     'qr'         => [PelangganController::class, 'qr'],
     'login'      => [AuthController::class, 'login'],
     'logout'     => [AuthController::class, 'logout'],
