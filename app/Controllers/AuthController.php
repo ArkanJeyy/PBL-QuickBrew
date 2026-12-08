@@ -28,6 +28,18 @@ final class AuthController
     }
 
     /**
+     * Tentukan URL beranda bawaan berdasarkan role pengguna ('admin' = Owner).
+     */
+    private function defaultUrlByRole(string $role): string
+    {
+        return match ($role) {
+            'admin' => url('owner'),
+            'kasir' => url('kasir'),
+            default => url('home'),
+        };
+    }
+
+    /**
      * Tampilkan form login staf (GET) atau proses kredensial login (POST).
      */
     public function login(): void
@@ -38,7 +50,7 @@ final class AuthController
 
         // Jika staf sudah login pada GET, langsung arahkan ke tujuan balik aman atau beranda
         if ($method !== 'POST' && !empty($_SESSION['staf']['id'])) {
-            $defaultUrl = in_array((string)($_SESSION['staf']['role'] ?? ''), ['kasir', 'admin'], true) ? url('kasir') : url('home');
+            $defaultUrl = $this->defaultUrlByRole((string) ($_SESSION['staf']['role'] ?? ''));
             $this->arahkan($amanBack ?? $defaultUrl);
             return;
         }
@@ -124,7 +136,7 @@ final class AuthController
         ];
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-        $defaultUrl = in_array((string)($pengguna['role'] ?? ''), ['kasir', 'admin'], true) ? url('kasir') : url('home');
+        $defaultUrl = $this->defaultUrlByRole((string) ($pengguna['role'] ?? ''));
         $this->arahkan($amanBack ?? $defaultUrl);
     }
 
