@@ -5,6 +5,21 @@ import { siapkanEditorResep } from './stok-resep.js';
 import { siapkanStokBahan } from './stok-bahan.js';
 
 document.addEventListener('DOMContentLoaded', () => {
+    const toastOwner = document.getElementById('apiToastContainer');
+    if (toastOwner && window.QuickBrewKasir) {
+        document.querySelectorAll('.owner-sidebar [data-owner-soon]').forEach((link) => {
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                const label = link.getAttribute('data-owner-soon');
+                window.QuickBrewKasir.showToast(
+                    toastOwner,
+                    'info',
+                    'Halaman ' + label + ' Owner akan dibangun pada tahap berikutnya.'
+                );
+            });
+        });
+    }
+
     /* ===================== DROPDOWN PROFIL KASIR & PINTASAN TANGGAL ===================== */
     const dropdownWrapper = document.getElementById('profileDropdownWrapper');
     const dropdownBtn     = document.getElementById('profileDropdownBtn');

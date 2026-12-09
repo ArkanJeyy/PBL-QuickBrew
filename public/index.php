@@ -39,6 +39,7 @@ $routes = [
     'kasir-stok'           => [KasirController::class, 'stok'],
     'owner'                => [OwnerController::class, 'index'],
     'owner-menu'           => [OwnerMenuController::class, 'index'],
+    'owner-stok'           => [KasirController::class, 'stokOwner'],
 ];
 
 $page = (string) ($_GET['page'] ?? 'home');
