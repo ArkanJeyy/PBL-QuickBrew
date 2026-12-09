@@ -196,7 +196,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </header>
 
         <!-- ===== Area Konten Halaman ===== -->
-        <div class="stok-content tw-px-8 tw-pt-6 tw-pb-10" data-stok-kasir="<?= e($user['id']) ?>" data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
+        <div class="stok-content tw-px-8 tw-pt-6 tw-pb-10" data-stok-kasir data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
             <div class="stok-section-header">
                 <h1 id="stok-heading" class="stok-page-title tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
                 <?php if (!$untukOwner): ?>
@@ -260,7 +260,6 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
             <?php if ($untukOwner): ?>
                 <div id="apiToastContainer" aria-live="polite"></div>
             <?php endif; ?>
-            <p class="stok-demo-note" data-stok-demo hidden>Data contoh. Perubahan hanya tersimpan di tab browser ini.</p>
 
             <div id="stok-jadi" data-stok-panel="stok-jadi">
             <p class="tw-mb-4 tw-text-sm tw-text-muted">Stok unit jual per menu</p>
