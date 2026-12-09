@@ -40,6 +40,7 @@ $routes = [
     'kasir-stok'           => [KasirController::class, 'stok'],
     'owner'                => [OwnerController::class, 'index'],
     'owner-menu'           => [OwnerMenuController::class, 'index'],
+    'owner-stok'           => [KasirController::class, 'stokOwner'],
     'owner-laporan'        => [OwnerLaporanController::class, 'index'],
 ];
 

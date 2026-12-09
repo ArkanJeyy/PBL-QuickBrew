@@ -391,6 +391,21 @@
   margin-bottom: 0;
 }
 
+.stok-sidebar--owner {
+  background-color: #EFE2D2;
+}
+
+.stok-sidebar--owner .nav-link {
+  padding: 11px 14px;
+  gap: 12px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+
+.stok-sidebar--owner .nav-link.active {
+  background-color: #E3CEB6;
+}
+
 @media (max-width: 767px) {
   .halaman-stok {
     flex-direction: column;
@@ -405,7 +420,7 @@
   }
 
   .stok-sidebar .sidebar-brand,
-  .stok-sidebar .sidebar-nav > a,
+  .stok-sidebar:not(.stok-sidebar--owner) .sidebar-nav > a,
   .stok-sidebar .sidebar-footer {
     display: none;
   }
