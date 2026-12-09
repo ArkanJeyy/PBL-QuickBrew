@@ -18,6 +18,7 @@ require_once APP_ROOT . '/app/Controllers/Kasir/KasirController.php';
 require_once APP_ROOT . '/app/Controllers/Kasir/MenuController.php';
 require_once APP_ROOT . '/app/Controllers/Owner/OwnerController.php';
 require_once APP_ROOT . '/app/Controllers/Owner/OwnerMenuController.php';
+require_once APP_ROOT . '/app/Controllers/Owner/OwnerLaporanController.php';
 
 // page => [Controller, method]
 $routes = [
@@ -40,6 +41,7 @@ $routes = [
     'owner'                => [OwnerController::class, 'index'],
     'owner-menu'           => [OwnerMenuController::class, 'index'],
     'owner-stok'           => [KasirController::class, 'stokOwner'],
+    'owner-laporan'        => [OwnerLaporanController::class, 'index'],
 ];
 
 $page = (string) ($_GET['page'] ?? 'home');
