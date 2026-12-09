@@ -6,78 +6,28 @@
   padding-bottom: 0;
   /* Jarak judul "← Menu" ke garis header = jarak judul ke kolom Cari (judul tepat di tengah) */
   --menu-title-gap: 24px;
-  /* Lebar kolom Cari = lebar dropdown kategori (revisi: dulu Cari 187px) */
-  --menu-tool-width: 156px;
+  /* Cari dan kategori membagi ruang secara merata pada layar sempit. */
+  --menu-tool-gap: 8px;
+  --menu-tool-width: min(156px, calc((100% - var(--menu-tool-gap)) / 2));
   /* Revisi: header, judul "← Menu", dan baris Cari + Kategori menempel di atas saat scroll.
      Posisi tempel tiap bagian = jumlah tinggi bagian di atasnya. */
-  --menu-header-height: 76px;
   --menu-title-height: calc(2 * var(--menu-title-gap) + 16px);           /* padding atas + ikon 24px + padding bawah */
-  --menu-tools-top: calc(var(--menu-header-height) + var(--menu-title-height));
+  --menu-tools-top: calc(var(--site-header-height) + var(--menu-title-height));
   /* Jarak kartu/judul kategori dari atas layar saat lompat kategori:
      seluruh area yang menempel + baris Cari (8 + 30 + 8) + 12px jarak */
   --menu-tools-offset: calc(var(--menu-tools-top) + 46px + 12px);
 }
 
-/* ===== Header =====
-   Revisi: logo kiri; label meja lalu keranjang di kanan, semua sejajar tengah; menempel di atas. */
-.menu-header {
+.page--menu .site-header {
   position: sticky;
   top: 0;
   z-index: 15; /* di atas kartu, di bawah overlay dropdown (20) */
-  display: flex;
-  align-items: center;
-  height: var(--menu-header-height);
-  padding: 36px var(--space-page) 0; /* baris atas mulai y=36 */
-  background: var(--color-white);
-  box-shadow: inset 0 -1px 0 var(--color-divider); /* garis bawah header (ikut menempel) */
-}
-
-.menu-header__logo {
-  display: block;
-  width: 36px;
-  height: 38px;
-  overflow: hidden;
-}
-
-.menu-header .header-order-actions { margin-left: auto; } /* dorong invoice, label meja, dan keranjang ke kanan */
-
-.menu-header__logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.menu-header__cart {
-  position: relative;
-  display: block;
-  width: 24px;
-  height: 24px;
-  margin-left: 12px; /* jarak dari label meja */
-}
-
-.menu-header__cart img { width: 100%; height: 100%; }
-
-/* [Asumsi] badge jumlah item: posisi/gaya tidak ada di Figma, memakai warna merek */
-.cart-badge {
-  position: absolute;
-  top: -7px;
-  right: -6px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 99px;
-  background: var(--color-brand-dark);
-  color: var(--color-white);
-  font-size: var(--fs-badge);
-  font-weight: var(--fw-semibold);
-  line-height: 16px;
-  text-align: center;
 }
 
 /* ===== Area utama ===== */
 .menu-title {
   position: sticky;
-  top: var(--menu-header-height); /* menempel tepat di bawah header */
+  top: var(--site-header-height); /* menempel tepat di bawah header */
   z-index: 15;
   display: flex;
   align-items: center;
@@ -106,6 +56,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: var(--menu-tool-gap);
   padding: 8px var(--space-page); /* padding atas 8px + padding bawah judul = jarak yang sama dengan di atas judul */
   background: var(--color-white);
 }
@@ -177,7 +128,7 @@
 .dropdown__chevron {
   position: absolute;
   top: 4px;
-  left: 122px;
+  right: 14px;
   width: 20px;
   height: 20px;
 }
@@ -341,7 +292,7 @@
   font-size: var(--fs-section-title);
   font-weight: var(--fw-extrabold);
   line-height: 24px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .menu-item__desc {
