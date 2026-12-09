@@ -142,7 +142,7 @@ final class ResepMenuModel
      */
     public static function semuaAddon(): array
     {
-        $opts = customization_options();
+        $opts = customization_options(true);
         $meta = [];
         foreach ($opts['addons']['items'] as $a) {
             $meta[$a['id']] = $a;
@@ -192,7 +192,7 @@ final class ResepMenuModel
     public static function simpanResepAddon(string $addonId, array $items): void
     {
         $addonId = trim($addonId);
-        $validIds = array_column(customization_options()['addons']['items'], 'id');
+        $validIds = array_column(customization_options(true)['addons']['items'], 'id');
         if ($addonId === '' || !in_array($addonId, $validIds, true)) {
             throw new InvalidArgumentException('ID add-on tidak dikenal.');
         }
@@ -271,7 +271,7 @@ final class ResepMenuModel
             return [];
         }
 
-        $opts = customization_options();
+        $opts = customization_options(true);
         $labelToId = [];
         $validIds  = [];
         foreach ($opts['addons']['items'] as $addon) {
@@ -290,6 +290,57 @@ final class ResepMenuModel
             }
         }
         return array_values(array_unique($addonIds));
+    }
+
+    /**
+     * Mengambil ID add-on dari snapshot pesanan.
+     * Pesanan lama tetap menggunakan catatan kustomisasi.
+     */
+    private static function addonIdsDariLine(array $line): array
+    {
+        $snapshot = $line['kustomisasi_snapshot'] ?? null;
+
+        if (is_string($snapshot)) {
+            $snapshot = json_decode(
+                $snapshot,
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+        }
+
+        $ids = [];
+
+        if (is_array($snapshot)) {
+            foreach ($snapshot['addons'] ?? [] as $addon) {
+                if (
+                    isset($addon['id'])
+                    && is_string($addon['id'])
+                ) {
+                    $ids[] = $addon['id'];
+                }
+            }
+
+            return array_values(array_unique($ids));
+        }
+
+        // Kompatibilitas format lines lama.
+        foreach ($line['addons'] ?? [] as $id) {
+            if (is_string($id) && $id !== '') {
+                $ids[] = $id;
+            }
+        }
+
+        if (
+            isset($line['catatan'])
+            && is_string($line['catatan'])
+        ) {
+            foreach (self::ekstrakAddonIds($line['catatan']) as $id) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**
@@ -312,18 +363,8 @@ final class ResepMenuModel
             if ($mid > 0) {
                 $menuIds[] = $mid;
             }
-            if (isset($line['addons']) && is_array($line['addons'])) {
-                foreach ($line['addons'] as $aid) {
-                    $aidStr = trim((string) $aid);
-                    if ($aidStr !== '') {
-                        $addonIds[] = $aidStr;
-                    }
-                }
-            }
-            if (isset($line['catatan']) && is_string($line['catatan'])) {
-                foreach (self::ekstrakAddonIds($line['catatan']) as $aid) {
-                    $addonIds[] = $aid;
-                }
+            foreach (self::addonIdsDariLine($line) as $aid) {
+                $addonIds[] = $aid;
             }
         }
 
@@ -383,20 +424,7 @@ final class ResepMenuModel
                 }
             }
 
-            $itemAddons = [];
-            if (isset($line['addons']) && is_array($line['addons'])) {
-                foreach ($line['addons'] as $aid) {
-                    $aidStr = trim((string) $aid);
-                    if ($aidStr !== '') {
-                        $itemAddons[$aidStr] = $aidStr;
-                    }
-                }
-            }
-            if (isset($line['catatan']) && is_string($line['catatan'])) {
-                foreach (self::ekstrakAddonIds($line['catatan']) as $aid) {
-                    $itemAddons[$aid] = $aid;
-                }
-            }
+            $itemAddons = self::addonIdsDariLine($line);
 
             foreach ($itemAddons as $aid) {
                 foreach ($resepPerAddon[$aid] ?? [] as $komp) {
