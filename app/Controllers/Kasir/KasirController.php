@@ -641,7 +641,6 @@ class KasirController
         }
 
         $stok = array_map(static fn (array $m): array => [
-            'menu_id'      => $m['id'],
             'nama_menu'    => $m['name'],
             'harga'        => $m['price'],
             'stok_efektif' => $m['stock'],
