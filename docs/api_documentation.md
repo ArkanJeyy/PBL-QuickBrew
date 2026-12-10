@@ -3852,8 +3852,8 @@ Request body:
 | Field | Tipe | Validasi |
 |-------|------|----------|
 | `nama_lokasi` | string | Wajib, maksimal 120 karakter |
-| `latitude` | number | -90 sampai 90 |
-| `longitude` | number | -180 sampai 180 |
+| `latitude` | number / null | Kondisional | Latitude GPS pelanggan |
+| `longitude` | number / null | Kondisional | Longitude GPS pelanggan |
 | `radius_meter` | number | 5–5000 meter, default 50 |
 
 Pada mode development, admin dapat memperbarui lokasi melalui API. Pada mode production, lokasi dikunci melalui konfigurasi `.env` dan perubahan ditolak dengan HTTP 403.
@@ -3861,8 +3861,10 @@ Pada mode development, admin dapat memperbarui lokasi melalui API. Pada mode pro
 ### 13.5 Integrasi Menu dan Checkout
 
 - API menu mengembalikan HTTP 403 dengan `data.kode` bernilai `lokasi_belum_terverifikasi` apabila sesi verifikasi tidak valid.
-- API checkout menerima field `latitude` dan `longitude` untuk diteruskan ke `CheckoutService`.
-- Penolakan lokasi saat checkout dikembalikan melalui HTTP 403 dan `errors.form`.
+- Validasi koordinat checkout ditangani oleh `CheckoutService`.
+- Jika koordinat tidak dikirim, bernilai `null`, atau string kosong, checkout menggunakan sesi lokasi yang masih valid.
+- Jika koordinat dikirim, kedua koordinat harus valid dan berada dalam radius kafe.
+- Jika `GEOFENCE_ENABLED=false`, pemeriksaan koordinat dan sesi lokasi dilewati.- Penolakan lokasi saat checkout dikembalikan melalui HTTP 403 dan `errors.form`.
 - Akses detail pesanan dengan token valid tidak memerlukan verifikasi lokasi.
 - Ketika geofencing dinonaktifkan, guard lokasi tidak membatasi akses menu.
 
@@ -3879,7 +3881,7 @@ Pada mode development, admin dapat memperbarui lokasi melalui API. Pada mode pro
 | 429 | Rate limit terlampaui |
 | 500 | Kesalahan internal server |
 
-### 13.7 Migrasi dan Pengujian
+## 13.7 Migrasi dan Pengujian
 
 Migrasi database:
 
@@ -3889,10 +3891,10 @@ Pengujian otomatis:
 
 | File | Lulus | Gagal |
 |---|---:|---:|
-| `tests/geofence_api_test.php` | 63 | 0 |
+| `tests/geofence_api_test.php` | 74 | 0 |
 | `tests/geofence_postgis_test.php` | 20 | 0 |
-| **Total** | **83** | **0** |
+| **Total** | **94** | **0** |
 
-Pengujian mencakup verifikasi lokasi, batas radius, guard menu, validasi input, autentikasi, otorisasi, CSRF, rate limit, pengaturan lokasi admin, dan integrasi checkout pada backend.
+Pengujian mencakup verifikasi lokasi, batas radius, guard menu, validasi input, autentikasi, otorisasi, CSRF, rate limit, pengaturan lokasi admin, serta checkout saat geofencing aktif dan nonaktif.
 
 Seluruh pengujian menggunakan database `quickbrew_test`.
