@@ -10,6 +10,9 @@
  */
 declare(strict_types=1);
 
+// Menahan output CLI agar pengujian respons HTTP tetap konsisten.
+ob_start();
+
 ini_set('session.save_path', sys_get_temp_dir());
 ob_start(); // Pertahankan headers_sent() === false di CLI agar http_response_code() tetap berfungsi di PHP 8.3+
 
