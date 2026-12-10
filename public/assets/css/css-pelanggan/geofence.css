@@ -3,8 +3,11 @@
   --geofence-warning-text: #793a1e;
   --geofence-success-bg: #e7f5eb;
   --geofence-success-text: #245c3c;
-  padding: 0 var(--space-page) 32px;
-  background: linear-gradient(var(--color-icon-bg), var(--color-white) 420px);
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: 0;
+  background: var(--color-white);
 }
 
 .geofence-header,
@@ -16,7 +19,9 @@
 
 .geofence-header {
   justify-content: space-between;
-  min-height: 76px;
+  min-height: var(--site-header-height, 76px);
+  padding-inline: max(var(--space-page), calc((100% - var(--page-max-width)) / 2 + var(--space-page)));
+  background: linear-gradient(to bottom, var(--color-icon-bg) 20%, transparent);
 }
 
 .geofence-header__brand {
@@ -25,7 +30,11 @@
   font-weight: var(--fw-extrabold);
 }
 
-.geofence-header__brand img { flex: none; object-fit: contain; }
+.geofence-header__brand img {
+  flex: none;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
 
 .geofence-header__table {
   padding: 6px 12px;
@@ -35,16 +44,27 @@
   font-weight: var(--fw-semibold);
 }
 
-.geofence { padding-top: clamp(16px, 5vh, 48px); }
+.geofence {
+  display: flex;
+  flex: 1;
+  width: min(100%, var(--page-max-width));
+  margin-inline: auto;
+  padding: 0 var(--space-page) max(24px, env(safe-area-inset-bottom));
+}
 
 .geofence__panel {
-  padding: 24px var(--space-page);
-  border: 1px solid var(--color-icon-bg);
-  border-radius: var(--radius-panel);
-  background: var(--color-white);
-  box-shadow: var(--shadow-card-soft);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-page);
+  min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.geofence__intro-group {
+  margin-block: auto;
+  padding-block: clamp(24px, 5vh, 48px);
 }
 
 .geofence__icon {
@@ -87,7 +107,6 @@
 .geofence__limit { margin-top: 8px; color: var(--color-brand-dark); }
 
 .geofence__status {
-  margin-top: 20px;
   padding: 14px;
   border-radius: var(--radius-card);
   background: var(--color-icon-bg);
@@ -151,7 +170,6 @@
 
 .geofence__retry {
   min-height: 44px;
-  margin-top: 16px;
   font-size: var(--fs-empty);
 }
 

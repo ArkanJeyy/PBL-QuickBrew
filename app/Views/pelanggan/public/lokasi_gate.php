@@ -31,10 +31,12 @@ require __DIR__ . '/../../layouts/header.php';
   <main class="geofence" data-geofence data-geofence-url="<?= e($lokasiApiUrl) ?>"
         data-geofence-redirect="<?= e($redirectUrl) ?>">
     <section class="geofence__panel" aria-labelledby="geofence-heading">
-      <div class="geofence__icon" aria-hidden="true"><span class="geofence__pin"></span></div>
-      <h1 id="geofence-heading">Cek lokasi sebelum memesan</h1>
-      <p class="geofence__intro">Pemesanan tersedia saat Anda berada di sekitar <?= e($namaLokasi) ?>.</p>
-      <p class="geofence__limit">Radius pemesanan: <strong><?= e($radius) ?> m</strong></p>
+      <div class="geofence__intro-group">
+        <div class="geofence__icon" aria-hidden="true"><span class="geofence__pin"></span></div>
+        <h1 id="geofence-heading">Cek lokasi sebelum memesan</h1>
+        <p class="geofence__intro">Pemesanan tersedia saat Anda berada di sekitar <?= e($namaLokasi) ?>.</p>
+        <p class="geofence__limit">Radius pemesanan: <strong><?= e($radius) ?> m</strong></p>
+      </div>
 
       <div class="geofence__status" data-geofence-status role="status" aria-atomic="true" hidden>
         <div class="geofence__state">
