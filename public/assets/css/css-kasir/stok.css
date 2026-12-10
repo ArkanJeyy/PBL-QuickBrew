@@ -408,24 +408,6 @@
 }
 
 @media (max-width: 767px) {
-  .halaman-stok {
-    flex-direction: column;
-  }
-
-  .stok-sidebar {
-    position: static;
-    width: 100%;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .stok-sidebar .sidebar-brand,
-  .stok-sidebar:not(.stok-sidebar--owner) .sidebar-nav > a,
-  .stok-sidebar .sidebar-footer {
-    display: none;
-  }
-
   .stok-sidebar + .kasir-main {
     margin-left: 0;
   }

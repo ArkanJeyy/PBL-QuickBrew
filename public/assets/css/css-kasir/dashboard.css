@@ -2461,10 +2461,158 @@ body {
   color: #B91C1C;
 }
 
+/* ==========================================================================
+   RESPONSIF SIDEBAR DRAWER & TOMBOL BURGER KASIR (SEPERTI OWNER)
+   ========================================================================== */
+.kasir-mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #FFFFFF;
+  color: var(--color-text-main);
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.kasir-mobile-menu-btn:hover {
+  background: #F6F0E8;
+  border-color: #C8B9A8;
+}
+
+.kasir-sidebar-close-btn {
+  display: none;
+  margin-right: 2px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #DFCFC0;
+  background: #FAF3EA;
+  color: var(--color-text-main);
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.kasir-sidebar-close-btn:hover {
+  background: #EFE2D2;
+  border-color: #C8B9A8;
+}
+
+.kasir-header-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kasir-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 22, 16, 0.32);
+  z-index: 110;
+}
+
+.kasir-sidebar-backdrop.active {
+  display: block;
+}
+
+@media (max-width: 1200px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 992px) {
   .verify-modal-grid {
     grid-template-columns: 1fr;
     gap: 20px;
+  }
+  .kasir-sidebar:not(.owner-sidebar) {
+    display: flex !important;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    z-index: 120;
+  }
+  .kasir-sidebar:not(.owner-sidebar).open {
+    transform: translateX(0);
+    box-shadow: 8px 0 28px rgba(45, 35, 28, 0.18);
+  }
+  .kasir-main:not(.owner-main) {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 20px 20px 48px 20px;
+  }
+  .kasir-mobile-menu-btn {
+    display: inline-flex;
+  }
+  .kasir-sidebar:not(.owner-sidebar) .kasir-sidebar-close-btn {
+    display: inline-flex;
+  }
+  .top-header {
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .top-header-left {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+  .top-header-right {
+    margin-left: auto;
+  }
+  .top-header-divider {
+    justify-content: space-between !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+  .antrean-header,
+  .antrean-toolbar,
+  .controls-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .search-box {
+    width: 100%;
+    max-width: none;
+  }
+  .table-responsive,
+  .table-container,
+  .antrean-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 640px) {
+  .kasir-main:not(.owner-main) {
+    padding: 16px 14px 40px 14px;
+  }
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .top-header-right {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .header-top-row {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .donut-chart-container {
+    flex-direction: column;
+    gap: 16px;
   }
 }
 
