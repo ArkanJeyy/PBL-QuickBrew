@@ -4,6 +4,10 @@
 
 .page--cart { padding-bottom: 0; }
 
+.page--cart:has(> .popup:not([hidden])) > .cart-header {
+  visibility: hidden;
+}
+
 /* ===== Header ===== */
 .cart-header__back {
   display: block;
@@ -104,13 +108,6 @@
   color: var(--color-text-dark);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* Header tetap terang di atas overlay pop-up Custom (sama seperti halaman Menu) */
-html.is-popup-open .cart-header {
-  position: relative;
-  z-index: 105;
-  pointer-events: none;
 }
 
 .cart-item__media {

@@ -37,7 +37,7 @@ function render_customization_popup(array $options): void
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="popup-title">
       <div class="sheet__scroll">
         <div class="sheet__head">
-          <button type="button" class="sheet__back" data-popup-close aria-label="Kembali ke menu">
+          <button type="button" class="sheet__back" data-popup-close aria-label="Tutup kustomisasi">
             <img src="<?= e(asset('images/icons/icon-arrow-back.svg')) ?>" alt="">
           </button>
           <h2 class="sheet__title" id="popup-title">Kustomisasi</h2>
