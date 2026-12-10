@@ -205,7 +205,7 @@ foreach ($itemPerKategori as $idx => $kat) {
     </aside>
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <main class="kasir-main">
+    <main class="kasir-main kasir-main--dashboard">
 
         <!-- ===== Top Header ===== -->
         <header class="top-header">

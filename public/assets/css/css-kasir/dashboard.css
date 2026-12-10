@@ -215,6 +215,10 @@ body {
   max-width: 1300px;
 }
 
+.kasir-main--dashboard {
+  max-width: none;
+}
+
 /* Header Area */
 .top-header {
   display: flex;
