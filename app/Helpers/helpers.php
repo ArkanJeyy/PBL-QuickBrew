@@ -62,14 +62,18 @@ function view(string $name, array $data = []): void
     require APP_ROOT . '/app/Views/' . $name . '.php';
 }
 
-/** Opsi kustomisasi minuman (app/Models/customization-options.php), dimuat sekali per request. */
-function customization_options(): array
-{
-    static $options = null;
-    if ($options === null) {
-        $options = require APP_ROOT . '/app/Models/customization-options.php';
-    }
-    return $options;
+/**
+ * Mengambil opsi kustomisasi menu dari database.
+ *
+ * Secara default hanya mengambil opsi aktif.
+ * Gunakan true untuk menyertakan opsi nonaktif.
+ */
+function customization_options(
+    bool $includeInactive = false
+): array {
+    require_once APP_ROOT . '/app/Models/KustomisasiModel.php';
+
+    return KustomisasiModel::options($includeInactive);
 }
 
 /** Token CSRF per sesi untuk form POST (mis. Checkout). */

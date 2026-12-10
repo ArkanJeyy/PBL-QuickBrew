@@ -35,12 +35,17 @@ final class MenuController
                 $menus = MenuModel::allForApi();
             }
 
+            $options = customization_options();
+
+            header('Cache-Control: no-store');
+
             http_response_code(200);
 
             echo json_encode([
                 'success' => true,
                 'message' => 'Data menu berhasil diambil.',
                 'data' => $menus,
+                'customization_options' => $options,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         } catch (Throwable $e) {

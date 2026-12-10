@@ -66,7 +66,14 @@ curl -X GET "http://localhost:8000/public/api/pelanggan/menu.php?category=minuma
 | `405` | Metode selain GET | ```json {"success":false,"message":"Method tidak diizinkan.","data":null}``` |
 | `500` | Kesalahan server (mis. DB tidak terhubung) | ```json {"success":false,"message":"Terjadi kesalahan pada server.","data":null}``` |
 
+### Kustomisasi Menu Dinamis
+
+Respons API menu juga menyediakan field `customization_options` yang berisi pilihan ukuran, tipe minuman, level gula, level es, dan add-on aktif beserta harga tambahannya.
+
+Data kustomisasi bersumber dari database dan dapat dikelola melalui API Admin Kustomisasi Menu (bagian 12). Struktur `data` menu tetap dipertahankan.
+
 ---
+
 ## 2. Endpoint Pemesanan
 
 **Base URL endpoint ini**: `http://localhost:8000/public/api/pelanggan/pemesanan.php`
@@ -3606,3 +3613,136 @@ Pengujian menggunakan database `quickbrew_test`.
 Dokumentasi aturan bisnis, transaksi, dan mekanisme
 stok opname tersedia pada
 [STOK_BAHAN_OPNAME.md](STOK_BAHAN_OPNAME.md).
+
+---
+
+## 12. Endpoint Kustomisasi Menu (Admin)
+
+### Autentikasi
+
+- Menggunakan session login admin (`PHPSESSID`).
+- Request PATCH wajib menyertakan header `X-CSRF-Token`.
+- Content-Type untuk PATCH: `application/json`.
+
+### URL
+
+`/public/api/admin/kustomisasi.php`
+
+### 12.1 Daftar Endpoint
+
+| Method | Action | Parameter | Deskripsi |
+|---|---|---|---|
+| GET | list | - | Daftar seluruh grup dan opsi kustomisasi |
+| GET | show | id | Detail opsi kustomisasi |
+| GET | csrf | - | Mengambil token CSRF |
+| PATCH | update | id | Mengubah harga atau status opsi |
+
+Action default adalah `list`.
+
+### 12.2 Grup Kustomisasi
+
+| Grup | Pilihan Awal | Harga Tambahan Awal |
+|---|---|---|
+| size | S, M, L | Rp0, Rp3.000, Rp5.000 |
+| type | Hot, Ice | Rp0 |
+| sugar | Normal, Less, Extra Sugar | Rp0 |
+| ice | Normal, Less, Extra Ice | Rp0 |
+| addons | Extra Shot, Grass Jelly, Boba | Rp4.000, Rp3.000, Rp3.000 |
+
+Harga dan status opsi disimpan di database.
+
+### 12.3 Daftar dan Detail Kustomisasi
+
+```http
+GET /public/api/admin/kustomisasi.php?action=list
+GET /public/api/admin/kustomisasi.php?action=show&id=size-m
+```
+
+Daftar admin mencakup opsi aktif dan nonaktif.
+
+Contoh respons detail:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "size-m",
+    "grup_kode": "size",
+    "nilai": "M",
+    "label": "M",
+    "harga_tambahan": 3000,
+    "aktif": true,
+    "urutan": 2
+  }
+}
+```
+
+### 12.4 Perbarui Kustomisasi
+
+```http
+PATCH /public/api/admin/kustomisasi.php?action=update&id=size-m
+Content-Type: application/json
+X-CSRF-Token: TOKEN_CSRF
+```
+
+Contoh request body:
+
+```json
+{
+  "harga_tambahan": 4500,
+  "aktif": true
+}
+```
+
+| Field | Tipe | Ketentuan |
+|---|---|---|
+| harga_tambahan | integer | Minimal 0 |
+| aktif | boolean | true atau false |
+
+Minimal satu field harus dikirim.
+
+Harga tambahan hanya dapat diubah untuk ukuran dan add-on.
+Grup size, type, sugar, dan ice wajib memiliki minimal satu opsi aktif.
+
+### 12.5 Pengambilan Token CSRF
+
+```http
+GET /public/api/admin/kustomisasi.php?action=csrf
+```
+
+Token tersedia pada `data.csrf_token`.
+
+### 12.6 Integrasi Pelanggan dan Checkout
+
+- API menu pelanggan menyediakan `customization_options` pada respons.
+- Hanya opsi aktif yang ditampilkan kepada pelanggan.
+- Harga tambahan dihitung ulang oleh backend berdasarkan database.
+- Checkout menolak opsi kustomisasi yang tidak aktif.
+- Snapshot kustomisasi disimpan pada detail pesanan untuk menjaga histori harga.
+- Resep add-on tetap dapat digunakan untuk transaksi yang sudah dibuat meskipun opsi dinonaktifkan.
+- Kustomisasi berlaku secara global untuk kategori minuman.
+
+### 12.7 Respons Error
+
+| HTTP Status | Keterangan |
+|---|---|
+| 400 | Parameter atau JSON tidak valid |
+| 401 | Belum login |
+| 403 | Role tidak diizinkan atau CSRF tidak valid |
+| 404 | Opsi tidak ditemukan |
+| 405 | HTTP method tidak sesuai |
+| 415 | Content-Type tidak didukung |
+| 422 | Validasi data gagal |
+| 500 | Kesalahan internal server |
+
+### 12.8 Migrasi dan Pengujian
+
+Migrasi database:
+
+`SQL/migrations/007_kustomisasi_menu_dinamis.sql`
+
+Pengujian otomatis:
+
+`tests/kustomisasi_api_test.php`
+
+Mencakup autentikasi, otorisasi, CSRF, validasi input, perubahan harga, penonaktifan opsi, perhitungan checkout, pembentukan snapshot, dan kebutuhan bahan baku.
