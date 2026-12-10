@@ -392,6 +392,17 @@
   margin-bottom: 0;
 }
 
+.stok-sidebar--owner,
+.stok-sidebar--owner ~ .kasir-main {
+  font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+}
+
+.stok-sidebar--owner ~ .kasir-main .top-header-divider {
+  height: 68px !important;
+  padding-inline: 36px !important;
+  border-bottom: 1px solid #EAE0D5 !important;
+}
+
 @media (max-width: 767px) {
   .stok-sidebar + .kasir-main {
     margin-left: 0;
