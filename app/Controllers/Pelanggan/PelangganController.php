@@ -588,12 +588,15 @@ final class PelangganController
         $redJs  = json_encode($redirectUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
         $mejaHtml = $tableNumber !== null ? '<p>Meja: <strong>' . e($tableNumber) . '</strong></p>' : '';
 
+        $faviconUrl = e(asset('images/favicon.svg'));
+
         echo <<<HTML
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="{$faviconUrl}">
 <title>Verifikasi Lokasi — QuickBrew</title>
 </head>
 <body style="font-family:sans-serif;max-width:460px;margin:48px auto;padding:0 16px;">
