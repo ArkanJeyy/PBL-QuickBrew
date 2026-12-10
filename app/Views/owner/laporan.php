@@ -408,7 +408,7 @@ $fmtStatusTransaksi = static function (array $row): array {
                                 <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
                             </svg>
                         </div>
-                        <span class="owner-kpi-label">Pendapatan per Pesanan</span>
+                        <span class="owner-kpi-label">Rata-rata Pendapatan</span>
                     </div>
                     <strong class="owner-kpi-value" id="kpiAvgPesanan"><?= e(format_rupiah($avgPerPesanan)) ?></strong>
                 </article>
