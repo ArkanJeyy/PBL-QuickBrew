@@ -238,7 +238,12 @@ $_GET = ['page' => 'lokasi-gate'];
 $pelCtrl->lokasiGate();
 $gateHtml = (string) ob_get_clean();
 check(
-    str_contains($gateHtml, 'Verifikasi Lokasi Kafe') && str_contains($gateHtml, 'lokasi.php'),
+    str_contains($gateHtml, 'data-geofence ')
+        && str_contains($gateHtml, 'data-geofence-url=')
+        && str_contains($gateHtml, '/api/pelanggan/lokasi.php')
+        && str_contains($gateHtml, 'data-geofence-redirect=')
+        && str_contains($gateHtml, 'Gedung Teknik Sipil Polinema')
+        && str_contains($gateHtml, '<strong>50 m</strong>'),
     'PelangganController::lokasiGate() merender halaman verifikasi lokasi bila belum lolos'
 );
 

@@ -1,0 +1,158 @@
+.page--geofence {
+  --geofence-warning-bg: #fff2e8;
+  --geofence-warning-text: #793a1e;
+  --geofence-success-bg: #e7f5eb;
+  --geofence-success-text: #245c3c;
+  padding: 0 var(--space-page) 32px;
+  background: linear-gradient(var(--color-icon-bg), var(--color-white) 420px);
+}
+
+.geofence-header,
+.geofence-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.geofence-header {
+  justify-content: space-between;
+  min-height: 76px;
+}
+
+.geofence-header__brand {
+  color: var(--color-brand-dark);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-extrabold);
+}
+
+.geofence-header__brand img { flex: none; object-fit: contain; }
+
+.geofence-header__table {
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  background: var(--color-white);
+  color: var(--color-brand-dark);
+  font-weight: var(--fw-semibold);
+}
+
+.geofence { padding-top: clamp(16px, 5vh, 48px); }
+
+.geofence__panel {
+  padding: 24px var(--space-page);
+  border: 1px solid var(--color-icon-bg);
+  border-radius: var(--radius-panel);
+  background: var(--color-white);
+  box-shadow: var(--shadow-card-soft);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.geofence__icon {
+  display: grid;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-icon-bg);
+  color: var(--color-brand-dark);
+}
+
+.geofence__pin {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+
+.geofence__pin::after {
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+
+.geofence h1 {
+  color: var(--color-brand-dark);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-extrabold);
+  line-height: 1.35;
+}
+
+.geofence__intro { margin-top: 8px; font-size: var(--fs-empty); }
+.geofence__limit { margin-top: 8px; color: var(--color-brand-dark); }
+
+.geofence__status {
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-icon-bg);
+  color: var(--color-brand-dark);
+  text-align: left;
+  line-height: 1.55;
+}
+
+.geofence__status[data-state="error"] {
+  background: var(--geofence-warning-bg);
+  color: var(--geofence-warning-text);
+}
+
+.geofence__status[data-state="success"] {
+  background: var(--geofence-success-bg);
+  color: var(--geofence-success-text);
+}
+
+.geofence__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.geofence__title { font-size: var(--fs-empty); font-weight: var(--fw-bold); }
+
+.geofence__spinner { display: none; }
+
+.geofence__status[data-state="loading"] .geofence__spinner {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: geofence-spin 800ms linear infinite;
+}
+
+@keyframes geofence-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .geofence__status[data-state="loading"] .geofence__spinner { animation: none; }
+}
+
+.geofence__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.geofence__metrics dd {
+  margin: 0;
+  font-size: var(--fs-section-title);
+  font-weight: var(--fw-bold);
+}
+
+.geofence__retry {
+  min-height: 44px;
+  margin-top: 16px;
+  font-size: var(--fs-empty);
+}
+
+.geofence__retry:disabled { opacity: .6; cursor: default; }

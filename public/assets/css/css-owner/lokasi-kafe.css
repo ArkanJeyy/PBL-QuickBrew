@@ -1,0 +1,110 @@
+.owner-lokasi {
+  margin: 22px 0 0;
+  scroll-margin-top: 84px;
+}
+
+.owner-lokasi__header {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.owner-lokasi__header p,
+.owner-lokasi__status {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.owner-lokasi__header p {
+  margin-top: 4px;
+}
+
+.owner-lokasi__badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--badge-warning-bg);
+  color: var(--badge-warning-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.owner-lokasi__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 16px;
+  min-inline-size: 0;
+  border: 0;
+}
+
+.owner-lokasi__field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.owner-lokasi__field--nama,
+.owner-lokasi__actions {
+  grid-column: 1 / -1;
+}
+
+.owner-lokasi__field input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-main);
+  background: var(--color-card-bg);
+  font: inherit;
+  font-weight: 400;
+}
+
+.owner-lokasi__field input:read-only {
+  background: var(--color-bg-page);
+}
+
+.owner-lokasi__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.owner-lokasi button {
+  width: auto;
+  padding-inline: 14px;
+}
+
+.owner-lokasi button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.owner-lokasi__status {
+  margin-top: 12px;
+}
+
+.owner-lokasi__status[data-keadaan="galat"] {
+  color: var(--badge-process-text);
+}
+
+.owner-lokasi__status[data-keadaan="sukses"] {
+  color: var(--badge-success-text);
+}
+
+.owner-lokasi__ulang {
+  margin-top: 8px;
+}
+
+.owner-lokasi [hidden] {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .owner-lokasi {
+    padding: 16px;
+  }
+
+  .owner-lokasi__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

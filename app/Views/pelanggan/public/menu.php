@@ -45,7 +45,7 @@ require __DIR__ . '/../component/menu-header.php';
       <h1 class="menu-title__text">Menu</h1>
     </div>
 
-    <div class="menu-tools">
+    <div class="menu-tools" data-menu-tools>
       <button type="button" class="search-field" data-search-open aria-haspopup="dialog">
         <img class="search-field__icon" src="<?= e(asset('images/icons/icon-search.svg')) ?>" alt="">
         <span class="search-field__text">Cari menu..</span>
@@ -70,10 +70,11 @@ require __DIR__ . '/../component/menu-header.php';
     <!-- Pintasan ke Status Pesanan terakhir (session), muncul setelah pelanggan membuat pesanan -->
 <?php render_order_shortcut($orders); ?>
 
-    <!-- Keadaan memuat / gagal memuat menu dari API -->
+    <!-- Status pemuatan menu dan tindakan pemulihan -->
     <div class="menu-state" data-menu-state role="status" aria-live="polite">
       <p class="menu-state__text" data-menu-state-text>Memuat menu…</p>
       <button type="button" class="btn btn--outline menu-state__retry" data-menu-retry hidden>Coba lagi</button>
+      <button type="button" class="btn menu-state__location" data-menu-location hidden>Cek Ulang Lokasi</button>
     </div>
 
     <!-- Diisi menu.js dari API: judul kategori + kartu menu, urut per kategori -->
