@@ -34,7 +34,11 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
     <title>Stok <?= e($labelPeran) ?> - QuickBrew</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <?php if ($untukOwner): ?>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <?php else: ?>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css')) ?>">
 
@@ -58,7 +62,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                         main:    '#2D231C',
                     },
                     fontFamily: {
-                        sans: ['Poppins', 'sans-serif'],
+                        sans: <?= $untukOwner ? "['Plus Jakarta Sans', 'Poppins', 'sans-serif']" : "['Poppins', 'sans-serif']" ?>,
                     },
                     borderRadius: {
                         'xl2': '1rem',
