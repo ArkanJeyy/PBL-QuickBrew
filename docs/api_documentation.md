@@ -13,6 +13,7 @@ Dokumentasi ini menjelaskan semua endpoint API yang tersedia.
 
 ### Deskripsi
 Mengembalikan data menu *aktif* dalam format JSON. Mendukung filter berdasarkan **ID** atau **kategori**.
+Jika geofencing aktif, pelanggan harus memiliki sesi verifikasi lokasi yang valid sebelum mengakses API menu. Jika belum terverifikasi, API mengembalikan HTTP 403 dengan `data.kode` bernilai `lokasi_belum_terverifikasi`. Lihat bagian 13.
 
 ### Parameter Query
 | Parameter | Tipe | Wajib | Keterangan |
@@ -63,6 +64,7 @@ curl -X GET "http://localhost:8000/public/api/pelanggan/menu.php?category=minuma
 ### Respons Error
 | Kode | Kondisi | Contoh Body |
 |------|----------|-------------|
+| `403` | Sesi verifikasi lokasi tidak valid | `data.kode: lokasi_belum_terverifikasi` |
 | `405` | Metode selain GET | ```json {"success":false,"message":"Method tidak diizinkan.","data":null}``` |
 | `500` | Kesalahan server (mis. DB tidak terhubung) | ```json {"success":false,"message":"Terjadi kesalahan pada server.","data":null}``` |
 
@@ -99,6 +101,7 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 - Mengirim ulang `csrf_token` yang sudah berhasil tidak membuat pesanan baru (dibalas pesanan yang sama, `200`).
 - Pesanan baru ditolak (`409`) selama masih ada pesanan di sesi ini yang belum dibayar.
 - Metode `qris` langsung membuat transaksi QRIS Midtrans; bila gagal, pesanan ditandai batal (`502`).
+- Koordinat GPS diteruskan ke `CheckoutService` untuk verifikasi geofencing. Penolakan lokasi dikembalikan melalui HTTP 403 dan `errors.form`. Lihat bagian 13.
 
 #### Request Body (JSON)
 | Field | Tipe | Wajib | Keterangan |
@@ -110,6 +113,8 @@ Aturan yang sama dengan checkout form (`CheckoutService::proses()`):
 | `metode` | string | ✅ | Metode pembayaran: `"tunai"` atau `"qris"` |
 | `catatan` | string | ❌ | Catatan umum pesanan (maks. 150 karakter) |
 | `items` | array | ✅ | Array item pesanan (lihat tabel di bawah) |
+| `latitude` | number | Kondisional | Latitude GPS pelanggan untuk verifikasi lokasi |
+| `longitude` | number | Kondisional | Longitude GPS pelanggan untuk verifikasi lokasi |
 
 #### Struktur tiap objek dalam `items`
 | Field | Tipe | Wajib | Keterangan |
@@ -3746,3 +3751,138 @@ Pengujian otomatis:
 `tests/kustomisasi_api_test.php`
 
 Mencakup autentikasi, otorisasi, CSRF, validasi input, perubahan harga, penonaktifan opsi, perhitungan checkout, pembentukan snapshot, dan kebutuhan bahan baku.
+
+---
+
+## 13. Endpoint PostGIS Geofencing
+
+Geofencing membatasi akses menu dan pembuatan pesanan berdasarkan lokasi pelanggan menggunakan PostGIS.
+
+### 13.1 Daftar Endpoint
+
+| Method | Endpoint | Akses | Fungsi |
+|--------|----------|-------|--------|
+| GET | `/pelanggan/lokasi.php` | Publik | Status verifikasi lokasi |
+| POST | `/pelanggan/lokasi.php` | Publik | Verifikasi koordinat pelanggan |
+| GET | `/admin/lokasi.php` | Admin | Pengaturan lokasi kafe |
+| PUT | `/admin/lokasi.php` | Admin + CSRF | Perbarui lokasi kafe |
+
+### 13.2 Status Verifikasi Lokasi
+
+`GET /pelanggan/lokasi.php`
+
+Field respons `data` berdasarkan kontrak backend:
+
+| Field | Tipe | Keterangan |
+|-------|------|------------|
+| `geofence_enabled` | boolean | Status fitur geofencing |
+| `verified` | boolean | Status verifikasi pelanggan |
+| `nama_lokasi` | string | Nama lokasi kafe |
+| `radius_meter` | number | Radius pemesanan |
+| `jarak_meter` | number/null | Jarak pelanggan dari kafe |
+| `redirect` | string/null | Tujuan redirect internal |
+
+### 13.3 Verifikasi Lokasi Pelanggan
+
+`POST /pelanggan/lokasi.php`
+
+Header: `Content-Type: application/json`
+
+Request body:
+
+```json
+{
+  "latitude": -7.943972,
+  "longitude": 112.614585
+}
+```
+
+Respons berhasil (200):
+
+```json
+{
+  "success": true,
+  "message": "Lokasi berhasil diverifikasi.",
+  "data": {
+    "verified": true,
+    "jarak_meter": 0,
+    "radius_meter": 50,
+    "nama_lokasi": "QuickBrew",
+    "redirect": null
+  }
+}
+```
+
+Jika pelanggan berada di luar radius, API mengembalikan HTTP 403 dengan `data.kode` bernilai `diluar_radius`.
+
+Ketentuan:
+
+- Latitude: -90 sampai 90.
+- Longitude: -180 sampai 180.
+- Koordinat dikirim sebagai JSON number.
+- Masa berlaku verifikasi: 30 menit sesuai kontrak backend.
+- Rate limit: 30 percobaan per 5 menit per IP.
+
+### 13.4 Pengaturan Lokasi Kafe
+
+`GET /admin/lokasi.php`
+
+Mengembalikan pengaturan lokasi kafe, termasuk koordinat, radius, sumber konfigurasi (`source`), dan status penguncian (`locked_by_env`).
+
+`PUT /admin/lokasi.php`
+
+Header:
+
+- `Content-Type: application/json`
+- `X-CSRF-Token: <token>`
+
+Token CSRF dapat diperoleh melalui `/admin/menu.php?action=csrf`.
+
+Request body:
+
+```json
+{
+  "nama_lokasi": "QuickBrew",
+  "latitude": -7.943972,
+  "longitude": 112.614585,
+  "radius_meter": 50
+}
+```
+
+| Field | Tipe | Validasi |
+|-------|------|----------|
+| `nama_lokasi` | string | Wajib, maksimal 120 karakter |
+| `latitude` | number | -90 sampai 90 |
+| `longitude` | number | -180 sampai 180 |
+| `radius_meter` | number | 5–5000 meter, default 50 |
+
+Pada mode development, admin dapat memperbarui lokasi melalui API. Pada mode production, lokasi dikunci melalui konfigurasi `.env` dan perubahan ditolak dengan HTTP 403.
+
+### 13.5 Integrasi Menu dan Checkout
+
+- API menu mengembalikan HTTP 403 dengan `data.kode` bernilai `lokasi_belum_terverifikasi` apabila sesi verifikasi tidak valid.
+- API checkout menerima field `latitude` dan `longitude` untuk diteruskan ke `CheckoutService`.
+- Penolakan lokasi saat checkout dikembalikan melalui HTTP 403 dan `errors.form`.
+- Akses detail pesanan dengan token valid tidak memerlukan verifikasi lokasi.
+- Ketika geofencing dinonaktifkan, guard lokasi tidak membatasi akses menu.
+
+### 13.6 Respons Error
+
+| Status | Keterangan |
+|--------|------------|
+| 400 | JSON tidak valid |
+| 401 | Admin belum login |
+| 403 | Lokasi ditolak, sesi tidak valid, role tidak sesuai, CSRF tidak valid, atau konfigurasi terkunci |
+| 405 | Method tidak diizinkan |
+| 415 | Content-Type tidak sesuai |
+| 422 | Input tidak valid |
+| 429 | Rate limit terlampaui |
+| 500 | Kesalahan internal server |
+
+### 13.7 Pengujian
+
+```bash
+php tests/geofence_api_test.php
+```
+
+Pemeriksaan awal file dan syntax PHP telah berhasil (14 lulus, 0 gagal). Pengujian HTTP dan integrasi PostGIS menunggu ketersediaan model, service, dan migration dari backend.
