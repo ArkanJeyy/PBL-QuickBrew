@@ -43,6 +43,35 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const sidebarOwner = document.getElementById('owner-sidebar');
+    const tombolSidebarOwner = document.getElementById('btnOwnerSidebarToggle');
+    if (sidebarOwner && tombolSidebarOwner) {
+        const aturSidebarOwner = (terbuka) => {
+            sidebarOwner.classList.toggle('open', terbuka);
+            tombolSidebarOwner.setAttribute('aria-expanded', String(terbuka));
+            tombolSidebarOwner.setAttribute('aria-label', terbuka ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+        };
+
+        tombolSidebarOwner.addEventListener('click', () => {
+            aturSidebarOwner(!sidebarOwner.classList.contains('open'));
+        });
+        document.addEventListener('click', (event) => {
+            if (!sidebarOwner.classList.contains('open') || tombolSidebarOwner.contains(event.target)) return;
+            if (!sidebarOwner.contains(event.target)) {
+                aturSidebarOwner(false);
+            } else if (event.target.closest('[data-stok-link], [data-owner-soon]')) {
+                aturSidebarOwner(false);
+                tombolSidebarOwner.focus({ preventScroll: true });
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && sidebarOwner.classList.contains('open')) {
+                aturSidebarOwner(false);
+                tombolSidebarOwner.focus();
+            }
+        });
+    }
+
     const toastOwner = document.getElementById('apiToastContainer');
     if (toastOwner && window.QuickBrewKasir) {
         document.querySelectorAll('.owner-sidebar [data-owner-soon]').forEach((link) => {
