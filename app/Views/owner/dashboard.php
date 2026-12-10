@@ -315,7 +315,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
                                 <polyline points="12 6 12 12 16 14"></polyline>
                             </svg>
                         </div>
-                        <span class="owner-kpi-label">Pendapatan per Pesanan</span>
+                        <span class="owner-kpi-label">Rata-rata Pendapatan</span>
                     </div>
                     <strong class="owner-kpi-value" id="kpiAvgPesanan"><?= e(format_rupiah($avgPerPesanan)) ?></strong>
                 </article>
