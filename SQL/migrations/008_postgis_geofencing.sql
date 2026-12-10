@@ -1,5 +1,5 @@
 -- =====================================================================
---  Migrasi 007: PostGIS Geofencing Lokasi Kafe (Radius 50 Meter)
+--  Migrasi 008: PostGIS Geofencing Lokasi Kafe (Radius 50 Meter)
 --  (Aman dijalankan berulang kali / idempoten)
 -- =====================================================================
 

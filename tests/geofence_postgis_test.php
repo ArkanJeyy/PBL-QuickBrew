@@ -47,11 +47,11 @@ if ($activeDb !== 'quickbrew_test') {
     exit(1);
 }
 
-// Reset bersih via SQL/QuickBrew.sql + uji idempotensi migrasi 007 (2x eksekusi)
+// Reset bersih via SQL/QuickBrew.sql + uji idempotensi migrasi 008 (2x eksekusi)
 $pdo->exec((string) file_get_contents(APP_ROOT . '/SQL/QuickBrew.sql'));
-$mig007 = (string) file_get_contents(APP_ROOT . '/SQL/migrations/007_postgis_geofencing.sql');
-$pdo->exec($mig007);
-$pdo->exec($mig007);
+$mig008 = (string) file_get_contents(APP_ROOT . '/SQL/migrations/008_postgis_geofencing.sql');
+$pdo->exec($mig008);
+$pdo->exec($mig008);
 
 $passed = 0;
 $failed = 0;
@@ -87,10 +87,12 @@ check(
     'Seed awal lokasi_cafe menunjuk Gedung Teknik Sipil Polinema (50 m)'
 );
 
-// 2. Evaluasi jarak PostGIS (0 m, ~25 m, > 50 m, & koordinat tidak valid)
-$evalTepat = GeofenceService::evaluasi(-7.943972, 112.614585);
-$evalDalam = GeofenceService::evaluasi(-7.943750, 112.614585); // ~24.6 m ke utara
-$evalLuar  = GeofenceService::evaluasi(-7.945000, 112.614585); // ~114 m ke selatan
+// 2. Evaluasi jarak PostGIS (0 m, ~25 m, batas ~49 m vs ~51 m, > 100 m, & koordinat tidak valid)
+$evalTepat      = GeofenceService::evaluasi(-7.943972, 112.614585);
+$evalDalam      = GeofenceService::evaluasi(-7.943750, 112.614585); // ~24.6 m ke utara
+$evalBatasDalam = GeofenceService::evaluasi(-7.943530, 112.614585); // ~48.9 m ke utara (lolos)
+$evalBatasLuar  = GeofenceService::evaluasi(-7.943505, 112.614585); // ~51.6 m ke utara (ditolak)
+$evalLuar       = GeofenceService::evaluasi(-7.945000, 112.614585); // ~114 m ke selatan
 
 check(
     $evalTepat['diizinkan'] === true && $evalTepat['jarak_meter'] === 0.0,
@@ -100,6 +102,15 @@ check(
     $evalDalam['diizinkan'] === true && $evalDalam['jarak_meter'] > 15 && $evalDalam['jarak_meter'] <= 50,
     'Titik ~25 m dalam radius 50 m diizinkan',
     "jarak={$evalDalam['jarak_meter']}"
+);
+check(
+    $evalBatasDalam['diizinkan'] === true
+        && $evalBatasDalam['jarak_meter'] > 45
+        && $evalBatasDalam['jarak_meter'] <= 50
+        && $evalBatasLuar['diizinkan'] === false
+        && $evalBatasLuar['jarak_meter'] > 50,
+    'Batas tepat 50 m membedakan titik ~49 m (diizinkan) vs ~51 m (ditolak)',
+    "dalam={$evalBatasDalam['jarak_meter']} luar={$evalBatasLuar['jarak_meter']}"
 );
 check(
     $evalLuar['diizinkan'] === false && $evalLuar['jarak_meter'] > 50,
