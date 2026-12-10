@@ -1,5 +1,6 @@
 <?php
 require_once APP_ROOT . '/app/Services/PembayaranService.php';
+require_once APP_ROOT . '/app/Services/GeofenceService.php';
 
 /**
  * Proses checkout pelanggan, dipakai bersama oleh:
@@ -134,6 +135,31 @@ final class CheckoutService
         }
         if ($errors) {
             return $hasil($csrfValid ? 422 : 403, $errors);
+        }
+
+        // Geofencing PostGIS: evaluasi koordinat bila dikirim atau wajibkan sesi terverifikasi
+        if (GeofenceService::aktif()) {
+            $hasLat = array_key_exists('latitude', $input) && $input['latitude'] !== null && $input['latitude'] !== '';
+            $hasLng = array_key_exists('longitude', $input) && $input['longitude'] !== null && $input['longitude'] !== '';
+
+            if ($hasLat || $hasLng) {
+                $koord = GeofenceService::parseKoordinat($input['latitude'] ?? null, $input['longitude'] ?? null);
+                if ($koord === null) {
+                    return $hasil(422, ['form' => 'Koordinat lokasi tidak valid.']);
+                }
+                $eval = GeofenceService::verifikasiDanSimpanSesi($koord['latitude'], $koord['longitude']);
+                if (!$eval['diizinkan']) {
+                    return $hasil(403, ['form' => $eval['pesan']]);
+                }
+            } elseif (!GeofenceService::sesiValid()) {
+                $lokasi = LokasiCafeModel::aktif();
+                return $hasil(403, [
+                    'form' => sprintf(
+                        'Verifikasi lokasi dalam radius %.0f m diperlukan sebelum membuat pesanan.',
+                        $lokasi['radius_meter']
+                    ),
+                ]);
+            }
         }
 
         // Aturan: pesanan sebelumnya di sesi ini harus dibayar dulu sebelum membuat pesanan baru

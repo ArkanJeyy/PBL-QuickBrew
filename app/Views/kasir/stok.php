@@ -34,9 +34,16 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
     <title>Stok <?= e($labelPeran) ?> - QuickBrew</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <?php if ($untukOwner): ?>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <?php else: ?>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-kasir/stok.css')) ?>">
+    <?php if ($untukOwner): ?>
+        <link rel="stylesheet" href="<?= e(asset('css/css-owner/layout.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-owner/layout.css')) ?>">
+    <?php endif; ?>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -58,7 +65,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                         main:    '#2D231C',
                     },
                     fontFamily: {
-                        sans: ['Poppins', 'sans-serif'],
+                        sans: <?= $untukOwner ? "['Plus Jakarta Sans', 'Poppins', 'sans-serif']" : "['Poppins', 'sans-serif']" ?>,
                     },
                     borderRadius: {
                         'xl2': '1rem',
@@ -85,7 +92,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         }
     </style>
 </head>
-<body class="halaman-stok tw-font-sans">
+<body class="halaman-stok <?= $untukOwner ? 'owner-body' : 'tw-font-sans' ?>">
     <?php if ($untukOwner): ?>
         <?php $halamanOwner = 'owner-stok'; require __DIR__ . '/../owner/sidebar.php'; ?>
     <?php else: ?>
@@ -143,8 +150,19 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
     <?php endif; ?>
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
+    <main class="kasir-main <?= $untukOwner ? 'owner-main' : 'tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]' ?>">
         <!-- ===== Top Header Bar ===== -->
+        <?php if ($untukOwner): ?>
+        <header class="owner-topbar">
+            <div class="owner-topbar-left">
+                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle"
+                        aria-label="Buka menu navigasi" aria-controls="owner-sidebar" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M3 6h18M3 12h18M3 18h18"></path>
+                    </svg>
+                </button>
+            </div>
+        <?php else: ?>
         <header class="top-header-divider tw-relative tw-z-30 tw-flex tw-h-16 tw-w-full tw-items-center tw-justify-end !tw-border-b !tw-border-solid !tw-border-[#D9C8B0] tw-bg-page tw-px-8 tw-overflow-visible" style="border-bottom: 1px solid #D9C8B0 !important;">
             <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -153,6 +171,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                     <line x1="3" y1="18" x2="21" y2="18"></line>
                 </svg>
             </button>
+        <?php endif; ?>
             <div class="header-top-row tw-flex tw-items-center tw-gap-4">
                 <button type="button" class="btn-icon-bell" title="Notifikasi" aria-label="Notifikasi">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -203,9 +222,9 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </header>
 
         <!-- ===== Area Konten Halaman ===== -->
-        <div class="stok-content tw-px-8 tw-pt-6 tw-pb-10" data-stok-kasir data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
+        <div class="stok-content <?= $untukOwner ? 'owner-content-wrap' : 'tw-px-8 tw-pt-6 tw-pb-10' ?>" data-stok-kasir data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
             <div class="stok-section-header">
-                <h1 id="stok-heading" class="stok-page-title tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
+                <h1 id="stok-heading" class="stok-page-title <?= $untukOwner ? 'owner-page-title' : 'tw-m-0 tw-text-2xl tw-font-bold tw-text-main' ?>">Stok</h1>
                 <?php if (!$untukOwner): ?>
                 <?php
                     $stokHariIniIso = date('Y-m-d');

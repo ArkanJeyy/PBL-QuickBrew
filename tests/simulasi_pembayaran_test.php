@@ -25,6 +25,7 @@ putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=dummy-app-secret-unittest-only-0123456789');
 // Konstanta ENABLE_PAYMENT_SIMULATION = true; variasi skenario lewat env saat membuat PembayaranService baru
 putenv('ENABLE_PAYMENT_SIMULATION=true');
+putenv('GEOFENCE_ENABLED=false');
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once APP_ROOT . '/app/Helpers/helpers.php';

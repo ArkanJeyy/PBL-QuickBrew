@@ -139,7 +139,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
     <link rel="icon" href="<?= e(asset('images/logo.png')) ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/css-owner/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-owner/dashboard.css')) ?>">
 </head>
@@ -189,7 +189,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
                     </button>
 
                     <div class="profile-dropdown-menu" id="profileDropdownMenu">
-                        <a href="<?= e(url('kasir-profil')) ?>" class="dropdown-item">
+                        <a href="<?= e(url('owner-pengaturan')) ?>" class="dropdown-item">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                                 <circle cx="12" cy="7" r="4"></circle>

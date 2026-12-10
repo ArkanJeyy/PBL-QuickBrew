@@ -392,19 +392,15 @@
   margin-bottom: 0;
 }
 
-.stok-sidebar--owner {
-  background-color: #EFE2D2;
+.stok-sidebar--owner,
+.stok-sidebar--owner ~ .kasir-main {
+  font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
 }
 
-.stok-sidebar--owner .nav-link {
-  padding: 11px 14px;
-  gap: 12px;
-  font-size: 13.5px;
-  border-radius: 10px;
-}
-
-.stok-sidebar--owner .nav-link.active {
-  background-color: #E3CEB6;
+.stok-sidebar--owner ~ .kasir-main .top-header-divider {
+  height: 68px !important;
+  padding-inline: 36px !important;
+  border-bottom: 1px solid #EAE0D5 !important;
 }
 
 @media (max-width: 767px) {
@@ -414,7 +410,7 @@
 }
 
 @media (max-width: 540px) {
-  .kasir-main .stok-content {
+  .halaman-stok:not(.owner-body) .stok-content {
     padding-inline: 16px;
   }
 

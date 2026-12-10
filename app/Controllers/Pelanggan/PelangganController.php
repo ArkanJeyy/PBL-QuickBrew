@@ -2,6 +2,7 @@
 require_once APP_ROOT . '/app/Helpers/QrSvg.php';
 require_once APP_ROOT . '/app/Services/PembayaranService.php';
 require_once APP_ROOT . '/app/Services/CheckoutService.php';
+require_once APP_ROOT . '/app/Services/GeofenceService.php';
 
 /**
  * Controller halaman pelanggan: beranda, menu, keranjang, checkout, pembayaran, status pesanan, QR meja.
@@ -106,6 +107,10 @@ final class PelangganController
 
     public function home(): void
     {
+        if (!$this->wajibLokasiGate()) {
+            return;
+        }
+
         view('pelanggan/public/index', [
             'favorites'   => MenuModel::favorites(6),
             'tableNumber' => $this->tableNumber(),
@@ -119,6 +124,10 @@ final class PelangganController
      */
     public function menu(): void
     {
+        if (!$this->wajibLokasiGate()) {
+            return;
+        }
+
         // Ikon kategori yang tersedia (icon-cat-<slug>.svg); kategori tanpa ikon memakai ikon "all"
         $categoryIcons = array_map(
             static fn (string $file): string => substr(basename($file, '.svg'), strlen('icon-cat-')),
@@ -140,6 +149,10 @@ final class PelangganController
 
     public function cart(): void
     {
+        if (!$this->wajibLokasiGate()) {
+            return;
+        }
+
         view('pelanggan/public/cart', [
             'custOptions' => require APP_ROOT . '/app/Models/customization-options.php', // pop-up ubah minuman
             'tableNumber' => $this->tableNumber(),
@@ -156,6 +169,10 @@ final class PelangganController
      */
     public function checkout(): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' && !$this->wajibLokasiGate()) {
+            return;
+        }
+
         $old    = ['nama' => '', 'email' => '', 'metode' => 'qris', 'catatan' => ''];
         $errors = [];
 
@@ -499,6 +516,10 @@ final class PelangganController
 
     public function qr(): void
     {
+        if (!$this->wajibLokasiGate()) {
+            return;
+        }
+
         $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $originUrl = $scheme . '://' . $host . BASE_URL;
@@ -508,5 +529,116 @@ final class PelangganController
             'tableNumber' => $this->tableNumber(),
             'originUrl'   => $originUrl,
         ]);
+    }
+
+    /**
+     * Halaman verifikasi lokasi pelanggan (Geofence Gate).
+     * Memakai view resmi Front-End bila tersedia, atau fallback HTML minimal sampai view siap.
+     */
+    public function lokasiGate(): void
+    {
+        if (GeofenceService::sesiValid()) {
+            $this->redirectTo(GeofenceService::ambilRedirectTujuan(url('home')));
+            return;
+        }
+
+        $lokasi      = LokasiCafeModel::aktif();
+        $redirectUrl = GeofenceService::ambilRedirectTujuan(url('home'));
+        $lokasiApi   = BASE_URL . '/api/pelanggan/lokasi.php';
+        $tableNumber = $this->tableNumber();
+
+        if (is_file(APP_ROOT . '/app/Views/pelanggan/public/lokasi_gate.php')) {
+            view('pelanggan/public/lokasi_gate', [
+                'lokasi'       => $lokasi,
+                'redirectUrl'  => $redirectUrl,
+                'lokasiApiUrl' => $lokasiApi,
+                'tableNumber'  => $tableNumber,
+            ]);
+            return;
+        }
+
+        $this->renderLokasiGateFallback($lokasi, $redirectUrl, $lokasiApi, $tableNumber);
+    }
+
+    /** Pastikan sesi pelanggan terverifikasi dalam radius kafe sebelum membuka halaman pemesanan. */
+    private function wajibLokasiGate(): bool
+    {
+        if (GeofenceService::sesiValid()) {
+            return true;
+        }
+
+        GeofenceService::simpanRedirectTujuan($_SERVER['REQUEST_URI'] ?? null);
+        $this->redirectTo(url('lokasi-gate'));
+        return false;
+    }
+
+    private function renderLokasiGateFallback(
+        array $lokasi,
+        string $redirectUrl,
+        string $lokasiApi,
+        ?string $tableNumber
+    ): void {
+        if (!headers_sent()) {
+            http_response_code(403);
+            header('Content-Type: text/html; charset=utf-8');
+        }
+        $nama   = e($lokasi['nama_lokasi']);
+        $radius = e((string) round((float) $lokasi['radius_meter']));
+        $apiJs  = json_encode($lokasiApi, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
+        $redJs  = json_encode($redirectUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
+        $mejaHtml = $tableNumber !== null ? '<p>Meja: <strong>' . e($tableNumber) . '</strong></p>' : '';
+
+        echo <<<HTML
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verifikasi Lokasi — QuickBrew</title>
+</head>
+<body style="font-family:sans-serif;max-width:460px;margin:48px auto;padding:0 16px;">
+<h1>Verifikasi Lokasi Kafe</h1>
+{$mejaHtml}
+<p>Pemesanan di <strong>{$nama}</strong> hanya tersedia dalam radius <strong>{$radius} meter</strong>.</p>
+<p id="status">Meminta izin akses lokasi (GPS)...</p>
+<button type="button" id="retry" style="padding:10px 16px;cursor:pointer;">Cek Ulang Lokasi</button>
+<script>
+(function(){
+  var apiUrl = {$apiJs};
+  var fallbackRedirect = {$redJs};
+  var statusEl = document.getElementById('status');
+  var retryBtn = document.getElementById('retry');
+  function cek(){
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Browser tidak mendukung Geolocation.';
+      return;
+    }
+    statusEl.textContent = 'Memeriksa posisi Anda...';
+    navigator.geolocation.getCurrentPosition(function(pos){
+      fetch(apiUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type':'application/json','Accept':'application/json'},
+        body: JSON.stringify({latitude: pos.coords.latitude, longitude: pos.coords.longitude})
+      }).then(function(r){ return r.json(); }).then(function(body){
+        if (body && body.success) {
+          window.location.replace((body.data && body.data.redirect) || fallbackRedirect);
+          return;
+        }
+        statusEl.textContent = (body && body.message) || 'Lokasi di luar jangkauan kafe.';
+      }).catch(function(){
+        statusEl.textContent = 'Gagal memverifikasi lokasi ke server.';
+      });
+    }, function(){
+      statusEl.textContent = 'Izin lokasi ditolak. Aktifkan GPS browser lalu tekan Cek Ulang Lokasi.';
+    }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+  }
+  retryBtn.addEventListener('click', cek);
+  cek();
+})();
+</script>
+</body>
+</html>
+HTML;
     }
 }
