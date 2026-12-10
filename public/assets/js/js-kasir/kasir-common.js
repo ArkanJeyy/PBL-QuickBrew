@@ -695,16 +695,6 @@
         backdrop.classList.remove('active');
         sidebarToggle.setAttribute('aria-expanded', 'false');
       };
-      var brandHeader = kasirSidebar.querySelector('.sidebar-brand');
-      if (brandHeader && !brandHeader.querySelector('.kasir-sidebar-close-btn')) {
-        var closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.className = 'kasir-sidebar-close-btn';
-        closeBtn.setAttribute('aria-label', 'Tutup menu navigasi');
-        closeBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>';
-        closeBtn.addEventListener('click', closeSidebar);
-        brandHeader.insertBefore(closeBtn, brandHeader.firstChild);
-      }
       sidebarToggle.addEventListener('click', function (e) {
         e.stopPropagation();
         var opened = kasirSidebar.classList.toggle('open');
