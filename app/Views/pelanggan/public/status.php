@@ -6,7 +6,7 @@
  * Variabel dari PelangganController::status():
  *   $order       array|null  Hasil PemesananModel::find(); null bila id/token tidak cocok
  *   $view        array|null  PemesananModel::statusView(): state (unpaid|progress|done|cancel), title, desc, steps
- *   $statusUrl   string      URL halaman ini (tombol "Perbarui Status" = muat ulang)
+ *   $statusUrl   string      URL halaman ini untuk tautan kembali dari invoice
  *   $paymentUrl  string      URL halaman Pembayaran (tombol "Selesaikan Pembayaran")
  *   $estimate    string      Teks estimasi, mis. "10 - 15 menit"
  *   $tableNumber string|null Nomor meja dari QR
@@ -35,12 +35,14 @@ $backUrl     = url();
 $backLabel   = 'Kembali ke beranda';
 
 $state = $view['state'] ?? '';
+$stateFinal = in_array($state, ['done', 'cancel'], true);
+$withActions = $invoiceReady || $state === 'unpaid' || $stateFinal;
 
 require __DIR__ . '/../../layouts/header.php';
 require __DIR__ . '/../component/cart-header.php';
 ?>
 
-  <main class="checkout-main main-panel status-main<?= $invoiceReady ? ' status-main--paid' : '' ?>"<?php if ($order): ?>
+  <main class="checkout-main main-panel status-main"<?php if ($order): ?>
         data-status-api="<?= e($statusApiUrl . '?' . http_build_query(['id' => (int) $order['id'], 't' => tok((int) $order['id'])])) ?>"
         data-status-state="<?= e($state) ?>"<?php endif; ?>>
 <?php if (!$order): ?>
@@ -71,11 +73,10 @@ require __DIR__ . '/../component/cart-header.php';
     </section>
 
     <!-- Tombol bawah per keadaan; status.js menampilkan yang sesuai saat status berubah -->
-    <div class="checkout-submit">
-      <a class="btn btn--block btn--outline checkout-submit__btn status-invoice-action" href="<?= e($invoiceUrl) ?>" data-status-invoice<?= $invoiceReady ? '' : ' hidden' ?>>Lihat Invoice</a>
+    <div class="checkout-submit status-submit" data-status-actions<?= $withActions ? '' : ' hidden' ?>>
+      <a class="btn btn--block btn--outline checkout-submit__btn" href="<?= e($invoiceUrl) ?>" data-status-invoice<?= $invoiceReady ? '' : ' hidden' ?>>Lihat Invoice</a>
       <a class="btn btn--block checkout-submit__btn" href="<?= e($paymentUrl) ?>" data-status-action="unpaid"<?= $state === 'unpaid' ? '' : ' hidden' ?>>Selesaikan Pembayaran</a>
-      <a class="btn btn--block checkout-submit__btn" href="<?= e($statusUrl) ?>" data-status-action="progress"<?= $state === 'progress' ? '' : ' hidden' ?>>Perbarui Status</a>
-      <a class="btn btn--block checkout-submit__btn" href="<?= e(url()) ?>" data-status-action="final"<?= in_array($state, ['unpaid', 'progress'], true) ? ' hidden' : '' ?>>Kembali ke Beranda</a>
+      <a class="btn btn--block checkout-submit__btn" href="<?= e(url()) ?>" data-status-action="final"<?= $stateFinal ? '' : ' hidden' ?>>Kembali ke Beranda</a>
     </div>
 <?php endif; ?>
   </main>
