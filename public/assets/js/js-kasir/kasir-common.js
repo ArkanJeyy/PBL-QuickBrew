@@ -73,11 +73,17 @@
     if (el) el.textContent = val;
   }
 
+  var toastTimer = null;
+
   function showToast(toastContainer, tipe, pesan) {
     // Hapus banner flash SSR lama agar tidak bertumpuk dengan toast terbaru
     document.querySelectorAll('.kasir-main > .kasir-flash').forEach(function (el) {
       el.remove();
     });
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
     if (!toastContainer || !pesan) return;
     while (toastContainer.firstChild) {
       toastContainer.removeChild(toastContainer.firstChild);
@@ -87,7 +93,19 @@
     box.setAttribute('role', 'status');
     box.textContent = pesan;
     toastContainer.appendChild(box);
+    toastTimer = window.setTimeout(function () {
+      if (box.parentNode) box.remove();
+      toastTimer = null;
+    }, 5000);
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.kasir-main > .kasir-flash').forEach(function (el) {
+      window.setTimeout(function () {
+        if (el.parentNode) el.remove();
+      }, 5000);
+    });
+  });
 
   function savePendingToast(tipe, pesan) {
     try {
