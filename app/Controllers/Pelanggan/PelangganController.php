@@ -538,12 +538,12 @@ final class PelangganController
     public function lokasiGate(): void
     {
         if (GeofenceService::sesiValid()) {
-            $this->redirectTo(GeofenceService::ambilRedirectTujuan(url('home')));
+            $this->redirectTo(GeofenceService::ambilRedirectTujuan());
             return;
         }
 
         $lokasi      = LokasiCafeModel::aktif();
-        $redirectUrl = GeofenceService::ambilRedirectTujuan(url('home'));
+        $redirectUrl = GeofenceService::ambilRedirectTujuan();
         $lokasiApi   = BASE_URL . '/api/pelanggan/lokasi.php';
         $tableNumber = $this->tableNumber();
 

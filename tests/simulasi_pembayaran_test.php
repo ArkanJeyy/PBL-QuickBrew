@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 ini_set('session.save_path', sys_get_temp_dir());
+ob_start(); // Pertahankan headers_sent() === false di CLI agar http_response_code() tetap berfungsi di PHP 8.3+
 
 $logFile = sys_get_temp_dir() . '/quickbrew_simulasi_test_' . getmypid() . '.log';
 @unlink($logFile);

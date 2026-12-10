@@ -346,5 +346,82 @@ check(
     'Rute statusJson() tidak diblokir Geofence Gate saat sesi geofence dicabut'
 );
 
+// 7. Header Permissions-Policy selektif, redirect subfolder/sesi, dan mode GEOFENCE_ENABLED=false tanpa tabel PostGIS
+$headerDefault = kirim_header_keamanan();
+$headerGeo     = kirim_header_keamanan(true);
+check(
+    ($headerDefault['Permissions-Policy'] ?? '') === 'camera=(), microphone=(), geolocation=()'
+        && ($headerGeo['Permissions-Policy'] ?? '') === 'camera=(), microphone=(), geolocation=(self)',
+    'kirim_header_keamanan() mengizinkan geolocation=(self) hanya saat diminta eksplisit'
+);
+
+check(
+    GeofenceService::urlBerandaPublik('') === '/'
+        && GeofenceService::urlBerandaPublik('/api/pelanggan') === '/'
+        && GeofenceService::urlBerandaPublik('/PBL/PBL-QuickBrew/public') === '/PBL/PBL-QuickBrew/public/'
+        && GeofenceService::urlBerandaPublik('/PBL/PBL-QuickBrew/public/api/pelanggan') === '/PBL/PBL-QuickBrew/public/',
+    'GeofenceService::urlBerandaPublik() menormalkan root maupun subfolder dari endpoint API/web'
+);
+
+GeofenceService::resetSesi();
+GeofenceService::simpanRedirectTujuan('/PBL/PBL-QuickBrew/public/?page=menu');
+$redirectTersimpan = GeofenceService::ambilRedirectTujuan();
+GeofenceService::resetSesi();
+$redirectKosong = GeofenceService::ambilRedirectTujuan();
+check(
+    $redirectTersimpan === '/PBL/PBL-QuickBrew/public/?page=menu'
+        && str_starts_with($redirectKosong, '/')
+        && !str_contains($redirectKosong, '/api/'),
+    'ambilRedirectTujuan() mengembalikan tujuan tersimpan atau fallback Beranda bersih'
+);
+
+putenv('GEOFENCE_ENABLED=false');
+GeofenceService::resetSesi();
+$statusTanpaPostgis = null;
+$verifNonaktif      = null;
+$errorNonaktif      = '';
+$pdo->beginTransaction();
+try {
+    $pdo->exec('DROP TABLE lokasi_cafe');
+    $statusTanpaPostgis = GeofenceService::statusSesi();
+    $verifNonaktif      = GeofenceService::verifikasiDanSimpanSesi(-7.943972, 112.614585);
+} catch (Throwable $e) {
+    $errorNonaktif = $e->getMessage();
+} finally {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+}
+
+check(
+    $errorNonaktif === ''
+        && is_array($statusTanpaPostgis)
+        && ($statusTanpaPostgis['geofence_enabled'] ?? null) === false
+        && ($statusTanpaPostgis['verified'] ?? null) === true
+        && array_key_exists('jarak_meter', $statusTanpaPostgis)
+        && $statusTanpaPostgis['jarak_meter'] === null
+        && is_string($statusTanpaPostgis['redirect'] ?? null)
+        && str_starts_with($statusTanpaPostgis['redirect'], '/')
+        && is_array($verifNonaktif)
+        && ($verifNonaktif['diizinkan'] ?? false) === true,
+    'Mode GEOFENCE_ENABLED=false tidak menyentuh tabel PostGIS pada statusSesi() & verifikasiDanSimpanSesi()',
+    $errorNonaktif
+);
+
+unset($_SESSION['pesanan_saya'], $_SESSION['pesanan_terakhir']);
+$resCheckoutNonaktif = $checkoutSvc->proses([
+    'csrf_token' => csrf_token(),
+    'nama'       => 'Andi',
+    'email'      => 'andi@example.com',
+    'metode'     => 'tunai',
+    'items'      => $itemValid,
+], $meja);
+check(
+    $resCheckoutNonaktif['status'] === 201,
+    'Mode GEOFENCE_ENABLED=false mengizinkan checkout tunai (201) tanpa koordinat dan tanpa sesi terverifikasi',
+    'status=' . $resCheckoutNonaktif['status'] . ' err=' . json_encode($resCheckoutNonaktif['errors'])
+);
+putenv('GEOFENCE_ENABLED=true');
+
 echo "\nRingkasan PostGIS Geofencing: {$passed} lulus, {$failed} gagal.\n";
 exit($failed > 0 ? 1 : 0);
