@@ -9,6 +9,9 @@
  */
 declare(strict_types=1);
 
+// Menahan output CLI agar pengujian respons HTTP tetap konsisten.
+ob_start();
+
 ini_set('session.save_path', sys_get_temp_dir());
 
 $logFile = sys_get_temp_dir() . '/quickbrew_simulasi_test_' . getmypid() . '.log';
