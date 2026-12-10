@@ -3879,10 +3879,20 @@ Pada mode development, admin dapat memperbarui lokasi melalui API. Pada mode pro
 | 429 | Rate limit terlampaui |
 | 500 | Kesalahan internal server |
 
-### 13.7 Pengujian
+### 13.7 Migrasi dan Pengujian
 
-```bash
-php tests/geofence_api_test.php
-```
+Migrasi database:
 
-Pemeriksaan awal file dan syntax PHP telah berhasil (14 lulus, 0 gagal). Pengujian HTTP dan integrasi PostGIS menunggu ketersediaan model, service, dan migration dari backend.
+`SQL/migrations/008_postgis_geofencing.sql`
+
+Pengujian otomatis:
+
+| File | Lulus | Gagal |
+|---|---:|---:|
+| `tests/geofence_api_test.php` | 63 | 0 |
+| `tests/geofence_postgis_test.php` | 20 | 0 |
+| **Total** | **83** | **0** |
+
+Pengujian mencakup verifikasi lokasi, batas radius, guard menu, validasi input, autentikasi, otorisasi, CSRF, rate limit, pengaturan lokasi admin, dan integrasi checkout pada backend.
+
+Seluruh pengujian menggunakan database `quickbrew_test`.
