@@ -1,7 +1,9 @@
 <?php
 /** @var array $stok Menu aktif beserta stok jadi dan stok efektif. */
 /** @var array $user Staf kasir atau admin yang sedang masuk. */
-$namaKasir = (string) $user['nama'];
+/** @var bool $untukOwner Halaman stok dibuka dari area Owner. */
+$namaStaf = (string) $user['nama'];
+$labelPeran = $untukOwner ? 'Owner' : 'Kasir';
 
 // Perhitungan Nilai Ringkasan Stok
 $totalMenu = count($stok);
@@ -29,12 +31,19 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stok Kasir - QuickBrew</title>
+    <title>Stok <?= e($labelPeran) ?> - QuickBrew</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <?php if ($untukOwner): ?>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <?php else: ?>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/stok.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-kasir/stok.css')) ?>">
+    <?php if ($untukOwner): ?>
+        <link rel="stylesheet" href="<?= e(asset('css/css-owner/layout.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-owner/layout.css')) ?>">
+    <?php endif; ?>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -56,7 +65,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                         main:    '#2D231C',
                     },
                     fontFamily: {
-                        sans: ['Poppins', 'sans-serif'],
+                        sans: <?= $untukOwner ? "['Plus Jakarta Sans', 'Poppins', 'sans-serif']" : "['Poppins', 'sans-serif']" ?>,
                     },
                     borderRadius: {
                         'xl2': '1rem',
@@ -83,7 +92,10 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         }
     </style>
 </head>
-<body class="halaman-stok tw-font-sans">
+<body class="halaman-stok <?= $untukOwner ? 'owner-body' : 'tw-font-sans' ?>">
+    <?php if ($untukOwner): ?>
+        <?php $halamanOwner = 'owner-stok'; require __DIR__ . '/../owner/sidebar.php'; ?>
+    <?php else: ?>
     <!-- ==================== SIDEBAR ==================== -->
     <aside class="kasir-sidebar stok-sidebar" aria-label="Navigasi kasir">
         <div class="sidebar-brand">
@@ -135,11 +147,31 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
             </form>
         </div>
     </aside>
+    <?php endif; ?>
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
+    <main class="kasir-main <?= $untukOwner ? 'owner-main' : 'tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]' ?>">
         <!-- ===== Top Header Bar ===== -->
+        <?php if ($untukOwner): ?>
+        <header class="owner-topbar">
+            <div class="owner-topbar-left">
+                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle"
+                        aria-label="Buka menu navigasi" aria-controls="owner-sidebar" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <path d="M3 6h18M3 12h18M3 18h18"></path>
+                    </svg>
+                </button>
+            </div>
+        <?php else: ?>
         <header class="top-header-divider tw-relative tw-z-30 tw-flex tw-h-16 tw-w-full tw-items-center tw-justify-end !tw-border-b !tw-border-solid !tw-border-[#D9C8B0] tw-bg-page tw-px-8 tw-overflow-visible" style="border-bottom: 1px solid #D9C8B0 !important;">
+            <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+        <?php endif; ?>
             <div class="header-top-row tw-flex tw-items-center tw-gap-4">
                 <button type="button" class="btn-icon-bell" title="Notifikasi" aria-label="Notifikasi">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -149,23 +181,23 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                     <span class="bell-badge"></span>
                 </button>
 
-                <!-- Profil Kasir dengan Dropdown -->
+                <!-- Profil staf dengan dropdown -->
                 <div class="profile-dropdown-wrapper tw-relative" id="profileDropdownWrapper">
-                    <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
+                    <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil <?= e($labelPeran) ?>">
                         <div class="profile-avatar" aria-hidden="true">
-                            <?= e(strtoupper(substr($user['nama'] ?? $namaKasir, 0, 1))) ?>
+                            <?= e(strtoupper(substr($namaStaf, 0, 1))) ?>
                         </div>
                         <div class="profile-info">
-                            <span class="profile-name"><?= e($user['nama'] ?? $namaKasir) ?></span>
-                            <span class="profile-role">Kasir</span>
+                            <span class="profile-name"><?= e($namaStaf) ?></span>
+                            <span class="profile-role"><?= e($labelPeran) ?></span>
                         </div>
                         <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
                     </button>
 
-                    <!-- Menu Dropdown Kasir -->
                     <div class="profile-dropdown-menu" id="profileDropdownMenu">
+                        <?php if (!$untukOwner): ?>
                         <a href="<?= e(url('kasir-profil')) ?>" class="dropdown-item">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -173,6 +205,7 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                             </svg>
                             <span>Profil Akun</span>
                         </a>
+                        <?php endif; ?>
                         <form action="<?= e(url('logout')) ?>" method="POST" style="margin: 0; width: 100%;">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                             <button type="submit" class="dropdown-item logout-item">
@@ -189,12 +222,14 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </header>
 
         <!-- ===== Area Konten Halaman ===== -->
-        <div class="stok-content tw-px-8 tw-pt-6 tw-pb-10" data-stok-kasir="<?= e($user['id']) ?>" data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
+        <div class="stok-content <?= $untukOwner ? 'owner-content-wrap' : 'tw-px-8 tw-pt-6 tw-pb-10' ?>" data-stok-kasir data-stok-api-bahan="<?= e(BASE_URL . '/api/kasir/bahan.php') ?>">
             <div class="stok-section-header">
-                <h1 id="stok-heading" class="stok-page-title tw-m-0 tw-text-2xl tw-font-bold tw-text-main">Stok</h1>
+                <h1 id="stok-heading" class="stok-page-title <?= $untukOwner ? 'owner-page-title' : 'tw-m-0 tw-text-2xl tw-font-bold tw-text-main' ?>">Stok</h1>
+                <?php if (!$untukOwner): ?>
                 <?php
                     $stokHariIniIso = date('Y-m-d');
                     $stokKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $stokMinTglIso  = date('Y-m-d', strtotime('-13 days'));
                     $stokBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $stokFmtTgl = static function (string $iso) use ($stokBulanSingk): string {
                         $ts = strtotime($iso);
@@ -231,13 +266,14 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
 
                             <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                                 <input type="hidden" name="page" value="kasir-pesanan">
-                                <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. 14 hari)</label>
                                 <input
                                     type="date"
                                     id="inputFilterTanggal"
                                     name="tanggal"
                                     class="date-picker-input"
                                     value="<?= e($stokHariIniIso) ?>"
+                                    min="<?= e($stokMinTglIso) ?>"
                                     max="<?= e($stokHariIniIso) ?>"
                                 >
                                 <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -245,8 +281,11 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
-            <p class="stok-demo-note" data-stok-demo hidden>Data contoh. Perubahan hanya tersimpan di tab browser ini.</p>
+            <?php if ($untukOwner): ?>
+                <div id="apiToastContainer" aria-live="polite"></div>
+            <?php endif; ?>
 
             <div id="stok-jadi" data-stok-panel="stok-jadi">
             <p class="tw-mb-4 tw-text-sm tw-text-muted">Stok unit jual per menu</p>
@@ -388,6 +427,9 @@ $tanggalHariIni = 'Hari ini, ' . date('d') . ' ' . ($bulanIndo[(int)date('n')] ?
         </div>
     </main>
 
-    <script type="module" src="<?= e(asset('js/js-kasir/stok.js')) ?>"></script>
+    <?php if ($untukOwner): ?>
+        <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
+    <?php endif; ?>
+    <script type="module" src="<?= e(asset('js/js-kasir/stok.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/stok.js')) ?>"></script>
 </body>
 </html>

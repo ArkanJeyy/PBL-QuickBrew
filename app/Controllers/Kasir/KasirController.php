@@ -39,6 +39,105 @@ class KasirController
     }
 
     /**
+     * Saring antrean per tanggal di sisi controller tanpa mengubah kontrak PemesananModel.
+     * Dibatasi maksimal 14 hari terakhir (BATAS_RIWAYAT_HARI) untuk tampilan kasir.
+     *
+     * @return array{ringkas:array<string,mixed>, paginasi:array<string,mixed>, tabCounts:array<string,int>}
+     */
+    private function ambilDataAntreanHarian(
+        string $statusFilter,
+        string $cari,
+        int $halaman,
+        int $perHalaman,
+        string $tanggalFilter
+    ): array {
+        $ringkasGlobal = PemesananModel::hitungRingkas();
+        $tanggalTarget = $this->normalisasiTanggalPesanan($tanggalFilter);
+
+        $cocokTanggal = static fn (array $r): bool => substr((string) ($r['waktu_pemesanan'] ?? ''), 0, 10) === $tanggalTarget;
+        $semuaTanggal = array_values(array_filter(
+            PemesananModel::daftarAntreanPaginasi('semua', '', 1, 100)['items'] ?? [],
+            $cocokTanggal
+        ));
+
+        $tabCounts = [
+            'menunggu' => 0,
+            'diproses' => 0,
+            'siap'     => 0,
+            'selesai'  => 0,
+            'batal'    => 0,
+        ];
+        foreach ($semuaTanggal as $row) {
+            $st = (string) ($row['status_pemesanan'] ?? '');
+            if ($st === 'menunggu_pembayaran') {
+                $tabCounts['menunggu']++;
+            } elseif ($st === 'diproses' || $st === 'dibayar') {
+                $tabCounts['diproses']++;
+            } elseif ($st === 'siap') {
+                $tabCounts['siap']++;
+            } elseif ($st === 'selesai') {
+                $tabCounts['selesai']++;
+            } elseif ($st === 'batal') {
+                $tabCounts['batal']++;
+            }
+        }
+        $tabCounts['semua'] = array_sum($tabCounts);
+
+        $ringkasHarian                = $ringkasGlobal;
+        $ringkasHarian['belum_bayar'] = $tabCounts['menunggu'];
+        $ringkasHarian['per_status']  = [
+            'menunggu_pembayaran' => $tabCounts['menunggu'],
+            'diproses'            => $tabCounts['diproses'],
+            'siap'                => $tabCounts['siap'],
+            'selesai'             => $tabCounts['selesai'],
+            'batal'               => $tabCounts['batal'],
+        ];
+
+        if ($cari !== '') {
+            $filtered = array_values(array_filter(
+                PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, 1, 100)['items'] ?? [],
+                $cocokTanggal
+            ));
+        } elseif ($statusFilter === 'semua') {
+            $filtered = $semuaTanggal;
+        } else {
+            $filtered = array_values(array_filter($semuaTanggal, static function (array $row) use ($statusFilter): bool {
+                $st = (string) ($row['status_pemesanan'] ?? '');
+                return match ($statusFilter) {
+                    'menunggu' => $st === 'menunggu_pembayaran',
+                    'diproses' => $st === 'diproses' || $st === 'dibayar',
+                    'siap'     => $st === 'siap',
+                    'selesai'  => $st === 'selesai',
+                    'batal'    => $st === 'batal',
+                    default    => true,
+                };
+            }));
+        }
+
+        $total        = count($filtered);
+        $totalHalaman = max(1, (int) ceil($total / $perHalaman));
+        $halamanAktif = min(max(1, $halaman), $totalHalaman);
+        $offset       = ($halamanAktif - 1) * $perHalaman;
+        $items        = $total > 0 ? array_slice($filtered, $offset, $perHalaman) : [];
+        $dari         = $total > 0 && $items !== [] ? ($offset + 1) : 0;
+        $sampai       = $total > 0 && $items !== [] ? ($offset + count($items)) : 0;
+
+        return [
+            'ringkas'   => $ringkasHarian,
+            'tabCounts' => $tabCounts,
+            'paginasi'  => [
+                'items'         => $items,
+                'total'         => $total,
+                'halaman'       => $halamanAktif,
+                'per_halaman'   => $perHalaman,
+                'total_halaman' => $totalHalaman,
+                'dari'          => $dari,
+                'sampai'        => $sampai,
+            ],
+        ];
+    }
+
+    /**
      * Kumpulkan snapshot terkini untuk pembaruan antrean & statistik kasir tanpa reload halaman.
      *
      * @return array<string, mixed>
@@ -48,27 +147,21 @@ class KasirController
         string $statusFilter,
         string $cari,
         int $halaman,
-        int $perHalaman
+        int $perHalaman,
+        string $tanggalFilter = ''
     ): array {
-        $ringkas   = PemesananModel::hitungRingkas();
-        $paginasi  = PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, $halaman, $perHalaman);
-        $perStatus = is_array($ringkas['per_status'] ?? null) ? $ringkas['per_status'] : [];
-        $tabCounts = [
-            'menunggu' => (int) ($perStatus['menunggu_pembayaran'] ?? 0),
-            'diproses' => (int) ($perStatus['diproses'] ?? 0),
-            'siap'     => (int) ($perStatus['siap'] ?? 0),
-            'selesai'  => (int) ($perStatus['selesai'] ?? 0),
-            'batal'    => (int) ($perStatus['batal'] ?? 0),
-        ];
-        $tabCounts['semua'] = array_sum($tabCounts);
+        $tanggalAktif = $tanggalFilter !== '' ? $tanggalFilter : date('Y-m-d');
+        $hasil        = $this->ambilDataAntreanHarian($statusFilter, $cari, $halaman, $perHalaman, $tanggalAktif);
+        $paginasi     = $hasil['paginasi'];
 
         $snapshot = [
             'status'    => $statusFilter,
             'q'         => $cari,
+            'tanggal'   => $tanggalAktif,
             'per'       => (int) ($paginasi['per_halaman'] ?? $perHalaman),
             'hal'       => (int) ($paginasi['halaman'] ?? $halaman),
-            'ringkas'   => $ringkas,
-            'tabCounts' => $tabCounts,
+            'ringkas'   => $hasil['ringkas'],
+            'tabCounts' => $hasil['tabCounts'],
             'paginasi'  => $paginasi,
         ];
 
@@ -82,6 +175,21 @@ class KasirController
     private const ALLOWED_FILTERS     = ['semua', 'menunggu', 'diproses', 'siap', 'selesai', 'batal'];
     private const PER_HALAMAN_DEFAULT = 10;
     private const PER_HALAMAN_OPTIONS = [5, 10, 15, 20, 25, 50, 100];
+    private const BATAS_RIWAYAT_HARI  = 14;
+
+    private function batasTanggalMin(): string
+    {
+        return date('Y-m-d', strtotime('-' . (self::BATAS_RIWAYAT_HARI - 1) . ' days'));
+    }
+
+    private function diLuarBatasRiwayat(array $order): bool
+    {
+        $tglOrder = substr((string) ($order['waktu_pemesanan'] ?? ''), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglOrder)) {
+            return false;
+        }
+        return $tglOrder < $this->batasTanggalMin();
+    }
 
     private function normalisasiFilter(string $status): string
     {
@@ -101,9 +209,13 @@ class KasirController
         string $cari,
         int $halaman,
         int $perHalaman = self::PER_HALAMAN_DEFAULT,
-        string $rute = 'kasir'
+        string $rute = 'kasir',
+        string $tanggal = ''
     ): string {
         $query = [];
+        if ($rute === 'kasir-pesanan' && $tanggal !== '' && $tanggal !== date('Y-m-d')) {
+            $query['tanggal'] = $tanggal;
+        }
         if ($statusFilter !== 'semua') {
             $query['status'] = $statusFilter;
         }
@@ -126,12 +238,15 @@ class KasirController
      */
     private function tanganiPostAntrean(array $staf, string $rute = 'kasir'): void
     {
-        $isAjax       = $this->isAjaxRequest();
-        $returnStatus = $this->normalisasiFilter((string) ($_POST['return_status'] ?? 'semua'));
-        $returnCari   = text_cut(trim((string) ($_POST['return_q'] ?? '')), 100);
-        $returnHal    = max(1, (int) ($_POST['return_hal'] ?? 1));
-        $returnPer    = $this->normalisasiPerHalaman((int) ($_POST['return_per'] ?? self::PER_HALAMAN_DEFAULT));
-        $returnUrl    = $this->buildKasirReturnUrl($returnStatus, $returnCari, $returnHal, $returnPer, $rute);
+        $isAjax        = $this->isAjaxRequest();
+        $returnStatus  = $this->normalisasiFilter((string) ($_POST['return_status'] ?? 'semua'));
+        $returnCari    = text_cut(trim((string) ($_POST['return_q'] ?? '')), 100);
+        $returnHal     = max(1, (int) ($_POST['return_hal'] ?? 1));
+        $returnPer     = $this->normalisasiPerHalaman((int) ($_POST['return_per'] ?? self::PER_HALAMAN_DEFAULT));
+        $returnTanggal = $rute === 'kasir'
+            ? date('Y-m-d')
+            : $this->normalisasiTanggalPesanan((string) ($_POST['return_tanggal'] ?? $_GET['tanggal'] ?? ''));
+        $returnUrl     = $this->buildKasirReturnUrl($returnStatus, $returnCari, $returnHal, $returnPer, $rute, $returnTanggal);
 
         $tokenForm = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
         if (!csrf_check($tokenForm)) {
@@ -172,7 +287,7 @@ class KasirController
             $this->kirimJson(200, [
                 'success'  => ($flash['tipe'] ?? '') !== 'galat',
                 'flash'    => $flash,
-                'snapshot' => $this->buildAntreanSnapshot($rute, $returnStatus, $returnCari, $returnHal, $returnPer),
+                'snapshot' => $this->buildAntreanSnapshot($rute, $returnStatus, $returnCari, $returnHal, $returnPer, $returnTanggal),
             ]);
             return;
         }
@@ -202,11 +317,12 @@ class KasirController
         $cari         = text_cut(trim((string) ($_GET['q'] ?? '')), 100);
         $halaman      = max(1, (int) ($_GET['hal'] ?? 1));
         $perHalaman   = $this->normalisasiPerHalaman((int) ($_GET['per'] ?? self::PER_HALAMAN_DEFAULT));
+        $hariIni      = date('Y-m-d');
 
         if ($isAjax) {
             $this->kirimJson(200, [
                 'success'  => true,
-                'snapshot' => $this->buildAntreanSnapshot('kasir', $statusFilter, $cari, $halaman, $perHalaman),
+                'snapshot' => $this->buildAntreanSnapshot('kasir', $statusFilter, $cari, $halaman, $perHalaman, $hariIni),
             ]);
             return;
         }
@@ -214,10 +330,11 @@ class KasirController
         $flash = $_SESSION['kasir_flash'] ?? null;
         unset($_SESSION['kasir_flash']);
 
-        $ringkas   = PemesananModel::hitungRingkas();
-        $analitik  = PemesananModel::analitikDashboard();
-        $paginasi  = PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, $halaman, $perHalaman);
-        $antrean   = $paginasi['items'];
+        $dataHarian = $this->ambilDataAntreanHarian($statusFilter, $cari, $halaman, $perHalaman, $hariIni);
+        $ringkas    = $dataHarian['ringkas'];
+        $analitik   = PemesananModel::analitikDashboard();
+        $paginasi   = $dataHarian['paginasi'];
+        $antrean    = $paginasi['items'];
 
         view('kasir/dashboard', [
             'user'              => $staf,
@@ -234,12 +351,12 @@ class KasirController
     }
 
     /**
-     * Validasi parameter tanggal format YYYY-MM-DD (default: hari ini).
-     * Siap diteruskan ke query PemesananModel saat integrasi backend.
+     * Validasi parameter tanggal format YYYY-MM-DD dalam rentang 14 hari terakhir (default: hari ini).
      */
     private function normalisasiTanggalPesanan(?string $raw): string
     {
         $hariIni = date('Y-m-d');
+        $minTgl  = $this->batasTanggalMin();
         $val     = trim((string) ($raw ?? ''));
         if ($val === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
             return $hariIni;
@@ -248,7 +365,10 @@ class KasirController
         if (!checkdate($bln, $hr, $thn)) {
             return $hariIni;
         }
-        return $val > $hariIni ? $hariIni : $val;
+        if ($val > $hariIni) {
+            return $hariIni;
+        }
+        return $val < $minTgl ? $minTgl : $val;
     }
 
     /**
@@ -277,7 +397,7 @@ class KasirController
         if ($isAjax) {
             $this->kirimJson(200, [
                 'success'  => true,
-                'snapshot' => $this->buildAntreanSnapshot('kasir-pesanan', $statusFilter, $cari, $halaman, $perHalaman),
+                'snapshot' => $this->buildAntreanSnapshot('kasir-pesanan', $statusFilter, $cari, $halaman, $perHalaman, $tanggalDipilih),
             ]);
             return;
         }
@@ -285,9 +405,10 @@ class KasirController
         $flash = $_SESSION['kasir_flash'] ?? null;
         unset($_SESSION['kasir_flash']);
 
-        $ringkas  = PemesananModel::hitungRingkas();
-        $paginasi = PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, $halaman, $perHalaman);
-        $antrean  = $paginasi['items'];
+        $dataHarian = $this->ambilDataAntreanHarian($statusFilter, $cari, $halaman, $perHalaman, $tanggalDipilih);
+        $ringkas    = $dataHarian['ringkas'];
+        $paginasi   = $dataHarian['paginasi'];
+        $antrean    = $paginasi['items'];
 
         view('kasir/pesanan', [
             'user'              => $staf,
@@ -393,9 +514,17 @@ class KasirController
             }
 
             try {
-                $flash = $this->prosesAksiDashboard($pesananId, $aksi, $stafId);
-                if ($aksi === 'bayar_tunai' && ($flash['tipe'] ?? '') === 'sukses' && $pesananId > 0 && $uangDiterima > 0) {
-                    $_SESSION['kasir_detail_tunai'][$pesananId] = $uangDiterima;
+                $existingOrder = $pesananId > 0 ? PemesananModel::detail($pesananId) : null;
+                if ($existingOrder !== null && $this->diLuarBatasRiwayat($existingOrder)) {
+                    $flash = [
+                        'tipe'  => 'galat',
+                        'pesan' => 'Riwayat pesanan kasir hanya tersedia maksimal ' . self::BATAS_RIWAYAT_HARI . ' hari terakhir.',
+                    ];
+                } else {
+                    $flash = $this->prosesAksiDashboard($pesananId, $aksi, $stafId);
+                    if ($aksi === 'bayar_tunai' && ($flash['tipe'] ?? '') === 'sukses' && $pesananId > 0 && $uangDiterima > 0) {
+                        $_SESSION['kasir_detail_tunai'][$pesananId] = $uangDiterima;
+                    }
                 }
             } catch (Throwable $e) {
                 error_log(sprintf('[QuickBrew KasirDetail] Aksi=%s pesanan_id=%d gagal: %s', $aksi, $pesananId, $e->getMessage()));
@@ -423,22 +552,31 @@ class KasirController
             return;
         }
 
-        $id      = (int) ($_GET['id'] ?? 0);
-        $order   = $id > 0 ? PemesananModel::detail($id) : null;
-        $ringkas = PemesananModel::hitungRingkas();
+        $id              = (int) ($_GET['id'] ?? 0);
+        $order           = $id > 0 ? PemesananModel::detail($id) : null;
+        $ringkas         = PemesananModel::hitungRingkas();
+        $lewatBatasHari  = ($order !== null && $this->diLuarBatasRiwayat($order));
+        if ($lewatBatasHari) {
+            $order = null;
+        }
 
         if ($order === null) {
             http_response_code(404);
+            $pesan404 = $lewatBatasHari
+                ? ('Riwayat pesanan kasir dibatasi maksimal ' . self::BATAS_RIWAYAT_HARI . ' hari terakhir.')
+                : 'Pesanan tidak ditemukan.';
             if ($isAjax) {
-                $this->kirimJson(404, ['success' => false, 'message' => 'Pesanan tidak ditemukan.']);
+                $this->kirimJson(404, ['success' => false, 'message' => $pesan404]);
                 return;
             }
             view('kasir/pesanan-detail', [
-                'user'          => $staf,
-                'order'         => null,
-                'flash'         => null,
-                'uangDiterima'  => 0,
-                'belumBayarCnt' => (int) ($ringkas['belum_bayar'] ?? 0),
+                'user'            => $staf,
+                'order'           => null,
+                'lewatBatasHari'  => $lewatBatasHari,
+                'batasRiwayat'    => self::BATAS_RIWAYAT_HARI,
+                'flash'           => null,
+                'uangDiterima'    => 0,
+                'belumBayarCnt'   => (int) ($ringkas['belum_bayar'] ?? 0),
             ]);
             return;
         }
@@ -487,14 +625,22 @@ class KasirController
      */
     public function stok(): void
     {
-        // Guard autentikasi: wajib login dengan role 'kasir' atau 'admin'
-        $staf = wajib_staf(['kasir', 'admin']);
+        $this->tampilkanStok(false);
+    }
+
+    public function stokOwner(): void
+    {
+        $this->tampilkanStok(true);
+    }
+
+    private function tampilkanStok(bool $untukOwner): void
+    {
+        $staf = wajib_staf($untukOwner ? ['admin'] : ['kasir', 'admin']);
         if (empty($staf)) {
             return;
         }
 
         $stok = array_map(static fn (array $m): array => [
-            'menu_id'      => $m['id'],
             'nama_menu'    => $m['name'],
             'harga'        => $m['price'],
             'stok_efektif' => $m['stock'],
@@ -505,6 +651,7 @@ class KasirController
         view('kasir/stok', [
             'user' => $staf,
             'stok' => $stok,
+            'untukOwner' => $untukOwner,
         ]);
     }
 }

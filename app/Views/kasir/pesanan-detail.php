@@ -35,6 +35,7 @@ $formatJamMenit = static function (?string $ts): string {
 
 $hariIniDetailIso = date('Y-m-d');
 $kemarinDetailIso = date('Y-m-d', strtotime('-1 day'));
+$minDetailIso     = kasir_batas_tanggal_min();
 $fmtTanggalHeader = static function (string $iso) use ($bulanSingkat): string {
     $ts = strtotime($iso);
     if (!$ts) {
@@ -188,6 +189,13 @@ if ($tglPesananDetail === $hariIniDetailIso) {
         <header class="top-header">
             <div class="top-header-left">
                 <div class="detail-title-row">
+                    <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
                     <a href="<?= e($pesananUrl) ?>" class="btn-back-header" title="Kembali ke Daftar Pesanan" aria-label="Kembali ke Daftar Pesanan">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -277,13 +285,14 @@ if ($tglPesananDetail === $hariIniDetailIso) {
 
                         <form action="<?= e($pesananUrl) ?>" method="GET" class="date-picker-form">
                             <input type="hidden" name="page" value="kasir-pesanan">
-                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal Kalender</label>
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal (maks. <?= KASIR_BATAS_RIWAYAT_HARI ?> hari)</label>
                             <input
                                 type="date"
                                 id="inputFilterTanggal"
                                 name="tanggal"
                                 class="date-picker-input"
-                                value="<?= e($tglPesananDetail) ?>"
+                                value="<?= e($tglPesananDetail < $minDetailIso ? $hariIniDetailIso : $tglPesananDetail) ?>"
+                                min="<?= e($minDetailIso) ?>"
                                 max="<?= e($hariIniDetailIso) ?>"
                             >
                             <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -301,16 +310,19 @@ if ($tglPesananDetail === $hariIniDetailIso) {
         <div id="apiToastContainer" aria-live="polite"></div>
 
 <?php if ($order === null): ?>
+        <?php $batasHariTampil = (int) ($batasRiwayat ?? KASIR_BATAS_RIWAYAT_HARI); ?>
         <section class="detail-card" style="max-width: 560px;">
-            <h2 class="detail-card-title">Pesanan tidak ditemukan</h2>
+            <h2 class="detail-card-title"><?= !empty($lewatBatasHari) ? 'Riwayat Pesanan Dibatasi' : 'Pesanan tidak ditemukan' ?></h2>
             <p class="ketentuan-text" style="margin-bottom: 18px;">
-                Data pesanan yang diminta tidak tersedia atau ID pesanan tidak valid.
+                <?= !empty($lewatBatasHari)
+                    ? ('Riwayat pesanan kasir hanya menampilkan transaksi maksimal ' . $batasHariTampil . ' hari terakhir.')
+                    : 'Data pesanan yang diminta tidak tersedia atau ID pesanan tidak valid.' ?>
             </p>
             <a href="<?= e($pesananUrl) ?>" class="btn-detail-primary btn-link-center">Kembali ke Daftar Pesanan</a>
         </section>
     </main>
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/pesanan-detail.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/pesanan-detail.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/pesanan-detail.js')) ?>"></script>
 </body>
 </html>
 <?php return; ?>

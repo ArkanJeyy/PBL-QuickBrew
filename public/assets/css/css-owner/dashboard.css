@@ -1,0 +1,565 @@
+/* ==========================================================================
+   QuickBrew - Dashboard Owner CSS
+   Mengikuti desain UI/UX Owner Dashboard & mewarisi token dasar css-kasir/dashboard.css
+   ========================================================================== */
+
+.owner-body {
+  font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+  background-color: var(--color-bg-page);
+  color: var(--color-text-main);
+}
+
+.owner-sidebar {
+  background-color: #EFE2D2;
+  padding-top: 0;
+}
+
+.owner-sidebar .sidebar-brand {
+  height: 68px;
+  padding: 0 28px;
+  margin: 0 -16px 20px -16px;
+  border-bottom: 1px solid rgba(90, 62, 43, 0.12);
+  box-sizing: border-box;
+}
+
+.owner-sidebar .nav-link {
+  padding: 11px 14px;
+  gap: 12px;
+  font-size: 13.5px;
+  border-radius: 10px;
+}
+
+.owner-sidebar .nav-link.active {
+  background-color: #E3CEB6;
+  color: #2D231C;
+  font-weight: 600;
+}
+
+.owner-main {
+  padding: 0 !important;
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  width: calc(100% - 240px);
+}
+
+/* Topbar (Notifikasi + Profil Owner) */
+.owner-topbar {
+  height: 68px;
+  padding: 0 36px;
+  border-bottom: 1px solid #EAE0D5;
+  background-color: #FBF8F3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+
+.owner-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.owner-mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #FFFFFF;
+  color: var(--color-text-main);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.owner-content-wrap {
+  padding: 26px 36px 40px 36px;
+}
+
+.owner-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.owner-title-row .pesanan-date-filter {
+  background-color: #FFFFFF;
+  border: 1px solid #E2D7CB;
+  border-radius: 11px;
+  padding: 9px 14px;
+  box-shadow: 0 2px 6px rgba(45, 35, 28, 0.04);
+}
+
+.owner-page-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+}
+
+.owner-page-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.owner-date-menu {
+  width: 268px;
+}
+
+.owner-date-menu .date-preset-item {
+  width: 100%;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* 1. KPI Summary Grid (4 Kolom — 2 baris per kartu sesuai Figma) */
+.owner-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.owner-kpi-card {
+  background: #FFFFFF;
+  border: 1px solid #E6DDD3;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 2px 10px rgba(45, 35, 28, 0.045), 0 1px 2px rgba(45, 35, 28, 0.03);
+}
+
+.owner-kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.owner-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+}
+
+.owner-kpi-icon.dark {
+  background-color: #5A3E2B;
+}
+
+.owner-kpi-icon.warm {
+  background-color: #C4A882;
+}
+
+.owner-kpi-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.owner-kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  line-height: 1.3;
+}
+
+.owner-kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  line-height: 1.25;
+  padding-left: 50px;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.owner-panel-card {
+  border: 1px solid #E6DDD3;
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 2px 12px rgba(45, 35, 28, 0.045), 0 1px 2px rgba(45, 35, 28, 0.03);
+}
+
+/* 2. Charts Grid */
+.owner-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 22px;
+  align-items: stretch;
+}
+
+.owner-charts-grid > .owner-panel-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.owner-line-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.owner-donut-wrap {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 12px 8px;
+}
+
+.owner-donut-legends {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 3. Bottom Grid: Menu Terlaris (Kiri) + Pesanan Masuk (Kanan) */
+.owner-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.owner-bestseller-card {
+  min-width: 0;
+}
+
+.owner-incoming-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.best-seller-cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(176px, 190px);
+  gap: 14px;
+  overflow-x: auto;
+  padding: 2px 2px 14px 2px;
+  margin-bottom: 12px;
+}
+
+.best-seller-item {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid #E6DDD3;
+  border-radius: 14px;
+  padding: 16px 14px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(45, 35, 28, 0.04);
+}
+
+.bs-status-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.bs-status-pill.bs-available {
+  background-color: #22C55E;
+}
+
+.bs-status-pill.bs-soldout {
+  background-color: #DC2626;
+}
+
+.bs-thumb-wrap {
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  margin-bottom: 4px;
+}
+
+.bs-thumb {
+  max-width: 78px;
+  max-height: 78px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.bs-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  line-height: 1.35;
+}
+
+.bs-desc {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 33px;
+  padding-bottom: 1px;
+}
+
+.bs-price {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.bs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-top: 1px solid #EFE8DF;
+  padding-top: 6px;
+}
+
+.bs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.bs-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-main);
+  padding: 12px 8px;
+  border-bottom: 1px solid #EFE8DF;
+}
+
+.bs-table td {
+  padding: 13px 8px;
+  color: var(--color-text-main);
+  border-bottom: 1px solid #F6F0E8;
+}
+
+.bs-table tr:last-child td {
+  border-bottom: none;
+}
+
+.bs-table .text-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bs-table .text-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bs-td-name {
+  font-weight: 500;
+}
+
+.bs-td-rev {
+  font-weight: 600;
+}
+
+.bs-empty-td {
+  text-align: center;
+  color: var(--color-text-muted);
+  padding: 20px 8px !important;
+}
+
+/* Panel Pesanan Masuk */
+.incoming-header {
+  margin-bottom: 14px;
+}
+
+.incoming-subtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.incoming-list-shell {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+}
+
+.incoming-list {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding-right: 6px;
+  padding-bottom: 2px;
+}
+
+.incoming-order-item {
+  border: 1px solid #E5DBD0;
+  border-radius: 14px;
+  padding: 16px 18px;
+  background: #FFFEFC;
+  box-shadow: 0 2px 8px rgba(45, 35, 28, 0.035);
+}
+
+.incoming-order-code {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  margin-bottom: 8px;
+}
+
+.incoming-order-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-main);
+  line-height: 1.45;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #EDE4DA;
+}
+
+.incoming-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.incoming-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--color-text-main);
+}
+
+.incoming-badge-row .badge-pill {
+  padding: 4px 12px;
+  font-size: 11px;
+  min-width: 92px;
+}
+
+.incoming-wait-line {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  margin-bottom: 12px;
+}
+
+.incoming-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-lihat-detail {
+  background: #FFFFFF;
+  border: 1px solid #A89A8C;
+  color: var(--color-text-main);
+  border-radius: 9px;
+  padding: 6px 16px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-lihat-detail:hover {
+  background: #4A3525;
+  border-color: #4A3525;
+  color: #FFFFFF;
+}
+
+.owner-empty-box {
+  border: 1px dashed #DFD4C8;
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  width: 100%;
+}
+
+/* Responsif */
+@media (max-width: 1200px) {
+  .owner-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+  .incoming-list-shell {
+    min-height: 0;
+  }
+  .incoming-list {
+    position: static;
+    max-height: 560px;
+  }
+}
+
+@media (max-width: 992px) {
+  .owner-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+  .owner-sidebar.open {
+    transform: translateX(0);
+    box-shadow: 8px 0 28px rgba(45, 35, 28, 0.16);
+  }
+  .owner-main {
+    margin-left: 0 !important;
+    width: 100%;
+  }
+  .owner-mobile-menu-btn {
+    display: inline-flex;
+  }
+  .owner-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .owner-topbar {
+    padding: 0 18px;
+  }
+  .owner-content-wrap {
+    padding: 18px;
+  }
+  .owner-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .owner-title-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .owner-donut-wrap {
+    flex-direction: column;
+    gap: 16px;
+  }
+}

@@ -22,10 +22,18 @@ $belumBayarCnt = (int) ($ringkas['belum_bayar'] ?? 0);
 $pesananUrl    = url('kasir-pesanan');
 $detailBaseUrl = url('kasir-pesanan-detail');
 
+$hariIniIso     = date('Y-m-d');
+$kemarinIso     = date('Y-m-d', strtotime('-1 day'));
+$minTanggalIso  = kasir_batas_tanggal_min();
+$tanggalAktif   = is_string($tanggalDipilih ?? null) && $tanggalDipilih !== '' ? $tanggalDipilih : $hariIniIso;
+$isHariIni      = ($tanggalAktif === $hariIniIso);
+$isKemarin      = ($tanggalAktif === $kemarinIso);
+$inputDateValue = $tanggalAktif;
+
 $tabCounts = kasir_hitung_tab($ringkas);
 
-$pesananTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null): string
-    => kasir_url_antrean('kasir-pesanan', $status, $q, $hal, $per ?? $perHalaman);
+$pesananTabUrl = static fn (string $status, string $q = '', int $hal = 1, ?int $per = null, ?string $tgl = null): string
+    => kasir_url_antrean('kasir-pesanan', $status, $q, $hal, $per ?? $perHalaman, $tgl ?? $tanggalAktif);
 
 $halAktif     = max(1, (int) ($paginasi['halaman'] ?? 1));
 $totalHalaman = max(1, (int) ($paginasi['total_halaman'] ?? 1));
@@ -34,12 +42,6 @@ $dariBaris    = max(0, (int) ($paginasi['dari'] ?? 0));
 $sampaiBaris  = max(0, (int) ($paginasi['sampai'] ?? 0));
 
 $pageSlots = kasir_slot_paginasi($halAktif, $totalHalaman);
-
-$hariIniIso   = date('Y-m-d');
-$kemarinIso   = date('Y-m-d', strtotime('-1 day'));
-$tanggalAktif = is_string($tanggalDipilih ?? null) && $tanggalDipilih !== '' ? $tanggalDipilih : $hariIniIso;
-$isHariIni    = ($tanggalAktif === $hariIniIso);
-$isKemarin    = ($tanggalAktif === $kemarinIso);
 
 $bulanIndo = [
     1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
@@ -166,8 +168,19 @@ if ($isHariIni) {
         <!-- ===== Top Header ===== -->
         <header class="top-header">
             <div class="top-header-left">
-                <h1>Pesanan</h1>
-                <p>Kelola pembayaran dan pengantaran pesanan ke meja.</p>
+                <div class="kasir-header-title-wrap">
+                    <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1>Pesanan</h1>
+                        <p>Kelola pembayaran dan pengantaran pesanan ke meja.</p>
+                    </div>
+                </div>
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
@@ -237,11 +250,11 @@ if ($isHariIni) {
 
                     <div class="date-dropdown-menu" id="dateDropdownMenu">
                         <div class="date-dropdown-label">Pintasan Tanggal</div>
-                        <a href="<?= e($pesananUrl) ?>" class="date-preset-item <?= $isHariIni ? 'active' : '' ?>">
+                        <a href="<?= e($pesananUrl) ?>" class="date-preset-item <?= $isHariIni ? 'active' : '' ?>" data-date-preset="hari_ini" data-date-value="<?= e($hariIniIso) ?>">
                             <span>Hari Ini</span>
                             <small><?= e($formatTglIndo($hariIniIso)) ?></small>
                         </a>
-                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $kemarinIso])) ?>" class="date-preset-item <?= $isKemarin ? 'active' : '' ?>">
+                        <a href="<?= e(url('kasir-pesanan', ['tanggal' => $kemarinIso])) ?>" class="date-preset-item <?= $isKemarin ? 'active' : '' ?>" data-date-preset="kemarin" data-date-value="<?= e($kemarinIso) ?>">
                             <span>Kemarin</span>
                             <small><?= e($formatTglIndo($kemarinIso)) ?></small>
                         </a>
@@ -250,13 +263,14 @@ if ($isHariIni) {
 
                         <form action="<?= e($pesananUrl) ?>" method="GET" class="date-picker-form">
                             <input type="hidden" name="page" value="kasir-pesanan">
-                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal Kalender</label>
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Pilih Tanggal (maks. <?= KASIR_BATAS_RIWAYAT_HARI ?> hari)</label>
                             <input
                                 type="date"
                                 id="inputFilterTanggal"
                                 name="tanggal"
                                 class="date-picker-input"
-                                value="<?= e($tanggalAktif) ?>"
+                                value="<?= e($inputDateValue) ?>"
+                                min="<?= e($minTanggalIso) ?>"
                                 max="<?= e($hariIniIso) ?>"
                             >
                             <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -283,6 +297,8 @@ if ($isHariIni) {
                  data-assets-url="<?= e(asset('')) ?>"
                  data-status="<?= e($statusFilter) ?>"
                  data-q="<?= e($cari) ?>"
+                 data-tanggal="<?= e($tanggalAktif) ?>"
+                 data-hari-ini="<?= e($hariIniIso) ?>"
                  data-per="<?= $perHalaman ?>"
                  data-hal="<?= $halAktif ?>"
                  data-counts="<?= e(json_encode($tabCounts, JSON_UNESCAPED_UNICODE) ?: '{}') ?>">
@@ -293,6 +309,9 @@ if ($isHariIni) {
                 </div>
                 <form class="per-page-control" id="perPageForm" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection">
                     <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if (!$isHariIni): ?>
+                        <input type="hidden" name="tanggal" value="<?= e($tanggalAktif) ?>">
+                    <?php endif; ?>
                     <?php if ($statusFilter !== 'semua'): ?>
                         <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
                     <?php endif; ?>
@@ -313,6 +332,9 @@ if ($isHariIni) {
             <div class="antrean-toolbar">
                 <form class="search-wrapper" method="GET" action="<?= e(BASE_URL . '/') ?>#antreanSection" id="searchPesananForm">
                     <input type="hidden" name="page" value="kasir-pesanan">
+                    <?php if (!$isHariIni): ?>
+                        <input type="hidden" name="tanggal" value="<?= e($tanggalAktif) ?>">
+                    <?php endif; ?>
                     <?php if ($statusFilter !== 'semua'): ?>
                         <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
                     <?php endif; ?>
@@ -362,7 +384,7 @@ if ($isHariIni) {
                                     <td colspan="8" class="empty-table-cell">
                                         <?= ($statusFilter !== 'semua' || $cari !== '')
                                             ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
-                                            : 'Belum ada pesanan yang masuk di basis data.' ?>
+                                            : 'Belum ada pesanan pada tanggal ini.' ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -439,110 +461,11 @@ if ($isHariIni) {
 
     </main>
 
-    <!-- ==================== MODAL 1: KONFIRMASI PEMBAYARAN TUNAI (POST + CSRF) ==================== -->
-    <div class="modal-overlay" id="tunaiVerifyModal">
-        <div class="verify-modal-box">
-            <div class="verify-modal-header">
-                <div>
-                    <h3 class="verify-modal-title">Konfirmasi Pembayaran Tunai</h3>
-                    <p class="verify-modal-subtitle">Periksa ulang total sebelum konfirmasi.</p>
-                </div>
-                <button type="button" class="verify-modal-close" id="btnCloseTunaiModal" aria-label="Tutup">&times;</button>
-            </div>
-
-            <div class="verify-modal-grid">
-                <!-- Kolom Kiri: Info Pesanan & Item (diisi dari API show) -->
-                <div class="verify-col-left">
-                    <div class="verify-order-title">ID Pesanan <span id="tvOrderId">-</span></div>
-                    <div class="verify-info-list">
-                        <div class="verify-info-line" id="tvCustomer">-</div>
-                        <div class="verify-info-line">Nomor Meja: <span id="tvMeja">-</span></div>
-                        <div class="verify-info-line">Nama / Jumlah Item: <span id="tvItemSummary">-</span></div>
-                        <div class="verify-info-line">Metode Pembayaran: <strong>Tunai</strong></div>
-                    </div>
-
-                    <div class="verify-badge-rows">
-                        <div class="verify-badge-row">
-                            <span>Status Pembayaran</span>
-                            <span class="badge-pill badge-belum-bayar" id="tvBadgeBayar">Belum Bayar</span>
-                        </div>
-                        <div class="verify-badge-row">
-                            <span>Status Pesanan</span>
-                            <span class="badge-pill badge-menunggu" id="tvBadgeStatus">Menunggu Pembayaran</span>
-                        </div>
-                    </div>
-
-                    <div class="verify-info-line verify-duration">Waktu Pesanan: <span id="tvDurasi">-</span></div>
-
-                    <div class="verify-divider"></div>
-
-                    <div class="verify-items-wrap" id="tvItemsList"></div>
-                </div>
-
-                <!-- Kolom Kanan: Ringkasan Pembayaran, Kalkulator Kembalian, & Form POST -->
-                <form class="verify-col-right" id="tunaiVerifyForm" method="POST" action="<?= e($pesananUrl) ?>">
-                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                    <input type="hidden" name="aksi" value="bayar_tunai">
-                    <input type="hidden" name="pesanan_id" id="tunaiPesananId" value="">
-                    <input type="hidden" name="uang_diterima" id="tunaiUangDiterimaHidden" value="">
-                    <input type="hidden" name="return_status" value="<?= e($statusFilter) ?>">
-                    <input type="hidden" name="return_q" value="<?= e($cari) ?>">
-                    <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
-                    <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
-
-                    <h4 class="verify-section-heading">Ringkasan Pembayaran</h4>
-                    <div class="verify-note-line">Catatan: <span id="tvCatatan">Tidak ada</span></div>
-
-                    <div class="verify-summary-rows">
-                        <div class="verify-summary-row">
-                            <span>Subtotal</span>
-                            <span id="tvSubtotal">Rp 0</span>
-                        </div>
-                        <div class="verify-summary-row">
-                            <span>Pajak (10%)</span>
-                            <span id="tvPajak">Rp 0</span>
-                        </div>
-                    </div>
-
-                    <div class="verify-divider"></div>
-
-                    <div class="verify-total-row">
-                        <span>Total Pembayaran</span>
-                        <span id="tvTotal">Rp 0</span>
-                    </div>
-
-                    <!-- Input Uang Diterima (tampilan kalkulator kembalian klien saja) -->
-                    <div class="cash-input-group">
-                        <div class="cash-input-row">
-                            <label for="inputUangDiterima" class="cash-input-label">Uang Diterima</label>
-                            <div class="cash-field-wrap">
-                                <span class="cash-prefix">Rp</span>
-                                <input type="text" id="inputUangDiterima" class="cash-field-input" value="0" inputmode="numeric" autocomplete="off">
-                            </div>
-                        </div>
-                        <div class="cash-quick-chips">
-                            <button type="button" class="cash-chip" data-nominal="pas">Uang Pas</button>
-                            <button type="button" class="cash-chip" data-nominal="30000">Rp 30.000</button>
-                            <button type="button" class="cash-chip" data-nominal="50000">Rp 50.000</button>
-                            <button type="button" class="cash-chip" data-nominal="100000">Rp 100.000</button>
-                        </div>
-                        <div class="cash-error-msg" id="cashErrorMsg" style="display: none;">Nominal uang diterima kurang dari total pembayaran.</div>
-                    </div>
-
-                    <div class="verify-kembalian-row">
-                        <span>Kembalian</span>
-                        <strong id="tvKembalian">Rp 0</strong>
-                    </div>
-
-                    <div class="verify-modal-actions">
-                        <button type="submit" class="btn-verify-primary" id="btnSubmitTunaiSuccess">Konfirmasi Pembayaran</button>
-                        <button type="button" class="btn-verify-outline" id="btnCancelTunaiModal">Batal</button>
-                        <button type="button" class="btn-simulasi-link" id="btnCancelOrderFromTunai">Batalkan Pesanan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    <?php
+    $tunaiFormAction = $pesananUrl;
+    $returnTanggal   = $tanggalAktif;
+    include __DIR__ . '/component/modal-bayar-tunai.php';
+    ?>
 
     <!-- ==================== MODAL 2: VERIFIKASI PEMBAYARAN QRIS (POST + CSRF) ==================== -->
     <div class="modal-overlay" id="qrisVerifyModal">
@@ -594,6 +517,7 @@ if ($isHariIni) {
                     <input type="hidden" name="return_q" value="<?= e($cari) ?>">
                     <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
                     <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+                    <input type="hidden" name="return_tanggal" value="<?= e($tanggalAktif) ?>">
 
                     <h4 class="verify-section-heading">Detail Tagihan QRIS</h4>
                     <div class="verify-note-line">Catatan: <span id="qvCatatan">Tidak ada</span></div>
@@ -689,6 +613,7 @@ if ($isHariIni) {
             <input type="hidden" name="return_q" value="<?= e($cari) ?>">
             <input type="hidden" name="return_hal" value="<?= $halAktif ?>">
             <input type="hidden" name="return_per" value="<?= $perHalaman ?>">
+            <input type="hidden" name="return_tanggal" value="<?= e($tanggalAktif) ?>">
             <div class="modal-icon-wrapper">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -704,8 +629,8 @@ if ($isHariIni) {
         </form>
     </div>
 
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/pesanan.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/pesanan.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/pesanan.js')) ?>"></script>
 
 </body>
 </html>

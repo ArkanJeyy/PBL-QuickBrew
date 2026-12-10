@@ -21,6 +21,8 @@ class KasirMenuController
         view('kasir/menu', [
             'user' => $staf,
             'menu' => $menus,
+            'custOptions' => customization_options(),
+
         ]);
     }
 }

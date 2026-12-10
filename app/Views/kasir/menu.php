@@ -160,6 +160,13 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
     <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
         <!-- ===== Top Header Bar ===== -->
         <header class="top-header-divider tw-relative tw-z-30 tw-flex tw-h-16 tw-w-full tw-items-center tw-justify-end !tw-border-b !tw-border-solid !tw-border-[#D9C8B0] tw-bg-page tw-px-8 tw-overflow-visible" style="border-bottom: 1px solid #D9C8B0 !important;">
+            <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
             <div class="header-top-row tw-flex tw-items-center tw-gap-4">
                 <button type="button" class="btn-icon-bell" title="Notifikasi">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -213,6 +220,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 <?php
                     $menuHariIniIso = date('Y-m-d');
                     $menuKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $menuMinTglIso  = date('Y-m-d', strtotime('-13 days'));
                     $menuBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $menuFmtTgl = static function (string $iso) use ($menuBulanSingk): string {
                         $ts = strtotime($iso);
@@ -254,13 +262,14 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
 
                                 <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                                     <input type="hidden" name="page" value="kasir-pesanan">
-                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. 14 hari)</label>
                                     <input
                                         type="date"
                                         id="inputFilterTanggal"
                                         name="tanggal"
                                         class="date-picker-input"
                                         value="<?= e($menuHariIniIso) ?>"
+                                        min="<?= e($menuMinTglIso) ?>"
                                         max="<?= e($menuHariIniIso) ?>"
                                     >
                                     <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -468,6 +477,6 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
         </div>
     </div>
 
-    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 </body>
 </html>

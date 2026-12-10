@@ -210,8 +210,19 @@ foreach ($itemPerKategori as $idx => $kat) {
         <!-- ===== Top Header ===== -->
         <header class="top-header">
             <div class="top-header-left">
-                <h1>Selamat datang, <?= e($namaStaf) ?>!</h1>
-                <p>Pesanan apa yang perlu diproses hari ini?</p>
+                <div class="kasir-header-title-wrap">
+                    <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1>Selamat datang, <?= e($namaStaf) ?>!</h1>
+                        <p>Pesanan apa yang perlu diproses hari ini?</p>
+                    </div>
+                </div>
             </div>
             <div class="top-header-right">
                 <!-- Baris Atas: Notifikasi & Akun Kasir (Dropdown) -->
@@ -269,6 +280,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                 <?php
                     $dashHariIniIso = date('Y-m-d');
                     $dashKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $dashMinTglIso  = kasir_batas_tanggal_min();
                     $dashBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $dashFmtTgl = static function (string $iso) use ($dashBulanSingk): string {
                         $ts = strtotime($iso);
@@ -305,13 +317,14 @@ foreach ($itemPerKategori as $idx => $kat) {
 
                         <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                             <input type="hidden" name="page" value="kasir-pesanan">
-                            <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                            <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. <?= KASIR_BATAS_RIWAYAT_HARI ?> hari)</label>
                             <input
                                 type="date"
                                 id="inputFilterTanggal"
                                 name="tanggal"
                                 class="date-picker-input"
                                 value="<?= e($dashHariIniIso) ?>"
+                                min="<?= e($dashMinTglIso) ?>"
                                 max="<?= e($dashHariIniIso) ?>"
                             >
                             <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -398,6 +411,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                  data-page-route="kasir"
                  data-page-url="<?= e(url('kasir')) ?>"
                  data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
+                 data-assets-url="<?= e(asset('')) ?>"
                  data-status="<?= e($statusFilter) ?>"
                  data-q="<?= e($cari) ?>"
                  data-per="<?= $perHalaman ?>"
@@ -480,7 +494,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                                     <td colspan="8" class="empty-table-cell">
                                         <?= ($statusFilter !== 'semua' || $cari !== '')
                                             ? 'Tidak ada pesanan yang cocok dengan filter atau pencarian ini.'
-                                            : 'Belum ada pesanan yang masuk di basis data.' ?>
+                                            : 'Belum ada pesanan yang masuk hari ini.' ?>
                                     </td>
                                 </tr>
                             <?php else: ?>
@@ -673,6 +687,12 @@ foreach ($itemPerKategori as $idx => $kat) {
 
     </main>
 
+    <?php
+    $tunaiFormAction = url('kasir');
+    $returnTanggal   = '';
+    include __DIR__ . '/component/modal-bayar-tunai.php';
+    ?>
+
     <!-- ==================== MODAL KONFIRMASI AKSI PESANAN (POST + CSRF) ==================== -->
     <div class="modal-overlay" id="confirmModal">
         <form class="modal-box" id="confirmModalForm" method="POST" action="<?= e(url('kasir')) ?>">
@@ -759,8 +779,8 @@ foreach ($itemPerKategori as $idx => $kat) {
     </div>
 
     <!-- Script -->
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/dashboard.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/dashboard.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/dashboard.js')) ?>"></script>
 
 </body>
 </html>
