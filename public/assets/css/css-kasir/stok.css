@@ -392,21 +392,6 @@
   margin-bottom: 0;
 }
 
-.stok-sidebar--owner {
-  background-color: #EFE2D2;
-}
-
-.stok-sidebar--owner .nav-link {
-  padding: 11px 14px;
-  gap: 12px;
-  font-size: 13.5px;
-  border-radius: 10px;
-}
-
-.stok-sidebar--owner .nav-link.active {
-  background-color: #E3CEB6;
-}
-
 @media (max-width: 767px) {
   .stok-sidebar + .kasir-main {
     margin-left: 0;
@@ -414,7 +399,7 @@
 }
 
 @media (max-width: 540px) {
-  .kasir-main .stok-content {
+  .halaman-stok:not(.owner-body) .stok-content {
     padding-inline: 16px;
   }
 
