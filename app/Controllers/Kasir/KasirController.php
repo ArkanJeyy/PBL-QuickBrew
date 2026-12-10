@@ -625,14 +625,22 @@ class KasirController
      */
     public function stok(): void
     {
-        // Guard autentikasi: wajib login dengan role 'kasir' atau 'admin'
-        $staf = wajib_staf(['kasir', 'admin']);
+        $this->tampilkanStok(false);
+    }
+
+    public function stokOwner(): void
+    {
+        $this->tampilkanStok(true);
+    }
+
+    private function tampilkanStok(bool $untukOwner): void
+    {
+        $staf = wajib_staf($untukOwner ? ['admin'] : ['kasir', 'admin']);
         if (empty($staf)) {
             return;
         }
 
         $stok = array_map(static fn (array $m): array => [
-            'menu_id'      => $m['id'],
             'nama_menu'    => $m['name'],
             'harga'        => $m['price'],
             'stok_efektif' => $m['stock'],
@@ -643,6 +651,7 @@ class KasirController
         view('kasir/stok', [
             'user' => $staf,
             'stok' => $stok,
+            'untukOwner' => $untukOwner,
         ]);
     }
 }
