@@ -13,6 +13,7 @@ if (PHP_SAPI !== 'cli') {
 putenv('DB_NAME=quickbrew_test');
 putenv('MIDTRANS_SERVER_KEY=DUMMY-Mid-server-UNITTEST-ONLY-000000');
 putenv('MIDTRANS_CLIENT_KEY=DUMMY-Mid-client-UNITTEST-ONLY-000000');
+putenv('GEOFENCE_ENABLED=false');
 putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=dummy-app-secret-unittest-only-0123456789');
 
