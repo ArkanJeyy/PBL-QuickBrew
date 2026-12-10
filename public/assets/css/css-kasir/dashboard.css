@@ -75,6 +75,7 @@ body {
   width: 38px;
   height: 38px;
   object-fit: contain;
+  mix-blend-mode: multiply;
   display: block;
   flex-shrink: 0;
 }

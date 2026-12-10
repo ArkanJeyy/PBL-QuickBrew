@@ -1,61 +1,72 @@
-// Data contoh mengikuti SQL/migrations/005_bahan_baku_resep_opname.sql.
-const resepAwalMenu = new Map([
-    ['Americano', [['Biji Kopi Espresso', 18], ['Cup Gelas L + Lid', 1]]],
-    ['Hazelnut Latte', [['Biji Kopi Espresso', 18], ['Susu UHT Full Cream', 180], ['Sirup Hazelnut', 25], ['Cup Gelas L + Lid', 1]]],
-    ['Matcha Latte', [['Bubuk Matcha', 12], ['Susu UHT Full Cream', 200], ['Cup Gelas L + Lid', 1]]],
-    ['Thai Tea Original', [['Daun Teh Hitam', 10], ['Susu Kental Manis', 35], ['Susu UHT Full Cream', 120], ['Cup Gelas L + Lid', 1]]],
-    ['Strawberry Milk', [['Sirup Strawberry', 35], ['Susu UHT Full Cream', 200], ['Cup Gelas L + Lid', 1]]],
-    ['Mocha Latte', [['Biji Kopi Espresso', 18], ['Saus Cokelat', 25], ['Susu UHT Full Cream', 170], ['Cup Gelas L + Lid', 1]]],
-    ['Choco Latte', [['Saus Cokelat', 35], ['Susu UHT Full Cream', 200], ['Cup Gelas L + Lid', 1]]],
-    ['Caramel Frappe', [['Biji Kopi Espresso', 18], ['Saus Karamel', 30], ['Susu UHT Full Cream', 160], ['Cup Gelas L + Lid', 1]]],
-    ['Caramel Macchiato', [['Biji Kopi Espresso', 18], ['Saus Karamel', 25], ['Susu UHT Full Cream', 180], ['Cup Gelas L + Lid', 1]]],
-    ['Caffè Latte', [['Biji Kopi Espresso', 18], ['Susu UHT Full Cream', 200], ['Cup Gelas L + Lid', 1]]],
-    ['Cappuccino', [['Biji Kopi Espresso', 18], ['Susu UHT Full Cream', 170], ['Cup Gelas L + Lid', 1]]],
-    ['Peach Tea', [['Daun Teh Hitam', 8], ['Sirup Peach', 30], ['Cup Gelas L + Lid', 1]]],
-    ['Lychee Tea', [['Daun Teh Hitam', 8], ['Sirup Lychee & Buah', 35], ['Cup Gelas L + Lid', 1]]],
-    ['French Fries', [['Kentang Beku', 150]]],
-    ['Spaghetti Carbonara', [['Pasta Kering', 110], ['Susu UHT Full Cream', 100]]],
-    ['Chicken Pasta', [['Pasta Kering', 110], ['Daging Ayam Olahan', 80]]],
-    ['Chicken Croffle', [['Adonan Waffle / Pancake', 90], ['Daging Ayam Olahan', 70]]],
-    ['Beef Toast', [['Roti Tawar / Sandwich', 2], ['Daging Sapi Iris', 70]]],
-    ['Chicken Sandwich', [['Roti Tawar / Sandwich', 2], ['Daging Ayam Olahan', 80]]],
-    ['Croissant Butter', [['Croissant Mentah', 1]]],
-    ['Waffle Berry', [['Adonan Waffle / Pancake', 120], ['Saus Berry & Pisang', 40]]],
-    ['Banana Pancake', [['Adonan Waffle / Pancake', 120], ['Saus Berry & Pisang', 60]]],
-    ['Choco Waffle', [['Adonan Waffle / Pancake', 120], ['Saus Cokelat', 35]]],
-    ['Tiramisu', [['Loyang Tiramisu', 0.2]]],
-    ['Brownies', [['Loyang Brownies', 0.2]]],
-    ['Cheesecake', [['Loyang Cheesecake', 0.2]]],
-    ['Red Velvet Cake', [['Loyang Red Velvet Cake', 0.2]]],
-    ['Choco Cake', [['Loyang Choco Cake', 0.2]]],
-]);
-
-const resepAwalAddon = new Map([
-    ['extra-shot', [['Biji Kopi Espresso', 9]]],
-    ['grass-jelly', [['Topping Grass Jelly', 40]]],
-    ['boba', [['Topping Boba', 45]]],
-]);
-
-export function siapkanEditorResep(panel, bahan, resepTersimpan, simpan) {
+export function siapkanEditorResep(panel) {
     const cari = (selector) => panel.querySelector(selector);
     const pilihan = cari('[data-resep-pilih]');
+    const form = cari('[data-resep-form]');
     const daftar = cari('[data-resep-baris]');
     const template = cari('[data-resep-template]');
     const tombolTambah = cari('[data-resep-tambah]');
+    const tombolSimpan = form.querySelector('[type="submit"]');
+    const tombolUlang = cari('[data-resep-muat-ulang]');
     const pesan = cari('[data-resep-pesan]');
+    const status = cari('[data-resep-status]');
+    const resep = new Map();
     const draft = new Map();
+    const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+    let bahan = new Map();
+    let csrfToken = '';
+    let sibuk = false;
 
-    function perbaruiSatuan(pilihBahan) {
-        const satuan = bahan.find((item) => item.nama === pilihBahan.value)?.satuan ?? '—';
-        pilihBahan.closest('tr').querySelector('[data-resep-satuan]').textContent = satuan;
+    async function mintaResep(action, parameter = {}, items) {
+        const url = new URL(panel.dataset.resepApi, window.location.href);
+        url.search = new URLSearchParams({ action, ...parameter });
+        const options = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
+        if (items !== undefined) {
+            options.method = 'PUT';
+            options.headers['Content-Type'] = 'application/json';
+            options.headers['X-CSRF-Token'] = csrfToken;
+            options.body = JSON.stringify({ items });
+        }
+        const response = await fetch(url, options).catch(() => {
+            throw new Error('Koneksi ke server terputus. Muat ulang untuk memeriksa resep terakhir.');
+        });
+        const hasil = await response.json().catch(() => null);
+        if (!response.ok || !hasil?.success) {
+            throw new Error(hasil?.message || 'Server tidak dapat memproses permintaan resep.');
+        }
+        return hasil;
     }
 
-    function buatBaris(nama = '', takaran = '') {
+    function beriPesan(teks, gagal = false) {
+        pesan.textContent = teks;
+        pesan.toggleAttribute('data-gagal', gagal);
+    }
+
+    function perbaruiKontrol() {
+        pilihan.disabled = sibuk || resep.size === 0;
+        tombolUlang.disabled = sibuk;
+        form.querySelectorAll('input, select, button').forEach((kontrol) => { kontrol.disabled = sibuk; });
+        tombolSimpan.disabled = sibuk || daftar.rows.length === 0;
+        panel.setAttribute('aria-busy', String(sibuk));
+    }
+
+    function perbaruiSatuan(pilihBahan) {
+        const bahanPilihan = bahan.get(pilihBahan.value);
+        const baris = pilihBahan.closest('tr');
+        baris.querySelector('[data-resep-satuan]').textContent = bahanPilihan?.satuan ?? '—';
+        const stok = baris.querySelector('[data-resep-stok]');
+        stok.hidden = !bahanPilihan;
+        stok.textContent = bahanPilihan ? 'Stok: ' + angka.format(bahanPilihan.stok) : '';
+    }
+
+    function buatBaris({ bahan_baku_id = '', takaran = '' } = {}) {
         const baris = template.content.firstElementChild.cloneNode(true);
         const pilihBahan = baris.querySelector('[data-resep-bahan]');
         pilihBahan.add(new Option('Pilih bahan', ''));
-        bahan.forEach((item) => pilihBahan.add(new Option(item.nama, item.nama)));
-        pilihBahan.value = nama;
+        bahan.forEach((item) => {
+            const label = item.nama_bahan + (item.aktif ? '' : ' (nonaktif)');
+            pilihBahan.add(new Option(label, item.id));
+        });
+        pilihBahan.value = String(bahan_baku_id);
         baris.querySelector('[data-resep-takaran]').value = takaran;
         perbaruiSatuan(pilihBahan);
         return baris;
@@ -65,41 +76,94 @@ export function siapkanEditorResep(panel, bahan, resepTersimpan, simpan) {
         const kosong = daftar.rows.length === 0;
         cari('[data-resep-kosong]').hidden = !kosong;
         cari('[data-resep-tabel]').hidden = kosong;
+        perbaruiKontrol();
     }
 
     function periksaBahanGanda() {
         const terpilih = new Set();
         daftar.querySelectorAll('[data-resep-bahan]').forEach((pilihBahan) => {
-            const nama = pilihBahan.value;
-            pilihBahan.setCustomValidity(terpilih.has(nama) ? 'Bahan ini sudah ada di resep.' : '');
-            if (nama) terpilih.add(nama);
+            const id = pilihBahan.value;
+            pilihBahan.setCustomValidity(terpilih.has(id) ? 'Bahan ini sudah ada di resep.' : '');
+            if (id) terpilih.add(id);
         });
     }
 
     function bacaBaris() {
-        return Array.from(daftar.rows, (baris) => [
-            baris.querySelector('[data-resep-bahan]').value,
-            baris.querySelector('[data-resep-takaran]').value
-        ]);
+        return Array.from(daftar.rows, (baris) => ({
+            bahan_baku_id: baris.querySelector('[data-resep-bahan]').value,
+            takaran: baris.querySelector('[data-resep-takaran]').value
+        }));
     }
 
     function simpanDraft() {
         draft.set(pilihan.value, bacaBaris());
-        pesan.textContent = 'Perubahan resep belum disimpan.';
+        beriPesan('Perubahan resep belum disimpan.');
     }
 
     function tampilkanResep() {
-        const opsi = pilihan.selectedOptions[0];
-        const bawaan = opsi.dataset.namaMenu === undefined
-            ? resepAwalAddon.get(opsi.value.slice('addon:'.length))
-            : resepAwalMenu.get(opsi.dataset.namaMenu);
-        const isian = draft.get(opsi.value) ?? resepTersimpan[opsi.value] ?? bawaan ?? [];
-        daftar.replaceChildren(...isian.map(([nama, takaran]) => buatBaris(nama, takaran)));
+        const entri = resep.get(pilihan.value);
+        form.hidden = !entri;
+        status.hidden = entri?.jenis !== 'addon';
+        if (!entri) {
+            beriPesan('Belum ada menu atau add-on.');
+            return;
+        }
+        if (entri.jenis === 'addon') {
+            status.textContent = entri.data.tersedia ? 'Add-on tersedia' : 'Add-on habis';
+            status.dataset.status = entri.data.tersedia ? 'tersedia' : 'habis';
+        }
+        const isian = draft.get(pilihan.value) ?? entri.data.items;
+        daftar.replaceChildren(...isian.map((item) => buatBaris(item)));
         periksaBahanGanda();
         tampilkanTabel();
-        pesan.textContent = draft.has(opsi.value) ? 'Perubahan resep belum disimpan.' : '';
+        beriPesan(draft.has(pilihan.value) ? 'Perubahan resep belum disimpan.' : '');
     }
 
+    function tampilkanPilihan(data) {
+        const kunciAktif = pilihan.value;
+        resep.clear();
+        pilihan.replaceChildren();
+        [
+            { jenis: 'menu', label: 'Menu', items: data.resep_menu, parameter: 'menu_id', nama: 'nama_menu' },
+            { jenis: 'addon', label: 'Add-on', items: data.resep_addon, parameter: 'addon_id', nama: 'label' }
+        ].forEach((kelompok) => {
+            if (kelompok.items.length === 0) return;
+            const grup = document.createElement('optgroup');
+            grup.label = kelompok.label;
+            kelompok.items.forEach((item) => {
+                const id = item[kelompok.parameter];
+                const kunci = kelompok.jenis + ':' + id;
+                resep.set(kunci, { jenis: kelompok.jenis, parameter: { [kelompok.parameter]: id }, data: item });
+                grup.append(new Option(item[kelompok.nama], kunci));
+            });
+            pilihan.append(grup);
+        });
+        if (resep.has(kunciAktif)) pilihan.value = kunciAktif;
+        tampilkanResep();
+    }
+
+    async function muatDashboard() {
+        if (sibuk) return;
+        sibuk = true;
+        perbaruiKontrol();
+        beriPesan('Memuat resep dan bahan baku…');
+        try {
+            const { data } = await mintaResep('dashboard');
+            if (!Array.isArray(data?.resep_menu) || !Array.isArray(data.resep_addon) || !Array.isArray(data.bahan_baku) || !data.csrf_token) {
+                throw new Error('Data resep dari server tidak lengkap.');
+            }
+            csrfToken = data.csrf_token;
+            bahan = new Map(data.bahan_baku.map((item) => [String(item.id), item]));
+            tampilkanPilihan(data);
+        } catch (error) {
+            beriPesan('Gagal memuat resep. ' + error.message, true);
+        } finally {
+            sibuk = false;
+            perbaruiKontrol();
+        }
+    }
+
+    tombolUlang.addEventListener('click', muatDashboard);
     pilihan.addEventListener('change', tampilkanResep);
     tombolTambah.addEventListener('click', () => {
         const baris = buatBaris();
@@ -119,20 +183,39 @@ export function siapkanEditorResep(panel, bahan, resepTersimpan, simpan) {
         const tombol = event.target.closest('[data-resep-hapus]');
         if (!tombol) return;
         const baris = tombol.closest('tr');
-        const barisBerikut = baris.nextElementSibling ?? baris.previousElementSibling;
+        const berikut = baris.nextElementSibling ?? baris.previousElementSibling;
         baris.remove();
         periksaBahanGanda();
         tampilkanTabel();
         simpanDraft();
-        (barisBerikut?.querySelector('[data-resep-hapus]') ?? tombolTambah).focus();
-    });
-    cari('[data-resep-form]').addEventListener('submit', (event) => {
-        event.preventDefault();
-        resepTersimpan[pilihan.value] = bacaBaris().map(([nama, takaran]) => [nama, Number(takaran)]);
-        draft.delete(pilihan.value);
-        simpan();
-        pesan.textContent = 'Resep ' + pilihan.selectedOptions[0].textContent + ' disimpan di data simulasi.';
+        (berikut?.querySelector('[data-resep-hapus]') ?? tombolTambah).focus();
     });
 
-    return tampilkanResep;
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const kunci = pilihan.value;
+        const entri = resep.get(kunci);
+        if (sibuk || !entri || !csrfToken || daftar.rows.length === 0 || !form.reportValidity()) return;
+
+        const items = bacaBaris().map((item) => ({
+            bahan_baku_id: Number(item.bahan_baku_id), takaran: Number(item.takaran)
+        }));
+        sibuk = true;
+        perbaruiKontrol();
+        beriPesan('Menyimpan resep…');
+        try {
+            const hasil = await mintaResep('update_' + entri.jenis, entri.parameter, items);
+            entri.data = hasil.data;
+            draft.delete(kunci);
+            tampilkanResep();
+            beriPesan(hasil.message);
+        } catch (error) {
+            beriPesan('Gagal menyimpan resep. ' + error.message, true);
+        } finally {
+            sibuk = false;
+            perbaruiKontrol();
+        }
+    });
+
+    return muatDashboard;
 }
