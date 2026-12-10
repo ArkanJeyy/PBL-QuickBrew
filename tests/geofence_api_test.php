@@ -14,6 +14,7 @@ if (PHP_SAPI !== 'cli') {
 putenv('DB_NAME=quickbrew_test');
 putenv('APP_ENV=development');
 putenv('GEOFENCE_ENABLED=true');
+putenv('CHECKOUT_RATE_MAX=30');
 putenv('MIDTRANS_SERVER_KEY=DUMMY-Mid-server-UNITTEST-ONLY-000000');
 putenv('MIDTRANS_CLIENT_KEY=DUMMY-Mid-client-UNITTEST-ONLY-000000');
 putenv('MIDTRANS_PROD=false');
@@ -147,6 +148,146 @@ function expectStatus(
         echo "  Status aktual: {$response['status']}\n";
         echo "  Respons: {$response['raw']}\n";
     }
+}
+
+/**
+ * Menguji checkout HTTP menggunakan sesi pelanggan baru.
+ */
+function testCheckout(
+    array $coordinates,
+    int $expected,
+    string $label,
+    bool $geofenceEnabled = true,
+    bool $verifiedSession = true
+): void {
+    global $baseUrl, $pdo;
+
+    $locationApi = '/pelanggan/lokasi.php';
+    $orderApi = '/pelanggan/pemesanan.php';
+
+    $status = requestApi('GET', $locationApi);
+    $cookie = $status['cookie'];
+
+    if ($cookie === '') {
+        throw new RuntimeException(
+            'Cookie checkout tidak tersedia.'
+        );
+    }
+
+    if ($geofenceEnabled) {
+        $verification = requestApi(
+            'POST',
+            $locationApi,
+            [
+                'latitude' => -7.943972,
+                'longitude' => 112.614585,
+            ],
+            $cookie
+        );
+
+        if ($verification['status'] !== 200) {
+            throw new RuntimeException(
+                'Persiapan sesi checkout gagal: '
+                . $verification['raw']
+            );
+        }
+    }
+
+    $tableCode = 'MEJA01';
+
+    // Ambil token CSRF dari halaman checkout pelanggan.
+    $originalBaseUrl = $baseUrl;
+
+    try {
+        $baseUrl = substr($baseUrl, 0, -4);
+
+        $page = requestApi(
+            'GET',
+            '/?page=checkout&meja='
+                . rawurlencode($tableCode),
+            null,
+            $cookie
+        );
+    } finally {
+        $baseUrl = $originalBaseUrl;
+    }
+
+    if ($page['cookie'] !== '') {
+        $cookie = $page['cookie'];
+    }
+
+    if ($page['status'] !== 200
+        || !preg_match(
+            '/name="csrf_token"\s+value="([^"]+)"/',
+            $page['raw'],
+            $matches
+        )) {
+        throw new RuntimeException(
+            'Token CSRF checkout tidak ditemukan. HTTP '
+            . $page['status']
+        );
+    }
+
+    $csrf = html_entity_decode(
+        $matches[1],
+        ENT_QUOTES,
+        'UTF-8'
+    );
+
+    // Hapus verifikasi lokasi untuk skenario sesi tidak valid.
+    if ($geofenceEnabled && !$verifiedSession) {
+        $denied = requestApi(
+            'POST',
+            $locationApi,
+            [
+                'latitude' => -7.945000,
+                'longitude' => 112.614585,
+            ],
+            $cookie
+        );
+
+        if ($denied['status'] !== 403) {
+            throw new RuntimeException(
+                'Gagal menyiapkan sesi tanpa verifikasi.'
+            );
+        }
+    }
+
+    $menuId = (int) $pdo->query(
+        "SELECT id FROM menu
+         WHERE nama_menu = 'Croissant Butter'
+         LIMIT 1"
+    )->fetchColumn();
+
+    if ($menuId <= 0) {
+        throw new RuntimeException(
+            'Menu pengujian tidak ditemukan.'
+        );
+    }
+
+    $payload = array_merge([
+        'csrf_token' => $csrf,
+        'meja' => $tableCode,
+        'nama' => 'Checkout Geofence Test',
+        'email' => '',
+        'metode' => 'tunai',
+        'catatan' => '',
+        'items' => [
+            [
+                'id' => $menuId,
+                'quantity' => 1,
+            ],
+        ],
+    ], $coordinates);
+
+    $response = requestApi(
+        'POST',
+        $orderApi,
+        $payload,
+        $cookie
+    );
+
+    expectStatus($response, $expected, $label);
 }
 
 function startServer(): void
@@ -314,6 +455,59 @@ try {
         ($blocked['body']['data']['kode'] ?? null)
             === 'lokasi_belum_terverifikasi',
         'Kode error guard menu sesuai'
+    );
+
+    // Pengujian checkout dengan geofencing aktif.
+    echo "\n--- Checkout geofencing aktif ---\n";
+
+    testCheckout(
+        [],
+        201,
+        'Checkout tanpa koordinat dengan sesi valid'
+    );
+
+    testCheckout(
+        ['latitude' => null, 'longitude' => null],
+        201,
+        'Checkout koordinat null dengan sesi valid'
+    );
+
+    testCheckout(
+        ['latitude' => '', 'longitude' => ''],
+        201,
+        'Checkout koordinat kosong dengan sesi valid'
+    );
+
+    testCheckout(
+        ['latitude' => null, 'longitude' => null],
+        403,
+        'Checkout koordinat kosong tanpa sesi valid',
+        true,
+        false
+    );
+
+    testCheckout(
+        ['latitude' => -7.943972],
+        422,
+        'Checkout hanya mengirim latitude'
+    );
+
+    testCheckout(
+        ['latitude' => 91, 'longitude' => 112.614585],
+        422,
+        'Checkout koordinat tidak valid'
+    );
+
+    testCheckout(
+        $outside,
+        403,
+        'Checkout di luar radius'
+    );
+
+    testCheckout(
+        $inside,
+        201,
+        'Checkout dalam radius'
     );
 
     // =====================================================
@@ -831,6 +1025,29 @@ try {
         'Menu dapat diakses tanpa verifikasi ketika fitur nonaktif'
     );
 
+    // Pengujian checkout dengan geofencing nonaktif.
+    echo "\n--- Checkout geofencing nonaktif ---\n";
+
+    testCheckout(
+        ['latitude' => null, 'longitude' => null],
+        201,
+        'Checkout koordinat null saat geofence mati',
+        false
+    );
+
+    testCheckout(
+        ['latitude' => '', 'longitude' => ''],
+        201,
+        'Checkout koordinat kosong saat geofence mati',
+        false
+    );
+
+    testCheckout(
+        ['latitude' => 'invalid', 'longitude' => 999],
+        201,
+        'Checkout koordinat invalid saat geofence mati',
+        false
+    );
 } catch (Throwable $e) {
     $failed++;
     echo "[ERROR] " . $e->getMessage() . "\n";
