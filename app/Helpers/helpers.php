@@ -95,13 +95,14 @@ function csrf_check($token): bool
  * Kirim header keamanan HTTP standar (tanpa CSP agar tidak merusak skrip/gaya inline front-end).
  * Mengembalikan daftar header yang diterapkan.
  */
-function kirim_header_keamanan(): array
+function kirim_header_keamanan(bool $izinkanGeolocation = false): array
 {
-    $headers = [
+    $geoPolicy = $izinkanGeolocation ? 'geolocation=(self)' : 'geolocation=()';
+    $headers   = [
         'X-Frame-Options'        => 'SAMEORIGIN',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy'        => 'strict-origin-when-cross-origin',
-        'Permissions-Policy'     => 'camera=(), microphone=(), geolocation=()',
+        'Permissions-Policy'     => 'camera=(), microphone=(), ' . $geoPolicy,
     ];
     if (!headers_sent()) {
         foreach ($headers as $nama => $nilai) {

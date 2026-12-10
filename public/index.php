@@ -6,7 +6,9 @@
  */
 require_once __DIR__ . '/../config/config.php';
 require_once APP_ROOT . '/app/Helpers/helpers.php';
-kirim_header_keamanan();
+$page = (string) ($_GET['page'] ?? 'home');
+$halamanGeolocation = ['lokasi-gate', 'checkout', 'owner', 'owner-pengaturan'];
+kirim_header_keamanan(in_array($page, $halamanGeolocation, true));
 require_once APP_ROOT . '/app/Models/MenuModel.php';
 require_once APP_ROOT . '/app/Models/MejaModel.php';
 require_once APP_ROOT . '/app/Models/PemesananModel.php';
@@ -48,8 +50,6 @@ $routes = [
     'owner-laporan'        => [OwnerLaporanController::class, 'index'],
     'owner-pengaturan'     => [OwnerPengaturanController::class, 'index'],
 ];
-
-$page = (string) ($_GET['page'] ?? 'home');
 
 if (!isset($routes[$page])) {
     http_response_code(404);

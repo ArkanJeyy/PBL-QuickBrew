@@ -134,6 +134,18 @@ final class GeofenceService
      */
     public static function verifikasiDanSimpanSesi(float $lat, float $lng): array
     {
+        if (!self::aktif()) {
+            LokasiCafeModel::validasiKoordinat($lat, $lng);
+            return [
+                'diizinkan'    => true,
+                'jarak_meter'  => 0.0,
+                'radius_meter' => LokasiCafeModel::DEFAULT_RADIUS_METER,
+                'nama_lokasi'  => LokasiCafeModel::DEFAULT_NAMA,
+                'source'       => 'disabled',
+                'pesan'        => 'Verifikasi lokasi sedang dinonaktifkan.',
+            ];
+        }
+
         $hasil = self::evaluasi($lat, $lng);
         if ($hasil['diizinkan']) {
             $_SESSION[self::SESSION_KEY] = [
@@ -195,6 +207,23 @@ final class GeofenceService
         $_SESSION[self::SESSION_REDIRECT_KEY] = $aman;
     }
 
+    /**
+     * URL Beranda QuickBrew (folder public/) yang aman dipanggil dari front controller maupun endpoint /api/*.
+     * Mempertahankan prefix subfolder (mis. /PBL/PBL-QuickBrew/public/) dan mengembalikan '/' bila di root.
+     */
+    public static function urlBerandaPublik(?string $baseUrl = null): string
+    {
+        $base   = $baseUrl ?? (defined('BASE_URL') ? (string) BASE_URL : '');
+        $base   = str_replace('\\', '/', trim($base));
+        $publik = (string) preg_replace('#/api(?:/.*)?$#i', '', $base);
+        $publik = rtrim($publik, '/');
+        if ($publik === '' || $publik === '.' || !str_starts_with($publik, '/')) {
+            return '/';
+        }
+
+        return $publik . '/';
+    }
+
     /** Ambil URL tujuan setelah lolos Geofence Gate. */
     public static function ambilRedirectTujuan(string $fallback = ''): string
     {
@@ -204,25 +233,43 @@ final class GeofenceService
             return $aman;
         }
 
-        return $fallback !== '' ? $fallback : url('home');
+        if ($fallback !== '') {
+            $fallbackAman = function_exists('tujuan_balik_aman') ? tujuan_balik_aman($fallback) : $fallback;
+            if ($fallbackAman !== null) {
+                return $fallbackAman;
+            }
+        }
+
+        return self::urlBerandaPublik();
     }
 
     /** Ringkasan status geofence sesi saat ini (untuk endpoint API status & halaman Gate). */
     public static function statusSesi(): array
     {
+        if (!self::aktif()) {
+            return [
+                'geofence_enabled' => false,
+                'verified'         => true,
+                'radius_meter'     => LokasiCafeModel::DEFAULT_RADIUS_METER,
+                'nama_lokasi'      => LokasiCafeModel::DEFAULT_NAMA,
+                'jarak_meter'      => null,
+                'redirect'         => self::ambilRedirectTujuan(),
+            ];
+        }
+
         $lokasi   = LokasiCafeModel::aktif();
         $verified = self::sesiValid();
         $sesi     = $_SESSION[self::SESSION_KEY] ?? null;
 
         return [
-            'geofence_enabled' => self::aktif(),
+            'geofence_enabled' => true,
             'verified'         => $verified,
             'radius_meter'     => $lokasi['radius_meter'],
             'nama_lokasi'      => $lokasi['nama_lokasi'],
             'jarak_meter'      => ($verified && is_array($sesi) && isset($sesi['jarak_meter']))
                 ? (float) $sesi['jarak_meter']
                 : null,
-            'redirect'         => self::ambilRedirectTujuan(url('home')),
+            'redirect'         => self::ambilRedirectTujuan(),
         ];
     }
 }
