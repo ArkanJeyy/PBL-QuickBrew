@@ -12,7 +12,7 @@ final class MenuController
         header('Cache-Control: no-store');
 
         // Pastikan endpoint hanya menerima GET.
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
             header('Allow: GET');
             http_response_code(405);
 

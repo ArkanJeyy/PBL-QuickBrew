@@ -28,7 +28,7 @@ final class PemesananController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
             http_response_code(405);
             echo json_encode([
                 'success' => false,
@@ -116,7 +116,7 @@ final class PemesananController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             echo json_encode([
                 'success' => false,
@@ -136,35 +136,7 @@ final class PemesananController
                 $body = $_POST;
             }
 
-            // Validasi koordinat GPS jika dikirim oleh pelanggan.
-            $adaLatitude = array_key_exists('latitude', $body);
-            $adaLongitude = array_key_exists('longitude', $body);
-
-            if ($adaLatitude || $adaLongitude) {
-                $lat = $body['latitude'] ?? null;
-                $lng = $body['longitude'] ?? null;
-
-                if (!self::koordinatValid($lat, -90, 90)
-                    || !self::koordinatValid($lng, -180, 180)) {
-
-                    http_response_code(422);
-
-                    echo json_encode([
-                        'success' => false,
-                        'message' => 'Koordinat lokasi tidak valid.',
-                        'errors'  => [
-                            'form' => 'Koordinat lokasi tidak valid. Silakan aktifkan GPS dan coba kembali.',
-                        ],
-                        'data'    => null,
-                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-                    return;
-                }
-
-                // Normalisasi koordinat sebelum diteruskan ke service.
-                $body['latitude'] = (float) $lat;
-                $body['longitude'] = (float) $lng;
-            }
+            // Validasi koordinat dan geofencing ditangani oleh CheckoutService.
 
             $meja = $_SESSION['meja'] ?? null;
             if ($meja === null && is_string($body['meja'] ?? null) && trim($body['meja']) !== '') {
@@ -211,32 +183,6 @@ final class PemesananController
                 'data'    => null,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
-    }
-
-    /**
-     * Validasi tipe dan rentang koordinat GPS.
-     * Mendukung JSON number maupun string angka dari form-data.
-     */
-    private static function koordinatValid(
-        $nilai,
-        float $min,
-        float $max
-    ): bool {
-        if (!is_int($nilai)
-            && !is_float($nilai)
-            && !is_string($nilai)) {
-            return false;
-        }
-
-        if (!is_numeric($nilai)) {
-            return false;
-        }
-
-        $angka = (float) $nilai;
-
-        return is_finite($angka)
-            && $angka >= $min
-            && $angka <= $max;
     }
 
     /**

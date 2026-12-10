@@ -13,7 +13,7 @@ kirim_header_keamanan();
 
 $controller = new LokasiController();
 
-$method = $_SERVER['REQUEST_METHOD'];
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
     $controller->index();
