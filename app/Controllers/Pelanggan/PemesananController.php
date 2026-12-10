@@ -94,12 +94,14 @@ final class PemesananController
      * Body (JSON atau form-data):
      * {
      *   "csrf_token": "...",            // dari halaman Checkout
-     *   "meja"    : "MEJA01",          // opsional, hanya dipakai bila session belum punya meja
-     *   "nama"    : "Budi",
-     *   "email"   : "budi@email.com",
-     *   "metode"  : "tunai" | "qris",
-     *   "catatan" : "...",             // opsional
-     *   "items"   : [                  // JSON string atau array
+     *   "meja"      : "MEJA01",          // opsional, hanya dipakai bila session belum punya meja
+     *   "nama"      : "Budi",
+     *   "email"     : "budi@email.com",
+     *   "metode"    : "tunai" | "qris",
+     *   "catatan"   : "...",           // opsional
+     *   "latitude"  : -7.943972,       // koordinat GPS pelanggan
+     *   "longitude" : 112.614585,      // koordinat GPS pelanggan
+     *   "items"     : [                // JSON string atau array
      *     { "id": 1, "quantity": 2, "size": "M", "type": "Ice",
      *       "sugar": "Normal Sugar", "ice": "Normal Ice", "addons": [] }
      *   ]
@@ -132,6 +134,36 @@ final class PemesananController
                 $body = is_array($body) ? $body : [];
             } else {
                 $body = $_POST;
+            }
+
+            // Validasi koordinat GPS jika dikirim oleh pelanggan.
+            $adaLatitude = array_key_exists('latitude', $body);
+            $adaLongitude = array_key_exists('longitude', $body);
+
+            if ($adaLatitude || $adaLongitude) {
+                $lat = $body['latitude'] ?? null;
+                $lng = $body['longitude'] ?? null;
+
+                if (!self::koordinatValid($lat, -90, 90)
+                    || !self::koordinatValid($lng, -180, 180)) {
+
+                    http_response_code(422);
+
+                    echo json_encode([
+                        'success' => false,
+                        'message' => 'Koordinat lokasi tidak valid.',
+                        'errors'  => [
+                            'form' => 'Koordinat lokasi tidak valid. Silakan aktifkan GPS dan coba kembali.',
+                        ],
+                        'data'    => null,
+                    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+                    return;
+                }
+
+                // Normalisasi koordinat sebelum diteruskan ke service.
+                $body['latitude'] = (float) $lat;
+                $body['longitude'] = (float) $lng;
             }
 
             $meja = $_SESSION['meja'] ?? null;
@@ -179,6 +211,32 @@ final class PemesananController
                 'data'    => null,
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
+    }
+
+    /**
+     * Validasi tipe dan rentang koordinat GPS.
+     * Mendukung JSON number maupun string angka dari form-data.
+     */
+    private static function koordinatValid(
+        $nilai,
+        float $min,
+        float $max
+    ): bool {
+        if (!is_int($nilai)
+            && !is_float($nilai)
+            && !is_string($nilai)) {
+            return false;
+        }
+
+        if (!is_numeric($nilai)) {
+            return false;
+        }
+
+        $angka = (float) $nilai;
+
+        return is_finite($angka)
+            && $angka >= $min
+            && $angka <= $max;
     }
 
     /**

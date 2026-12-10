@@ -3,15 +3,17 @@
 final class MenuController
 {
     /**
-     * GET /api/menu
+     * GET /api/pelanggan/menu.php
      * Mengambil seluruh menu aktif dalam format JSON.
      */
     public function index(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
 
         // Pastikan endpoint hanya menerima GET.
         if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            header('Allow: GET');
             http_response_code(405);
 
             echo json_encode([
@@ -24,20 +26,37 @@ final class MenuController
         }
 
         try {
+            // Guard verifikasi lokasi pelanggan.
+            if (!GeofenceService::sesiValid()) {
+                http_response_code(403);
+
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Verifikasi lokasi diperlukan sebelum melihat menu.',
+                    'data' => [
+                        'kode' => 'lokasi_belum_terverifikasi',
+                    ],
+                ], JSON_UNESCAPED_UNICODE);
+
+                return;
+            }
+
             if (isset($_GET['id'])) {
                 $id = (int) $_GET['id'];
                 $menus = MenuModel::findByIds([$id]);
             } elseif (isset($_GET['category'])) {
                 $categorySlug = slugify($_GET['category']);
                 $allMenus = MenuModel::allForApi();
-                $menus = array_values(array_filter($allMenus, fn($m) => $m['category'] === $categorySlug));
+
+                $menus = array_values(array_filter(
+                    $allMenus,
+                    fn($m) => $m['category'] === $categorySlug
+                ));
             } else {
                 $menus = MenuModel::allForApi();
             }
 
             $options = customization_options();
-
-            header('Cache-Control: no-store');
 
             http_response_code(200);
 
