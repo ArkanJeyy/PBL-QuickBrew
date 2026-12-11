@@ -26,15 +26,15 @@ require_once __DIR__ . '/../component/menu-item.php';
 require_once __DIR__ . '/../component/order-shortcut.php';
 require_once __DIR__ . '/../component/customization-popup.php';
 
-$pageTitle       = 'Menu - ' . APP_NAME;
-$pageStyles      = ['menu', 'popup'];
-$pageScripts     = ['cart-store', 'cart-badge', 'customization-popup', 'menu'];
-$pageClass       = 'page--menu';
-$withBrandHeader = false;
-$withBottomBar   = false;
+$pageTitle     = 'Menu - ' . APP_NAME;
+$pageStyles    = ['menu', 'popup'];
+$pageScripts   = ['customization-popup', 'menu'];
+$pageClass     = 'page--menu';
+$withBottomBar = false;
+$brandTable    = $tableNumber;
+$brandCart     = true;
 
 require __DIR__ . '/../../layouts/header.php';
-require __DIR__ . '/../component/menu-header.php';
 ?>
 
   <main class="menu-main main-panel">

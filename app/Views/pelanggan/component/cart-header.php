@@ -13,7 +13,7 @@ $headerTitle = $headerTitle ?? 'Keranjang';
 $backUrl     = $backUrl ?? url('menu');
 $backLabel   = $backLabel ?? 'Kembali ke menu';
 ?>
-  <header class="cart-header">
+  <header class="site-header cart-header">
     <a class="cart-header__back" href="<?= e($backUrl) ?>" aria-label="<?= e($backLabel) ?>">
       <img src="<?= e(asset('images/icons/icon-arrow-back.svg')) ?>" alt="">
     </a>
