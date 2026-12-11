@@ -360,6 +360,22 @@ Durasi proyek: **16 minggu**.
 
 ---
 
+## Konfigurasi Email Invoice
+
+QuickBrew menggunakan PHPMailer dan Gmail SMTP untuk mengirim invoice otomatis kepada pelanggan.
+
+1. Jalankan `composer install`.
+2. Salin `config/email.example.php` menjadi `config/email.php`.
+3. Isi `username` dan `from_email` dengan alamat Gmail pengirim.
+4. Isi `password` dengan Google App Password.
+5. Gunakan SMTP `smtp.gmail.com` dengan port `587` (STARTTLS).
+
+Google App Password dapat dibuat melalui https://myaccount.google.com/apppasswords setelah mengaktifkan verifikasi dua langkah.
+
+**Catatan:** Jangan commit `config/email.php` karena berisi kredensial email. File tersebut sudah terdaftar dalam `.gitignore`.
+
+---
+
 <p align="center">
   Program Studi D-IV Sistem Informasi Bisnis · Jurusan Teknologi Informasi · Politeknik Negeri Malang
 </p>
