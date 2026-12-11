@@ -262,6 +262,8 @@
 }
 
 .menu-state__retry { width: 140px; }
+.menu-state--location .menu-state__text { color: var(--color-text-dark); }
+.menu-state__location { min-height: 44px; }
 
 /* ===== Daftar menu ===== */
 .menu-list {

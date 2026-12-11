@@ -142,6 +142,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/css-owner/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-owner/dashboard.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-owner/lokasi-kafe.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-owner/lokasi-kafe.css')) ?>">
 </head>
 <body class="owner-body">
 
@@ -506,6 +507,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
                     </div>
                 </aside>
             </section>
+            <?php require __DIR__ . '/lokasi-kafe.php'; ?>
         </div>
     </main>
 
@@ -567,5 +569,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
 
     <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
     <script src="<?= e(asset('js/js-owner/dashboard.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-owner/dashboard.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-pelanggan/geofence.js') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/js/js-pelanggan/geofence.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-owner/lokasi-kafe.js') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/js/js-owner/lokasi-kafe.js')) ?>"></script>
 </body>
 </html>
