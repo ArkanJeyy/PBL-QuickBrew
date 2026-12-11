@@ -155,6 +155,20 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
             </a>
             <?php require __DIR__ . '/sidebar-stok.php'; ?>
         </nav>
+
+        <div class="sidebar-footer">
+            <form action="<?= e(url('logout')) ?>" method="POST" style="margin: 0; width: 100%;">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <button type="submit" class="nav-link logout-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Keluar</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
@@ -168,14 +182,6 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 </svg>
             </button>
             <div class="header-top-row tw-flex tw-items-center tw-gap-4">
-                <button type="button" class="btn-icon-bell" title="Notifikasi">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                    <span class="bell-badge"></span>
-                </button>
-
                 <!-- Profil Kasir dengan Dropdown -->
                 <div class="profile-dropdown-wrapper tw-relative" id="profileDropdownWrapper">
                     <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
