@@ -155,6 +155,20 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
             </a>
             <?php require __DIR__ . '/sidebar-stok.php'; ?>
         </nav>
+        
+        <div class="sidebar-footer">
+            <form action="<?= e(url('logout')) ?>" method="POST" style="margin: 0; width: 100%;">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <button type="submit" class="nav-link logout-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Keluar</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
