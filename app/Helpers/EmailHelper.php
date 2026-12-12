@@ -75,7 +75,7 @@ function kirim_invoice_brevo(
             || (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
             ? 'https'
             : 'http';
-        $logoUrl = $scheme . '://' . $host . '/assets/images/logo.png';
+        $logoUrl = $scheme . '://' . $host . '/assets/images/logo-transparan.png';
         $html    = str_replace('cid:quickbrew_logo', htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8'), $html);
     }
 
@@ -208,9 +208,9 @@ function kirim_invoice_email(array $pesanan): bool
             . '. Status pembayaran: Lunas.';
 
         $mail->addEmbeddedImage(
-            APP_ROOT . '/public/assets/images/logo.png',
+            APP_ROOT . '/public/assets/images/logo-transparan.png',
             'quickbrew_logo',
-            'logo.png'
+            'logo-transparan.png'
         );
         
         $mail->send();
