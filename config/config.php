@@ -137,7 +137,17 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // 2. Konfigurasi Database PostgreSQL (QuickBrew)
-define('DB_DSN',  sprintf('pgsql:host=%s;port=%s;dbname=%s', env('DB_HOST', 'localhost'), env('DB_PORT', '5432'), env('DB_NAME', 'QuickBrew')));
+$dbSslMode = trim((string) env('DB_SSLMODE', ''));
+$dbDsn     = sprintf(
+    'pgsql:host=%s;port=%s;dbname=%s',
+    env('DB_HOST', 'localhost'),
+    env('DB_PORT', '5432'),
+    env('DB_NAME', 'QuickBrew')
+);
+if ($dbSslMode !== '') {
+    $dbDsn .= ';sslmode=' . $dbSslMode;
+}
+define('DB_DSN',  $dbDsn);
 define('DB_USER', env('DB_USER', 'postgres'));
 define('DB_PASS', env('DB_PASS', ''));
 
