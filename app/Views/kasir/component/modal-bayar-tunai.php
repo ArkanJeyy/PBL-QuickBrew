@@ -115,7 +115,7 @@ $returnTanggal   = isset($returnTanggal) ? (string) $returnTanggal : '';
                     <div class="verify-modal-actions">
                         <button type="submit" class="btn-verify-primary" id="btnSubmitTunaiSuccess">Konfirmasi Pembayaran</button>
                         <button type="button" class="btn-verify-outline" id="btnCancelTunaiModal">Batal</button>
-                        <button type="button" class="btn-simulasi-link" id="btnCancelOrderFromTunai">Batalkan Pesanan</button>
+                        <button type="button" class="btn-verify-danger" id="btnCancelOrderFromTunai">Batalkan Pesanan</button>
                     </div>
                 </form>
             </div>
