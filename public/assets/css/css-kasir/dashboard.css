@@ -2451,6 +2451,25 @@ body {
   background-color: #FAF6F0;
 }
 
+.btn-verify-danger {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background-color: #FEF2F2;
+  border: 1.5px solid #FECACA;
+  color: #B91C1C;
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.btn-verify-danger:hover:not(:disabled) {
+  background-color: #FEE2E2;
+  border-color: #FCA5A5;
+  color: #991B1B;
+}
+
 .btn-simulasi-link {
   background: none;
   border: none;
