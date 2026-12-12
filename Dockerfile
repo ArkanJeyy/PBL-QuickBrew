@@ -5,7 +5,8 @@ RUN apt-get update \
     && docker-php-ext-install pdo_pgsql pgsql \
     && rm -rf /var/lib/apt/lists/*
 
-RUN a2enmod rewrite headers
+RUN rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.* \
+    && a2enmod mpm_prefork rewrite headers
 
 RUN { \
         echo "ServerName localhost"; \
@@ -19,7 +20,8 @@ RUN { \
         echo "    ErrorLog \${APACHE_LOG_DIR}/error.log"; \
         echo "    CustomLog \${APACHE_LOG_DIR}/access.log combined"; \
         echo "</VirtualHost>"; \
-    } > /etc/apache2/sites-available/000-default.conf
+    } > /etc/apache2/sites-available/000-default.conf \
+    && apache2ctl configtest
 
 RUN { \
         echo "upload_max_filesize = 5M"; \
