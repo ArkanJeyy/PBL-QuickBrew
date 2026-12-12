@@ -20,4 +20,6 @@ done
 chown -R www-data:www-data "${MENU_DIR}"
 chmod -R 775 "${MENU_DIR}"
 
+rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.*
+
 exec apache2-foreground
