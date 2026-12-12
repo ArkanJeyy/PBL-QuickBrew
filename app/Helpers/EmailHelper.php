@@ -59,11 +59,116 @@ function konfigurasi_email(): ?array
     ];
 }
 
+/**
+ * Kirim invoice melalui Brevo HTTP API (port 443 HTTPS, aman untuk PaaS yang memblokir SMTP 587/465).
+ */
+function kirim_invoice_brevo(
+    array $pesanan,
+    string $apiKey,
+    string $fromEmail,
+    string $fromName
+): bool {
+    $html = buat_template_invoice($pesanan);
+    $host = trim((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host !== '' && !preg_match('/[\r\n\s\/]/', $host)) {
+        $scheme  = (defined('TRUSTED_PROXY') && TRUSTED_PROXY)
+            || (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            ? 'https'
+            : 'http';
+        $logoUrl = $scheme . '://' . $host . '/assets/images/logo.png';
+        $html    = str_replace('cid:quickbrew_logo', htmlspecialchars($logoUrl, ENT_QUOTES, 'UTF-8'), $html);
+    }
+
+    $textContent = 'Invoice pemesanan Quick Brew. '
+        . 'Nomor pesanan: ' . $pesanan['nomor']
+        . '. Total pembayaran: Rp '
+        . number_format($pesanan['total_harga'], 0, ',', '.')
+        . '. Status pembayaran: Lunas.';
+
+    $payload = json_encode([
+        'sender' => [
+            'email' => $fromEmail,
+            'name'  => $fromName !== '' ? $fromName : 'Quick Brew',
+        ],
+        'to' => [[
+            'email' => (string) $pesanan['email_pelanggan'],
+            'name'  => trim((string) ($pesanan['nama_pelanggan'] ?? '')) ?: (string) $pesanan['email_pelanggan'],
+        ]],
+        'subject'     => 'Invoice Pemesanan Quick Brew',
+        'htmlContent' => $html,
+        'textContent' => $textContent,
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+    $ch = curl_init('https://api.brevo.com/v3/smtp/email');
+    if ($ch === false) {
+        error_log('Gagal mengirim invoice Brevo: curl_init gagal.');
+        return false;
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $payload,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_HTTPHEADER     => [
+            'accept: application/json',
+            'content-type: application/json',
+            'api-key: ' . $apiKey,
+        ],
+    ]);
+
+    $response = curl_exec($ch);
+    $errno    = curl_errno($ch);
+    $errStr   = curl_error($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($errno !== 0 || $httpCode < 200 || $httpCode >= 300) {
+        error_log(sprintf(
+            'Gagal mengirim invoice Brevo (HTTP %d, errno %d): %s %s',
+            $httpCode,
+            $errno,
+            $errStr,
+            is_string($response) ? $response : ''
+        ));
+        return false;
+    }
+
+    return true;
+}
+
 function kirim_invoice_email(array $pesanan): bool
 {
+    if (function_exists('env') && strtolower(trim((string) env('EMAIL_ENABLED', 'true'))) === 'false') {
+        return false;
+    }
+
     $emailConfig = konfigurasi_email();
+    $brevoKey    = function_exists('env') ? trim((string) env('BREVO_API_KEY', '')) : '';
+
+    if ($brevoKey !== '') {
+        $fromEmail = trim((string) (function_exists('env') ? env('SMTP_FROM_EMAIL', '') : ''));
+        if ($fromEmail === '' && $emailConfig !== null) {
+            $fromEmail = $emailConfig['from_email'];
+        }
+        $fromName = trim((string) (function_exists('env') ? env('SMTP_FROM_NAME', '') : ''));
+        if ($fromName === '' && $emailConfig !== null) {
+            $fromName = $emailConfig['from_name'];
+        }
+
+        if ($fromEmail !== '') {
+            return kirim_invoice_brevo(
+                $pesanan,
+                $brevoKey,
+                $fromEmail,
+                $fromName !== '' ? $fromName : 'Quick Brew'
+            );
+        }
+    }
+
     if ($emailConfig === null) {
-        error_log('Gagal mengirim invoice: konfigurasi email (config/email.php atau SMTP_*) belum diisi.');
+        error_log('Gagal mengirim invoice: konfigurasi email (config/email.php, SMTP_*, atau BREVO_API_KEY) belum diisi.');
         return false;
     }
 
@@ -77,6 +182,7 @@ function kirim_invoice_email(array $pesanan): bool
         $mail->Password = $emailConfig['password'];
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
         $mail->Port = $emailConfig['port'];
+        $mail->Timeout = 5;
 
         $mail->CharSet = 'UTF-8';
 

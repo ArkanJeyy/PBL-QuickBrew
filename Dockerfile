@@ -17,6 +17,9 @@ RUN { \
         echo "        Options -Indexes +FollowSymLinks"; \
         echo "        Require all granted"; \
         echo "    </Directory>"; \
+        echo "    <Directory /var/www/html/public/assets>"; \
+        echo "        Header set Cache-Control \"public, max-age=86400\""; \
+        echo "    </Directory>"; \
         echo "    ErrorLog \${APACHE_LOG_DIR}/error.log"; \
         echo "    CustomLog \${APACHE_LOG_DIR}/access.log combined"; \
         echo "</VirtualHost>"; \
