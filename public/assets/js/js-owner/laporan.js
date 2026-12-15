@@ -15,8 +15,21 @@
   var pageUrl        = root.getAttribute('data-page-url') || '';
   var apiUrl         = root.getAttribute('data-api-url') || '';
   var hariIniIso     = root.getAttribute('data-hari-ini') || '';
+  var fallbackImgUrl = root.getAttribute('data-fallback-img') || '';
   var toastContainer = document.getElementById('apiToastContainer');
   var toastTimer     = null;
+
+  function attachThumbFallback(img) {
+    if (!img || !fallbackImgUrl || img.getAttribute('data-fallback-bound') === '1') return;
+    img.setAttribute('data-fallback-bound', '1');
+    img.addEventListener('error', function onThumbErr() {
+      if (img.getAttribute('data-fallback-applied') === '1') return;
+      img.setAttribute('data-fallback-applied', '1');
+      img.src = fallbackImgUrl;
+    });
+  }
+
+  document.querySelectorAll('#ownerBestSellerCards .bs-thumb').forEach(attachThumbFallback);
 
   function parseInitialSnapshot() {
     var el = document.getElementById('ownerLaporanSnapshotJson');
@@ -29,9 +42,11 @@
   }
 
   var state = {
-    dari:     root.getAttribute('data-dari') || hariIniIso,
-    sampai:   root.getAttribute('data-sampai') || hariIniIso,
-    snapshot: parseInitialSnapshot()
+    dari:      root.getAttribute('data-dari') || hariIniIso,
+    sampai:    root.getAttribute('data-sampai') || hariIniIso,
+    snapshot:  parseInitialSnapshot(),
+    trxSearch: '',
+    trxStatus: 'all'
   };
 
   function clearOwnerToast() {
@@ -74,6 +89,60 @@
       + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  function shiftLocalDateIso(baseIso, deltaDays) {
+    var m = String(baseIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    var d = m ? new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)) : new Date();
+    d.setDate(d.getDate() + (Number(deltaDays) || 0));
+    return d.getFullYear()
+      + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function refreshDynamicTodayPresets() {
+    var today = getLocalTodayIso();
+    hariIniIso = today;
+    var d7  = shiftLocalDateIso(today, -6);
+    var d30 = shiftLocalDateIso(today, -29);
+    var presetBtns = document.querySelectorAll('#dateDropdownMenu .date-preset-item');
+    var presetDefs = [
+      { dari: today, sampai: today, small: fmtTanggalIndo(today) },
+      { dari: d7,    sampai: today, small: fmtTanggalIndo(d7) },
+      { dari: d30,   sampai: today, small: fmtTanggalIndo(d30) }
+    ];
+    presetBtns.forEach(function (btn, idx) {
+      var def = presetDefs[idx];
+      if (!def) return;
+      btn.setAttribute('data-dari', def.dari);
+      btn.setAttribute('data-sampai', def.sampai);
+      var sm = btn.querySelector('small');
+      if (sm) sm.textContent = def.small;
+    });
+
+    var inpDari   = document.getElementById('ownerInputDari');
+    var inpSampai = document.getElementById('ownerInputSampai');
+    if (inpDari)   inpDari.max = today;
+    if (inpSampai) inpSampai.max = today;
+
+    var sel = document.getElementById('exportPeriodSelect');
+    if (sel) {
+      Array.prototype.forEach.call(sel.options, function (opt) {
+        if (opt.value === 'today') {
+          opt.setAttribute('data-dari', today);
+          opt.setAttribute('data-sampai', today);
+          opt.textContent = 'Hari Ini (' + fmtTanggalIndo(today) + ')';
+        } else if (opt.value === '7days') {
+          opt.setAttribute('data-dari', d7);
+          opt.setAttribute('data-sampai', today);
+          opt.textContent = '7 Hari Terakhir (' + fmtTanggalIndo(d7) + ' - ' + fmtTanggalIndo(today) + ')';
+        } else if (opt.value === '30days') {
+          opt.setAttribute('data-dari', d30);
+          opt.setAttribute('data-sampai', today);
+          opt.textContent = '30 Hari Terakhir (' + fmtTanggalIndo(d30) + ' - ' + fmtTanggalIndo(today) + ')';
+        }
+      });
+    }
+  }
+
   function fmtTanggalIndo(iso) {
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) return String(iso || '');
@@ -99,6 +168,7 @@
   }
 
   function syncDateControlsUi() {
+    refreshDynamicTodayPresets();
     var today   = getLocalTodayIso();
     var btnText = document.getElementById('ownerDateBtnText');
     var pageSub = document.getElementById('laporanPageSub');
@@ -156,9 +226,18 @@
     });
   }
 
+  function setSidebarOpen(open) {
+    if (!ownerSidebar) return;
+    ownerSidebar.classList.toggle('open', Boolean(open));
+    if (mobileMenuBtn) {
+      mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
+
   if (dateBtn && dateWrapper) {
     dateBtn.addEventListener('click', function (e) {
       e.stopPropagation();
+      refreshDynamicTodayPresets();
       if (profileWrapper) {
         profileWrapper.classList.remove('active');
         if (profileBtn) profileBtn.setAttribute('aria-expanded', 'false');
@@ -171,7 +250,7 @@
   if (mobileMenuBtn && ownerSidebar) {
     mobileMenuBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      ownerSidebar.classList.toggle('open');
+      setSidebarOpen(!ownerSidebar.classList.contains('open'));
     });
   }
 
@@ -184,8 +263,8 @@
       dateWrapper.classList.remove('active');
       if (dateBtn) dateBtn.setAttribute('aria-expanded', 'false');
     }
-    if (ownerSidebar && ownerSidebar.classList.contains('open') && !ownerSidebar.contains(e.target) && e.target !== mobileMenuBtn) {
-      ownerSidebar.classList.remove('open');
+    if (ownerSidebar && ownerSidebar.classList.contains('open') && !ownerSidebar.contains(e.target) && (!mobileMenuBtn || !mobileMenuBtn.contains(e.target))) {
+      setSidebarOpen(false);
     }
   });
 
@@ -278,7 +357,12 @@
       lblVal.textContent = String(pt.val);
       svg.appendChild(lblVal);
 
-      if (idx % 2 === 0 || idx === points.length - 1) {
+      var showXLabel = points.length <= 2
+        ? true
+        : (points.length % 2 === 0
+            ? ((idx % 2 === 0 && idx < points.length - 2) || idx === points.length - 1)
+            : (idx % 2 === 0 || idx === points.length - 1));
+      if (showXLabel) {
         var lblX = createSvgEl('text', {
           x: pt.x,
           y: 170,
@@ -401,28 +485,51 @@
     var tbodyEl = document.getElementById('laporanTrxTbody');
     var subEl   = document.getElementById('laporanTrxSubtitle');
     var list    = Array.isArray(trxList) ? trxList : [];
+    var totalAll = Number(totalPesanan || list.length);
+    var q = String(state.trxSearch || '').trim().toLowerCase();
+    var stFilter = String(state.trxStatus || 'all');
+
+    var filtered = list.filter(function (trx) {
+      var st = mapTransaksiStatus(trx);
+      if (stFilter !== 'all' && st.text !== stFilter) return false;
+      if (!q) return true;
+      var hay = [
+        trx.nomor || '',
+        trx.no_meja || '',
+        trx.nama_pelanggan || '',
+        trx.ringkasan_item || '',
+        trx.metode_pembayaran || ''
+      ].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
 
     if (subEl) {
       var now = new Date();
       var hm  = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      subEl.textContent = list.length + ' dari ' + Number(totalPesanan || list.length) + ' Pesanan, ' + buildPeriodeLabel(state.dari, state.sampai) + ' | ' + hm;
+      var subTxt = filtered.length + ' dari ' + totalAll + ' Pesanan, ' + buildPeriodeLabel(state.dari, state.sampai) + ' | ' + hm;
+      if (totalAll > list.length) {
+        subTxt += ' (maks. ' + list.length + ' transaksi terbaru)';
+      }
+      subEl.textContent = subTxt;
     }
 
     if (!tbodyEl) return;
     while (tbodyEl.firstChild) tbodyEl.removeChild(tbodyEl.firstChild);
 
-    if (list.length === 0) {
+    if (filtered.length === 0) {
       var trEmpty = document.createElement('tr');
       var tdEmpty = document.createElement('td');
       tdEmpty.colSpan = 8;
       tdEmpty.className = 'bs-empty-td';
-      tdEmpty.textContent = 'Belum ada transaksi pada periode terpilih.';
+      tdEmpty.textContent = list.length === 0
+        ? 'Belum ada transaksi pada periode terpilih.'
+        : 'Tidak ada transaksi yang cocok dengan pencarian/filter.';
       trEmpty.appendChild(tdEmpty);
       tbodyEl.appendChild(trEmpty);
       return;
     }
 
-    list.forEach(function (trx, idx) {
+    filtered.forEach(function (trx, idx) {
       var st = mapTransaksiStatus(trx);
       var tr = document.createElement('tr');
 
@@ -431,7 +538,13 @@
 
       var tdId = document.createElement('td');
       tdId.className = 'trx-id-cell';
-      tdId.textContent = String(trx.nomor || '-');
+      var idBtn = document.createElement('button');
+      idBtn.type = 'button';
+      idBtn.className = 'trx-id-btn btn-owner-detail';
+      idBtn.setAttribute('data-order-id', String(trx.id || 0));
+      idBtn.title = 'Lihat detail pesanan ' + String(trx.nomor || '');
+      idBtn.textContent = String(trx.nomor || '-');
+      tdId.appendChild(idBtn);
 
       var tdMeja = document.createElement('td');
       tdMeja.textContent = String(trx.no_meja || '-');
@@ -499,6 +612,7 @@
           img.className = 'bs-thumb';
           img.src = String(m.gambar_url || '');
           img.alt = String(m.nama_menu || '');
+          attachThumbFallback(img);
           wrap.appendChild(img);
           card.appendChild(wrap);
 
@@ -773,6 +887,7 @@
 
   function openExportModal() {
     if (!exportOverlay) return;
+    refreshDynamicTodayPresets();
     if (exportSelect) exportSelect.value = 'active';
     exportOverlay.classList.add('active');
   }
@@ -803,15 +918,19 @@
     var trx      = Array.isArray(snapshot.transaksi) ? snapshot.transaksi : [];
     var terlaris = Array.isArray(snapshot.menu_terlaris) ? snapshot.menu_terlaris : [];
     var pLabel   = buildPeriodeLabel(dari, sampai);
+    var totalAll = Number(kpi.total_pesanan || trx.length);
+    var truncNote = totalAll > trx.length
+      ? (' (Menampilkan ' + trx.length + ' transaksi terbaru dari ' + totalAll + ' pesanan)')
+      : '';
 
     var rowsXml = '';
     rowsXml += '<Row><Cell ss:StyleID="Title"><Data ss:Type="String">Laporan Penjualan QuickBrew</Data></Cell></Row>';
-    rowsXml += '<Row><Cell><Data ss:Type="String">Periode: ' + xmlEsc(pLabel) + '</Data></Cell></Row>';
+    rowsXml += '<Row><Cell><Data ss:Type="String">Periode: ' + xmlEsc(pLabel + truncNote) + '</Data></Cell></Row>';
     rowsXml += '<Row></Row>';
     rowsXml += '<Row><Cell ss:StyleID="Head"><Data ss:Type="String">Ringkasan</Data></Cell><Cell ss:StyleID="Head"><Data ss:Type="String">Nilai</Data></Cell></Row>';
     rowsXml += '<Row><Cell><Data ss:Type="String">Pendapatan</Data></Cell><Cell><Data ss:Type="Number">' + Number(kpi.total_pendapatan || 0) + '</Data></Cell></Row>';
     rowsXml += '<Row><Cell><Data ss:Type="String">Jumlah Pesanan</Data></Cell><Cell><Data ss:Type="Number">' + Number(kpi.total_pesanan || 0) + '</Data></Cell></Row>';
-    rowsXml += '<Row><Cell><Data ss:Type="String">Pendapatan per Pesanan</Data></Cell><Cell><Data ss:Type="Number">' + Number(kpi.pendapatan_per_pesanan || 0) + '</Data></Cell></Row>';
+    rowsXml += '<Row><Cell><Data ss:Type="String">Rata-rata Pendapatan</Data></Cell><Cell><Data ss:Type="Number">' + Number(kpi.pendapatan_per_pesanan || 0) + '</Data></Cell></Row>';
     rowsXml += '<Row></Row>';
 
     rowsXml += '<Row>';
@@ -884,12 +1003,17 @@
     var trx      = Array.isArray(snapshot.transaksi) ? snapshot.transaksi : [];
     var terlaris = Array.isArray(snapshot.menu_terlaris) ? snapshot.menu_terlaris : [];
 
+    var totalAll = Number(kpi.total_pesanan || trx.length);
+    var truncNote = totalAll > trx.length
+      ? (' (Menampilkan ' + trx.length + ' transaksi terbaru dari ' + totalAll + ' pesanan)')
+      : '';
+
     var head = document.createElement('div');
     head.className = 'print-report-head';
     var h1 = document.createElement('h1');
     h1.textContent = 'Laporan Penjualan QuickBrew';
     var pSub = document.createElement('p');
-    pSub.textContent = 'Periode: ' + buildPeriodeLabel(dari, sampai);
+    pSub.textContent = 'Periode: ' + buildPeriodeLabel(dari, sampai) + truncNote;
     head.appendChild(h1);
     head.appendChild(pSub);
     printArea.appendChild(head);
@@ -899,7 +1023,7 @@
     [
       { lbl: 'Pendapatan', val: K.formatRupiah(kpi.total_pendapatan || 0) },
       { lbl: 'Jumlah Pesanan', val: String(Number(kpi.total_pesanan || 0)) },
-      { lbl: 'Pendapatan per Pesanan', val: K.formatRupiah(kpi.pendapatan_per_pesanan || 0) }
+      { lbl: 'Rata-rata Pendapatan', val: K.formatRupiah(kpi.pendapatan_per_pesanan || 0) }
     ].forEach(function (item) {
       var box = document.createElement('div');
       box.className = 'print-kpi-box';
@@ -1129,6 +1253,36 @@
     });
   }
 
+  var trxTbodyEl = document.getElementById('laporanTrxTbody');
+  if (trxTbodyEl) {
+    trxTbodyEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('.btn-owner-detail');
+      if (btn) {
+        openDetailModal(btn.getAttribute('data-order-id'));
+      }
+    });
+  }
+
+  var trxSearchInput = document.getElementById('laporanTrxSearch');
+  var trxStatusSelect = document.getElementById('laporanTrxStatusFilter');
+  function refilterTransaksiTable() {
+    var snap = state.snapshot || {};
+    var kpi = snap.kpi || {};
+    renderTransaksiTable(snap.transaksi || [], kpi.total_pesanan);
+  }
+  if (trxSearchInput) {
+    trxSearchInput.addEventListener('input', function () {
+      state.trxSearch = trxSearchInput.value || '';
+      refilterTransaksiTable();
+    });
+  }
+  if (trxStatusSelect) {
+    trxStatusSelect.addEventListener('change', function () {
+      state.trxStatus = trxStatusSelect.value || 'all';
+      refilterTransaksiTable();
+    });
+  }
+
   if (btnCloseDetail)     btnCloseDetail.addEventListener('click', closeDetailModal);
   if (btnCloseDetailFoot) btnCloseDetailFoot.addEventListener('click', closeDetailModal);
   if (detailOverlay) {
@@ -1142,9 +1296,11 @@
       closeDropdowns();
       closeExportModal();
       closeDetailModal();
-      if (ownerSidebar) ownerSidebar.classList.remove('open');
+      setSidebarOpen(false);
     }
   });
+
+  refreshDynamicTodayPresets();
 
   // Auto-polling setiap 10 detik saat melihat data hari ini
   setInterval(function () {

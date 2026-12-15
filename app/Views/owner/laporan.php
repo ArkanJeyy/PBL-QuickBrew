@@ -180,6 +180,7 @@ $fmtStatusTransaksi = static function (array $row): array {
           id="ownerLaporanRoot"
           data-page-url="<?= e(url('owner-laporan')) ?>"
           data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
+          data-fallback-img="<?= e(asset('images/logo.png')) ?>"
           data-dari="<?= e($dariAktif) ?>"
           data-sampai="<?= e($sampaiAktif) ?>"
           data-hari-ini="<?= e($hariIniIso) ?>">
@@ -187,7 +188,7 @@ $fmtStatusTransaksi = static function (array $row): array {
         <!-- Top Utility Bar -->
         <header class="owner-topbar">
             <div class="owner-topbar-left">
-                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle" aria-label="Buka menu navigasi">
+                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle" aria-label="Buka menu navigasi" aria-controls="owner-sidebar" aria-expanded="false">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="3" y1="6" x2="21" y2="6"></line>
                         <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -360,10 +361,18 @@ $fmtStatusTransaksi = static function (array $row): array {
 
                         <polyline id="ownerLinePolyline" fill="none" stroke="#5A3E2B" stroke-width="2" points="<?= e($polylineStr) ?>"></polyline>
 
-                        <?php foreach ($chartPoints as $idx => $pt): ?>
+                        <?php
+                            $pointCount = count($chartPoints);
+                            foreach ($chartPoints as $idx => $pt):
+                                $tampilLabelX = $pointCount <= 2
+                                    ? true
+                                    : ($pointCount % 2 === 0
+                                        ? (($idx % 2 === 0 && $idx < $pointCount - 2) || $idx === $pointCount - 1)
+                                        : ($idx % 2 === 0 || $idx === $pointCount - 1));
+                        ?>
                             <circle cx="<?= $pt['x'] ?>" cy="<?= $pt['y'] ?>" r="3.4" fill="#5A3E2B"></circle>
                             <text x="<?= $pt['x'] ?>" y="<?= max(11.0, $pt['y'] - 7) ?>" fill="#2D231C" font-size="9.5" font-weight="600" text-anchor="middle"><?= (int) $pt['val'] ?></text>
-                            <?php if ($idx % 2 === 0 || $idx === count($chartPoints) - 1): ?>
+                            <?php if ($tampilLabelX): ?>
                                 <text x="<?= $pt['x'] ?>" y="170" fill="#8C7E74" font-size="9.5" text-anchor="middle"><?= e($pt['label']) ?></text>
                             <?php endif; ?>
                         <?php endforeach; ?>
@@ -418,10 +427,21 @@ $fmtStatusTransaksi = static function (array $row): array {
             <!-- 3. Kartu Tabel Transaksi Lengkap (Sesuai Figma) -->
             <section class="card owner-panel-card laporan-trx-card" aria-label="Daftar Transaksi">
                 <div class="laporan-trx-header">
-                    <h2 class="bottom-card-title" style="margin-bottom: 2px;">Transaksi</h2>
-                    <p class="laporan-trx-subtitle" id="laporanTrxSubtitle">
-                        <?= e(count($transaksi) . ' dari ' . $totalPesanan . ' Pesanan, ' . $labelPeriodeSub . ' | ' . date('H:i')) ?>
-                    </p>
+                    <div>
+                        <h2 class="bottom-card-title" style="margin-bottom: 2px;">Transaksi</h2>
+                        <p class="laporan-trx-subtitle" id="laporanTrxSubtitle">
+                            <?= e(count($transaksi) . ' dari ' . $totalPesanan . ' Pesanan, ' . $labelPeriodeSub . ' | ' . date('H:i')) ?>
+                        </p>
+                    </div>
+                    <div class="laporan-trx-tools">
+                        <input type="search" id="laporanTrxSearch" class="laporan-trx-search" placeholder="Cari ID, meja, menu..." aria-label="Cari transaksi">
+                        <select id="laporanTrxStatusFilter" class="laporan-trx-status-select" aria-label="Filter status transaksi">
+                            <option value="all">Semua Status</option>
+                            <option value="Lunas">Lunas</option>
+                            <option value="Belum Bayar">Belum Bayar</option>
+                            <option value="Batal">Batal</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="laporan-trx-table-wrap">
@@ -450,7 +470,11 @@ $fmtStatusTransaksi = static function (array $row): array {
                                 ?>
                                     <tr>
                                         <td><?= $idx + 1 ?></td>
-                                        <td class="trx-id-cell"><?= e((string) ($trx['nomor'] ?? '-')) ?></td>
+                                        <td class="trx-id-cell">
+                                            <button type="button" class="trx-id-btn btn-owner-detail" data-order-id="<?= (int) ($trx['id'] ?? 0) ?>" title="Lihat detail pesanan <?= e((string) ($trx['nomor'] ?? '')) ?>">
+                                                <?= e((string) ($trx['nomor'] ?? '-')) ?>
+                                            </button>
+                                        </td>
                                         <td><?= e((string) ($trx['no_meja'] ?? '-')) ?></td>
                                         <td class="trx-menu-cell"><?= e((string) (($trx['ringkasan_item'] ?? '') !== '' ? $trx['ringkasan_item'] : '-')) ?></td>
                                         <td class="text-center"><?= (int) ($trx['jumlah_item'] ?? 0) ?></td>
@@ -608,7 +632,7 @@ $fmtStatusTransaksi = static function (array $row): array {
                         </label>
                         <label class="export-radio-label">
                             <input type="radio" name="export_format" value="excel">
-                            <span>Excel (.XLSX)</span>
+                            <span>Excel (.XLS)</span>
                         </label>
                     </div>
                 </div>
