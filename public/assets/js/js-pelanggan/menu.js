@@ -73,12 +73,15 @@
     var soldOut = item.status === 'soldout';
     var chip = node.querySelector('[data-chip]');
 
+    node.id = 'menu-' + item.id;
     node.setAttribute('data-id', item.id);
     node.setAttribute('data-category', item.category);
     if (soldOut) node.classList.add('menu-item--soldout');
     if (item.dim) node.querySelector('[data-media]').classList.add('menu-item__media--dim');
     node.querySelector('[data-image]').src = item.image;
-    node.querySelector('[data-name]').textContent = item.name;
+    var name = node.querySelector('[data-name]');
+    name.textContent = item.name;
+    name.tabIndex = -1; // Tujuan fokus saat membuka item dari Beranda
     node.querySelector('[data-desc]').textContent = item.description;
     node.querySelector('[data-price]').textContent = item.price;
     chip.textContent = soldOut ? 'Habis' : 'Tersedia';
@@ -166,6 +169,13 @@
           started = true;
           setState(null);
           start(items);
+          if (/^#menu-\d+$/.test(window.location.hash)) {
+            var target = document.getElementById(window.location.hash.slice(1));
+            if (target) {
+              target.scrollIntoView({ block: 'start' });
+              target.querySelector('[data-name]').focus({ preventScroll: true });
+            }
+          }
         } else {
           setState(null);
         }

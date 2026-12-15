@@ -18,16 +18,16 @@ function render_invoice_shortcuts(array $orderIds): void
     }
     ?>
   <details class="invoice-shortcuts" data-invoice-shortcuts hidden>
-    <summary class="invoice-shortcuts__toggle" aria-label="Riwayat invoice">
+    <summary class="invoice-shortcuts__toggle" aria-label="Riwayat struk">
       <img class="invoice-shortcuts__icon" src="<?= e(asset('images/icons/icon-status-order.svg')) ?>" alt="">
-      <span>Invoice</span>
+      <span>Struk</span>
       <img class="invoice-shortcuts__chevron" src="<?= e(asset('images/icons/icon-chevron-down.svg')) ?>" alt="">
     </summary>
     <ul class="invoice-shortcuts__list">
 <?php foreach ($orderIds as $id): ?>
 <?php $query = ['id' => $id, 't' => tok($id)]; ?>
       <li data-invoice-status="<?= e(BASE_URL . '/api/pelanggan/status.php?' . http_build_query($query)) ?>" hidden>
-        <a href="<?= e(url('status', $query + ['invoice' => 1])) ?>">Invoice <?= e(PemesananModel::displayNumber($id)) ?></a>
+        <a href="<?= e(url('status', $query + ['invoice' => 1])) ?>">Struk <?= e(PemesananModel::displayNumber($id)) ?></a>
       </li>
 <?php endforeach; ?>
     </ul>

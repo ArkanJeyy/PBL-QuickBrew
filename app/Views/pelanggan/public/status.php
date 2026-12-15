@@ -54,8 +54,13 @@ require __DIR__ . '/../component/cart-header.php';
 <?php else: ?>
     <section class="status-card status-card--<?= e($state) ?>" aria-labelledby="status-title" data-status-card>
       <span class="status-card__icon" aria-hidden="true"><?php render_status_icon('cup'); ?></span>
+      <p class="status-card__number">Pesanan <?= e($order['number']) ?></p>
       <h2 class="status-card__title" id="status-title" data-status-title><?= e($view['title']) ?></h2>
       <p class="status-card__desc" role="status" data-status-desc><?= e($view['desc']) ?></p>
+      <p class="status-estimate" data-status-estimate<?= $state === 'progress' && $order['status_pemesanan'] !== 'siap' ? '' : ' hidden' ?>>
+        <span class="status-estimate__icon" aria-hidden="true"><?php render_status_icon('clock'); ?></span>
+        <span>Estimasi setelah bayar <strong data-status-estimate-value><?= e($estimate) ?></strong></span>
+      </p>
 <?php render_status_stepper($view['steps']); ?>
     </section>
 
@@ -64,17 +69,9 @@ require __DIR__ . '/../component/cart-header.php';
 <?php render_order_summary($order, true); ?>
     </section>
 
-    <section class="checkout-card status-estimate" aria-label="Estimasi waktu" data-status-estimate<?= $state === 'progress' ? '' : ' hidden' ?>>
-      <span class="status-estimate__icon" aria-hidden="true"><?php render_status_icon('clock'); ?></span>
-      <div>
-        <p class="status-estimate__label">Estimasi setelah bayar</p>
-        <p class="status-estimate__value" data-status-estimate-value><?= e($estimate) ?></p>
-      </div>
-    </section>
-
     <!-- Tombol bawah per keadaan; status.js menampilkan yang sesuai saat status berubah -->
     <div class="checkout-submit status-submit" data-status-actions<?= $withActions ? '' : ' hidden' ?>>
-      <a class="btn btn--block btn--outline checkout-submit__btn" href="<?= e($invoiceUrl) ?>" data-status-invoice<?= $invoiceReady ? '' : ' hidden' ?>>Lihat Invoice</a>
+      <a class="btn btn--block btn--outline checkout-submit__btn" href="<?= e($invoiceUrl) ?>" data-status-invoice<?= $invoiceReady ? '' : ' hidden' ?>>Lihat Struk</a>
       <a class="btn btn--block checkout-submit__btn" href="<?= e($paymentUrl) ?>" data-status-action="unpaid"<?= $state === 'unpaid' ? '' : ' hidden' ?>>Selesaikan Pembayaran</a>
       <a class="btn btn--block checkout-submit__btn" href="<?= e(url()) ?>" data-status-action="final"<?= $stateFinal ? '' : ' hidden' ?>>Kembali ke Beranda</a>
     </div>

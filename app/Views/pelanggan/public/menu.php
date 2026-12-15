@@ -138,16 +138,18 @@ require __DIR__ . '/../../layouts/header.php';
 
   <template id="search-result-template">
     <li class="search-result">
-      <div class="search-result__media"><img src="" alt=""></div>
+      <div class="search-result__media menu-photo"><img src="" alt=""></div>
       <div class="search-result__info">
         <h3 class="search-result__name"></h3>
         <p class="search-result__desc"></p>
         <span class="chip chip--small"></span>
-        <p class="search-result__price"></p>
+        <div class="search-result__foot menu-card-actions">
+          <p class="search-result__price"></p>
+          <button type="button" class="btn-add">
+            <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
+          </button>
+        </div>
       </div>
-      <button type="button" class="btn-add">
-        <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
-      </button>
     </li>
   </template>
 

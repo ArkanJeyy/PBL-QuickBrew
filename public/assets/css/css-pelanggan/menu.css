@@ -5,10 +5,10 @@
 .page--menu {
   padding-bottom: 0;
   /* Jarak judul "← Menu" ke garis header = jarak judul ke kolom Cari (judul tepat di tengah) */
-  --menu-title-gap: 24px;
-  /* Cari dan kategori membagi ruang secara merata pada layar sempit. */
+  --menu-title-gap: 16px;
+  /* Pencarian mengisi sisa ruang; kategori tetap ringkas. */
   --menu-tool-gap: 8px;
-  --menu-tool-width: min(156px, calc((100% - var(--menu-tool-gap)) / 2));
+  --menu-category-width: min(156px, calc((100% - var(--menu-tool-gap)) / 2));
   /* Revisi: header, judul "← Menu", dan baris Cari + Kategori menempel di atas saat scroll.
      Posisi tempel tiap bagian = jumlah tinggi bagian di atasnya. */
   --menu-title-height: calc(2 * var(--menu-title-gap) + 16px);           /* padding atas + ikon 24px + padding bawah */
@@ -41,8 +41,8 @@
 .menu-title__back img { width: 100%; height: 100%; }
 
 .menu-title__text {
-  font-size: var(--fs-section-title);
-  font-weight: var(--fw-extrabold);
+  font-size: var(--fs-page-title);
+  font-weight: var(--fw-bold);
   line-height: 20px;
   color: var(--color-brand-dark);
 }
@@ -53,9 +53,8 @@
   position: sticky;
   top: var(--menu-tools-top); /* menempel di bawah header + judul */
   z-index: 30; /* di atas kartu & overlay dropdown (20), di bawah pop-up/modal (100) */
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--menu-category-width);
   gap: var(--menu-tool-gap);
   padding: 8px var(--space-page); /* padding atas 8px + padding bawah judul = jarak yang sama dengan di atas judul */
   background: var(--color-white);
@@ -63,8 +62,6 @@
 
 .search-field {
   position: relative;
-  flex: 0 0 var(--menu-tool-width);
-  width: var(--menu-tool-width);
   height: 30px;
   padding: 0;
   border: var(--border-input);
@@ -88,7 +85,7 @@
   top: 5px;
   left: 45px; /* teks x=62 */
   font-size: var(--fs-caption);
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 
@@ -96,8 +93,6 @@
 .dropdown {
   position: relative;
   z-index: 30; /* di atas overlay */
-  flex: 0 0 var(--menu-tool-width);
-  width: var(--menu-tool-width);
   height: 30px;
 }
 
@@ -224,17 +219,18 @@
 }
 
 .menu-item {
-  position: relative;
   display: grid;
-  grid-template-columns: var(--menu-image-size) 1fr;
-  column-gap: 20px;
+  grid-template-columns: clamp(84px, 27vw, var(--menu-image-size)) minmax(0, 1fr);
+  column-gap: 16px;
   min-height: 135px;
-  padding: 13px 39px 12px 11px;
+  padding: 13px 11px 12px;
   border-radius: var(--radius-panel);
   background: var(--color-white);
   box-shadow: var(--shadow-card);
   scroll-margin-top: var(--menu-tools-offset); /* tidak tertutup baris sticky saat lompat kategori */
 }
+
+.menu-item:has(.menu-item__name:focus) { outline: 2px solid var(--color-primary); }
 
 /* Judul kategori di atas kartu pertama tiap kategori (minuman / makanan / dessert) */
 .menu-section-title {
@@ -249,24 +245,14 @@
 
 .menu-section-title h2 {
   font-size: var(--fs-section-title);
-  font-weight: var(--fw-extrabold);
+  font-weight: var(--fw-bold);
   line-height: 24px;
   color: var(--color-brand-dark);
 }
 
 .menu-item__media {
   position: relative;
-  width: var(--menu-image-size);
-  height: var(--menu-image-size);
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-placeholder);
-}
-
-.menu-item__media img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* Menu habis: foto ditampilkan hitam-putih (revisi dari desain Figma) */
@@ -297,27 +283,29 @@
   overflow-wrap: anywhere;
 }
 
-.menu-item__desc {
-  min-height: 24px;
-  font-size: var(--fs-small);
-  line-height: 12px;
+.menu-item__desc,
+.search-result__desc {
+  min-height: calc(2 * var(--lh-body));
+  font-size: var(--fs-card-desc);
+  line-height: var(--lh-body);
+  overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .menu-item__info .chip { margin-top: 7px; }
 
+.menu-item__foot,
+.search-result__foot {
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 4px;
+  min-height: calc(var(--add-button-target) + 4px);
+}
+
 .menu-item__price {
-  margin-top: 11px;
   font-size: var(--fs-section-title);
   font-weight: var(--fw-semibold);
   line-height: 24px;
-}
-
-.menu-item > .btn-add {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
 }
 
 /* ===== Modal pencarian ===== */
@@ -325,6 +313,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
+  --search-dialog-top: clamp(24px, 12dvh, 126px);
 }
 
 .search-modal__backdrop {
@@ -337,14 +326,14 @@
   position: relative;
   max-width: var(--page-max-width);
   margin: 0 auto;
-  padding: 126px var(--space-page) 0; /* modal mulai y=126 */
+  padding: var(--search-dialog-top) var(--space-page) 0;
   pointer-events: none;
 }
 
 .search-modal__panel {
   display: flex;
   flex-direction: column;
-  max-height: min(576px, calc(100dvh - 142px));
+  max-height: min(576px, calc(100dvh - var(--search-dialog-top) - 16px));
   overflow: hidden;
   border-radius: var(--radius-panel);
   background: var(--color-white);
@@ -369,12 +358,12 @@
 
 .search-modal__close {
   position: absolute;
-  top: 18px;
+  top: 9px;
   right: 7px;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--control-touch-size);
+  height: var(--control-touch-size);
   padding: 0;
   border: 0;
   background: none;
@@ -391,12 +380,12 @@
 
 .search-modal__input-wrap {
   position: relative;
-  height: 40px;
 }
 
 .search-modal__input-icon {
   position: absolute;
-  top: 9px;
+  top: 50%;
+  transform: translateY(-50%);
   left: 19px;
   width: 21px;
   height: 21px;
@@ -405,19 +394,19 @@
 
 .search-modal__input {
   width: 100%;
-  height: 40px;
+  min-height: var(--control-touch-size);
   padding: 0 16px 0 53px; /* teks x=84 */
   border: var(--border-input);
   border-radius: var(--radius-input);
   background: var(--color-white);
   color: var(--color-text-dark);
   font: inherit;
-  font-size: var(--fs-search-result);
+  font-size: var(--fs-section-title);
   -webkit-appearance: none;
   appearance: none;
 }
 
-.search-modal__input::placeholder { color: var(--color-disabled); opacity: 1; }
+.search-modal__input::placeholder { color: var(--color-text-muted); opacity: 1; }
 .search-modal__input::-webkit-search-cancel-button { display: none; }
 
 .search-modal__body {
@@ -438,7 +427,7 @@
 
 .search-empty__text {
   font-size: var(--fs-empty);
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
 }
 
 .search-results {
@@ -448,35 +437,17 @@
 }
 
 .search-result {
-  position: relative;
-  height: 90px;
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  column-gap: 12px;
+  min-height: 90px;
+  padding: 10px 16px;
   border-radius: var(--radius-panel);
   background: var(--color-white);
   box-shadow: var(--shadow-card-soft);
 }
 
-.search-result__media {
-  position: absolute;
-  top: 11px;
-  left: 16px;
-  width: 70px;
-  height: 70px;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--color-placeholder);
-}
-
-.search-result__media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .search-result__info {
-  position: absolute;
-  top: 11px;
-  right: 54px;
-  left: 101px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -487,47 +458,29 @@
   font-weight: var(--fw-extrabold);
   line-height: 12px;
   color: var(--color-brand-dark);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .search-result__desc {
-  min-height: 18px;
   margin-top: 3px;
-  font-size: var(--fs-small);
-  line-height: 9px;
   color: var(--color-text-dark);
-  white-space: pre-line;
 }
 
 .search-result__info .chip { margin-top: 4px; }
 
 .search-result__price {
-  margin-top: 7px;
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
   line-height: 10px;
   color: var(--color-brand-dark);
 }
 
-.search-result > .btn-add {
-  position: absolute;
-  top: 30px;
-  right: 16px;
-}
-
 /* Fokus input pencarian: tetap terlihat tanpa ring tebal */
 .search-modal__input:focus-visible {
   border-color: var(--color-primary);
-  outline: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 
 /* Pop-up Customization: gaya ada di popup.css (dipakai juga halaman Keranjang).
    Revisi: header tidak lagi dinaikkan di atas overlay pop-up; ikut tertutup latar gelap seperti isi halaman. */
-
-/* ===== Stepper jumlah [- n +] di kartu menu =====
-   Tampilan stepper ada di components.css (dipakai juga halaman Keranjang); di sini hanya posisinya. */
-.menu-item > .qty-stepper {
-  position: absolute;
-  right: 8px;
-  bottom: 9px; /* sebaris dengan harga agar tidak menimpa deskripsi */
-}

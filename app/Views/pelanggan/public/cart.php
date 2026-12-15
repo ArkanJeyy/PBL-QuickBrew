@@ -22,17 +22,22 @@ require __DIR__ . '/../component/cart-header.php';
     <h2 class="cart-title" data-cart-count>Daftar Pesanan (0 Item)</h2>
 
     <ul class="cart-list" data-cart-list></ul>
-    <p class="cart-empty" data-cart-empty hidden>Keranjang masih kosong</p>
+    <section class="cart-empty" aria-labelledby="cart-empty-title" data-cart-empty hidden>
+      <span class="cart-empty__icon" aria-hidden="true"><img src="<?= e(asset('images/icons/icon-cart.svg')) ?>" alt=""></span>
+      <h2 id="cart-empty-title">Keranjang masih kosong</h2>
+      <p>Pilih menu untuk mulai membuat pesanan.</p>
+      <a class="btn" href="<?= e(url('menu')) ?>">Lihat Menu</a>
+    </section>
   </main>
 
-  <section class="cart-footer" aria-label="Ringkasan pembayaran">
+  <section class="cart-footer" aria-label="Ringkasan pembayaran" data-cart-footer hidden>
     <div class="summary">
       <div class="summary__row">
         <span class="summary__label">Subtotal</span>
         <span class="summary__value" data-cart-subtotal>Rp 0</span>
       </div>
       <div class="summary__row summary__row--tax">
-        <span class="summary__label">Tax (10%)</span>
+        <span class="summary__label">Pajak (10%)</span>
         <span class="summary__value" data-cart-tax>Rp 0</span>
       </div>
       <hr class="summary__line">
@@ -71,19 +76,21 @@ require __DIR__ . '/../component/cart-header.php';
         <p class="cart-item__note" data-item-note></p>
       </div>
       <div class="cart-item__media"><img src="" alt="" data-image></div>
-      <p class="cart-item__price" data-price></p>
-      <div class="cart-item__actions">
-        <button type="button" class="cart-action" data-cart-edit>
-          <img src="<?= e(asset('images/icons/icon-edit.svg')) ?>" alt="">
-        </button>
-        <div class="qty-stepper" role="group" data-cart-stepper>
-          <button type="button" class="qty-stepper__minus" data-cart-minus>
-            <img src="<?= e(asset('images/icons/icon-qty-minus.svg')) ?>" alt="">
+      <div class="cart-item__foot">
+        <p class="cart-item__price" data-price></p>
+        <div class="cart-item__actions">
+          <button type="button" class="cart-action" data-cart-edit>
+            <img src="<?= e(asset('images/icons/icon-edit.svg')) ?>" alt="">
           </button>
-          <span class="qty-stepper__count" data-cart-qty aria-live="polite"></span>
-          <button type="button" class="qty-stepper__plus" data-cart-plus>
-            <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
-          </button>
+          <div class="qty-stepper" role="group" data-cart-stepper>
+            <button type="button" class="qty-stepper__minus" data-cart-minus>
+              <img src="<?= e(asset('images/icons/icon-qty-minus.svg')) ?>" alt="">
+            </button>
+            <span class="qty-stepper__count" data-cart-qty aria-live="polite"></span>
+            <button type="button" class="qty-stepper__plus" data-cart-plus>
+              <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
+            </button>
+          </div>
         </div>
       </div>
     </li>

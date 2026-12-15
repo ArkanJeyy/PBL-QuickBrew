@@ -106,9 +106,10 @@
 .product__desc {
   min-height: 24px;
   margin-top: 1px;
-  font-size: var(--fs-small);
-  line-height: 12px;
+  font-size: var(--fs-card-desc);
+  line-height: var(--lh-body);
   color: var(--color-black);
+  overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
@@ -297,7 +298,7 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   row-gap: 11px;
-  padding: 14px var(--space-page) 32px; /* sheet Figma berakhir y=843 */
+  padding: 14px var(--space-page) max(24px, env(safe-area-inset-bottom, 0px));
   box-shadow: inset 0 1px 0 var(--color-divider);
 }
 
@@ -305,17 +306,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: var(--stepper-width);
-  height: var(--stepper-height);
-  padding: 0 6px 0 7px;
-  background: url("../../images/icons/stepper-bg.svg") center / 100% 100% no-repeat;
+  width: max(var(--stepper-width), calc(2 * var(--control-touch-size) + 32px));
+  height: var(--control-touch-size);
+  padding: 0 5px;
+  background: url("../../images/icons/stepper-bg.svg") center / 100% var(--stepper-height) no-repeat;
 }
 
 .stepper button {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--control-touch-size);
+  height: var(--control-touch-size);
   padding: 0;
   border: 0;
   background: none;
@@ -339,4 +340,4 @@
   color: var(--color-black);
 }
 
-.sheet__footer .btn { grid-column: 1 / -1; }
+.sheet__footer .btn { grid-column: 1 / -1; min-height: var(--control-touch-size); }

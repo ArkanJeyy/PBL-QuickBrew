@@ -62,7 +62,7 @@
     });
 
     if (estimateEl) {
-      estimateEl.hidden = newState !== 'progress';
+      estimateEl.hidden = newState !== 'progress' || data.status_pemesanan === 'siap';
       if (view.estimate && estimateValueEl) estimateValueEl.textContent = view.estimate;
     }
 

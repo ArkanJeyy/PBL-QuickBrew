@@ -2,7 +2,11 @@
    Halaman Keranjang - sumber: Figma "Cart - HiFi" (59:10)
    ========================================================================== */
 
-.page--cart { padding-bottom: 0; }
+.page--cart {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
 
 .page--cart:has(> .popup:not([hidden])) > .cart-header {
   visibility: hidden;
@@ -29,7 +33,10 @@
 
 /* ===== Daftar pesanan ===== */
 .cart-main {
-  padding-bottom: calc(var(--cart-footer-height) + var(--space-page));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-bottom: var(--space-page);
 }
 
 .cart-title {
@@ -48,23 +55,42 @@
 }
 
 .cart-empty {
-  padding: 24px var(--space-page);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: auto;
+  padding: var(--space-page);
   text-align: center;
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
 }
+
+.cart-empty__icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-icon-bg);
+}
+
+.cart-empty__icon img { width: 24px; height: 24px; }
+.cart-empty h2 { color: var(--color-brand-dark); font-size: var(--fs-page-title); }
+.cart-empty .btn { width: auto; min-height: var(--control-touch-size); padding-inline: 24px; }
+.cart-list:empty { display: none; }
 
 /* ===== Kartu item ===== */
 .cart-item {
   position: relative;
-  min-height: 163px;
-  padding: 17px 0 63px 19px;
+  padding: 17px 20px 17px 19px;
   border-radius: var(--radius-panel);
   background: var(--color-white);
   box-shadow: var(--shadow-card);
 }
 
 .cart-item__info {
-  padding-right: calc(var(--cart-thumb-size) + 20px);
+  min-height: var(--cart-thumb-size);
+  padding-right: calc(var(--cart-thumb-size) + 12px);
+  overflow-wrap: anywhere;
 }
 
 .cart-item__name {
@@ -127,10 +153,16 @@
   object-fit: cover;
 }
 
+.cart-item__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .cart-item__price {
-  position: absolute;
-  bottom: 17px;
-  left: 19px;
   font-size: var(--fs-title);
   font-weight: var(--fw-semibold);
   line-height: var(--lh-normal);
@@ -139,12 +171,21 @@
 
 /* Tombol pensil (minuman) + stepper jumlah [- n +] (revisi: dulu pensil + tempat sampah) */
 .cart-item__actions {
-  position: absolute;
-  right: 20px; /* stepper rata dengan tepi kanan foto */
-  bottom: 17px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.cart-item__actions .qty-stepper { height: auto; }
+
+.cart-item__actions .qty-stepper button {
+  width: var(--add-button-target);
+  height: var(--add-button-target);
+}
+
+.cart-item__actions .qty-stepper__plus {
+  background: radial-gradient(circle, var(--color-brand-dark) calc(var(--qty-stepper-button) / 2), transparent calc(var(--qty-stepper-button) / 2 + 0.5px));
 }
 
 .cart-action {
@@ -162,21 +203,16 @@
 
 /* ===== Panel bawah (ringkasan + tombol) ===== */
 .cart-footer {
-  position: fixed;
+  position: sticky;
   bottom: 0;
-  left: 50%;
-  width: 100%;
-  max-width: var(--page-max-width);
-  height: var(--cart-footer-height);
-  padding: 17px var(--space-page) 32px;
-  transform: translateX(-50%);
+  z-index: 10;
+  padding: 12px var(--space-page) calc(16px + env(safe-area-inset-bottom, 0px));
   background: var(--color-white);
   box-shadow: inset 0 1px 0 var(--color-divider);
 }
 
 .summary {
-  height: 113px;
-  padding-top: 10px;
+  padding: 8px 0;
   border-radius: var(--radius-panel);
   background: var(--color-summary-bg);
   box-shadow: var(--shadow-card);
@@ -186,7 +222,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 24px;
+  gap: 8px;
+  min-height: 24px;
   padding: 0 18px 0 19px;
   color: var(--color-black);
 }
@@ -205,12 +242,12 @@
 
 .summary__line {
   height: 1px;
-  margin: 12px 10px 0 9px;
+  margin: 8px 10px 0 9px;
   border: 0;
   background: var(--color-divider);
 }
 
-.summary__row--total { margin-top: 8px; }
+.summary__row--total { margin-top: 4px; }
 
 .summary__row--total .summary__label,
 .summary__row--total .summary__value {
@@ -220,13 +257,9 @@
 
 .cart-actions {
   display: grid;
-  grid-template-columns: 1fr 140px;
-  gap: 16px;
-  margin: 27px 0 0 -5px; /* tombol kiri mulai x=11 */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
 }
 
-/* [Asumsi] tampilan nonaktif saat keranjang kosong (tidak ada di desain) */
-.btn[aria-disabled="true"] {
-  opacity: 0.5;
-  pointer-events: none;
-}
+.cart-actions .btn { min-height: var(--control-touch-size); }

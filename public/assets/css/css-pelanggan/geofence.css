@@ -56,16 +56,14 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-page);
   min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.geofence__intro-group {
-  margin-block: auto;
-  padding-block: clamp(24px, 5vh, 48px);
-}
+.geofence__intro-group { padding-top: 24px; }
 
 .geofence__icon {
   display: grid;

@@ -11,26 +11,28 @@ function render_menu_item_template(): void
     ?>
   <template id="menu-item-template">
     <li class="menu-item" data-id="" data-category="">
-      <div class="menu-item__media" data-media>
+      <div class="menu-item__media menu-photo" data-media>
         <img src="" alt="" width="110" height="110" loading="lazy" data-image>
       </div>
       <div class="menu-item__info">
         <h2 class="menu-item__name" data-name></h2>
         <p class="menu-item__desc" data-desc></p>
         <span class="chip" data-chip></span>
-        <p class="menu-item__price" data-price></p>
-      </div>
-      <button type="button" class="btn-add" data-menu-id="" data-add>
-        <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
-      </button>
-      <div class="qty-stepper" data-stepper role="group" hidden>
-        <button type="button" class="qty-stepper__minus" data-stepper-minus data-menu-id="">
-          <img src="<?= e(asset('images/icons/icon-qty-minus.svg')) ?>" alt="">
-        </button>
-        <span class="qty-stepper__count" data-stepper-count aria-live="polite">0</span>
-        <button type="button" class="qty-stepper__plus" data-stepper-plus data-menu-id="">
-          <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
-        </button>
+        <div class="menu-item__foot menu-card-actions">
+          <p class="menu-item__price" data-price></p>
+          <button type="button" class="btn-add" data-menu-id="" data-add>
+            <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
+          </button>
+          <div class="qty-stepper" data-stepper role="group" hidden>
+            <button type="button" class="qty-stepper__minus" data-stepper-minus data-menu-id="">
+              <img src="<?= e(asset('images/icons/icon-qty-minus.svg')) ?>" alt="">
+            </button>
+            <span class="qty-stepper__count" data-stepper-count aria-live="polite">0</span>
+            <button type="button" class="qty-stepper__plus" data-stepper-plus data-menu-id="">
+              <img src="<?= e(asset('images/icons/icon-plus.svg')) ?>" alt="">
+            </button>
+          </div>
+        </div>
       </div>
     </li>
   </template>

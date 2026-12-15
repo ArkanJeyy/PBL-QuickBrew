@@ -6,7 +6,7 @@
 
 .page--checkout {
   padding-bottom: 0;
-  --checkout-submit-height: 80px; /* [Asumsi] area tombol "Buat Pesanan" yang menempel di bawah */
+  --checkout-submit-height: calc(var(--control-touch-size) + 40px + env(safe-area-inset-bottom, 0px));
 }
 
 .checkout-main {
@@ -43,8 +43,8 @@ legend.checkout-card__title {
 
 .checkout-item__row {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
-  column-gap: 16px;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  column-gap: clamp(8px, 3vw, 16px);
   align-items: center;
 }
 
@@ -66,12 +66,13 @@ legend.checkout-card__title {
   font-size: var(--fs-summary-value);
   font-weight: var(--fw-medium);
   color: var(--color-black);
+  overflow-wrap: anywhere;
 }
 
 .checkout-item__qty {
   margin-top: 2px;
   font-size: var(--fs-caption);
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
 }
 
 .checkout-item__price {
@@ -87,7 +88,8 @@ legend.checkout-card__title {
   margin-top: 10px;
   font-size: var(--fs-caption);
   line-height: 18px;
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
   white-space: pre-wrap; /* jaga spasi di sekitar "|" */
 }
 
@@ -103,7 +105,7 @@ legend.checkout-card__title {
   gap: 12px;
   padding: 16px 0 4px;
   text-align: center;
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
 }
 
 .checkout-total__row {
@@ -179,11 +181,16 @@ legend.checkout-card__title {
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 40px;
-  padding: 0 18px;
+  min-height: var(--control-touch-size);
+  padding: 0 14px;
   border: var(--border-input);
   border-radius: 8px;
   cursor: pointer;
+}
+
+.pay-option:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-icon-bg);
 }
 
 .pay-option input {
@@ -228,11 +235,12 @@ legend.checkout-card__title {
   padding: 16px var(--space-page) calc(24px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   background: var(--color-white);
+  box-shadow: inset 0 1px 0 var(--color-divider);
 }
 
 .checkout-submit__btn {
   gap: 8px;
-  height: 40px;
+  min-height: var(--control-touch-size);
   font-size: var(--fs-summary-value);
 }
 
@@ -323,6 +331,13 @@ legend.checkout-card__title {
   color: var(--color-brand-dark);
 }
 
+.pay-amount__instruction {
+  margin-top: 12px;
+  font-size: var(--fs-caption);
+  color: var(--color-text-dark);
+  text-align: center;
+}
+
 .pay-qr {
   width: 160px;
   height: 160px;
@@ -338,7 +353,7 @@ legend.checkout-card__title {
 }
 
 .pay-amount__save {
-  height: 33px;
+  min-height: 44px;
   margin-top: 12px;
 }
 
@@ -354,26 +369,11 @@ legend.checkout-card__title {
   color: var(--color-brand-dark);
 }
 
-.pay-cashier__text {
-  margin-top: 6px;
-  font-size: var(--fs-caption);
-  line-height: 18px;
-  color: var(--color-text-dark);
-}
-
-/* Kotak info status (krem) */
-.pay-notice {
-  padding: 14px var(--space-page);
-  border-radius: 10px;
-  background: var(--color-notice-bg);
-  font-size: var(--fs-caption);
-  line-height: 18px;
+.pay-cashier__number {
+  margin-top: 4px;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-bold);
   color: var(--color-brand-dark);
-}
-
-.pay-notice--paid {
-  background: rgba(34, 197, 94, 0.12); /* var(--color-success) 12% */
-  color: var(--color-text-dark);
 }
 
 .pay-note {
@@ -457,13 +457,32 @@ legend.checkout-card__title {
   white-space: pre-line; /* baris baru dari textarea tetap terlihat */
 }
 
-.confirm-order__value--empty { color: var(--color-disabled); }
+.confirm-order__value--empty { color: var(--color-text-muted); }
 
 .confirm-order__footer {
   row-gap: 10px;
   padding-top: 16px;
 }
 
-.confirm-order__footer .btn { height: 40px; }
+.confirm-order__payment {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  color: var(--color-brand-dark);
+  font-size: var(--fs-caption);
+}
+
+.confirm-order__payment div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.confirm-order__payment dd {
+  margin: 0;
+  font-weight: var(--fw-bold);
+}
 
 .confirm-order__footer .btn:disabled { opacity: 0.6; cursor: default; }
