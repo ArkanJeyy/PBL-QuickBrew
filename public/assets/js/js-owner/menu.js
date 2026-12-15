@@ -868,9 +868,7 @@
             description: descVal,
             image: imageFilename,
             stock: statVal === 'available' ? baseStk : 0,
-            active: true,
-            status_menu: statVal,
-            customizations: buildCustomizationPayload(catVal)
+            active: true
           };
 
           var isEdit   = Boolean(editId);
@@ -932,8 +930,7 @@
       },
       body: JSON.stringify({
         stock: nextStock,
-        active: true,
-        status_menu: nextStock > 0 ? 'available' : 'soldout'
+        active: true
       })
     })
       .then(function (res) { return res.json(); })
