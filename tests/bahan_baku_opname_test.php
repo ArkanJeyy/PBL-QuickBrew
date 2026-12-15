@@ -24,6 +24,7 @@ putenv('MIDTRANS_SERVER_KEY=' . TEST_SERVER_KEY);
 putenv('MIDTRANS_CLIENT_KEY=' . TEST_CLIENT_KEY);
 putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=' . TEST_APP_SECRET);
+putenv('GEOFENCE_ENABLED=false');
 
 $root = dirname(__DIR__);
 require_once $root . '/config/config.php';

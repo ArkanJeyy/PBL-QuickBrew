@@ -1,4 +1,4 @@
-/* Halaman Menu: daftar menu & kategori dimuat dari API GET /api/menu.php, lalu filter kategori,
+/* Halaman Menu: daftar menu & kategori dimuat dari API GET /api/pelanggan/menu.php, lalu filter kategori,
    pencarian (modal), stepper, dan pembuka pop-up Customization (logika pop-up ada di
    customization-popup.js). Keranjang tetap di localStorage (cart-store.js). Vanilla JS. */
 (function () {
@@ -14,6 +14,8 @@
   var stateBox = document.querySelector('[data-menu-state]');
   var stateText = document.querySelector('[data-menu-state-text]');
   var retryBtn = document.querySelector('[data-menu-retry]');
+  var locationBtn = document.querySelector('[data-menu-location]');
+  var menuTools = document.querySelector('[data-menu-tools]');
   var categoryPanel = document.querySelector('[data-category-panel]');
   var cardTemplate = document.getElementById('menu-item-template');
   var sectionTemplate = document.getElementById('menu-section-template');
@@ -54,10 +56,15 @@
     };
   };
 
-  var setState = function (text, canRetry) {
+  var setState = function (text, action) {
+    var locationRequired = action === 'location';
     stateBox.hidden = text === null;
     if (text !== null) stateText.textContent = text;
-    retryBtn.hidden = !canRetry;
+    stateBox.classList.toggle('menu-state--location', locationRequired);
+    retryBtn.hidden = action !== 'retry';
+    locationBtn.hidden = !locationRequired;
+    menuTools.hidden = locationRequired;
+    menuList.hidden = locationRequired;
   };
 
   /* Satu kartu menu dari <template id="menu-item-template"> (component/menu-item.php). */
@@ -130,11 +137,16 @@
 
   /* Ambil menu dari API. Respons: { success, message, data: [ {id, name, price, ...} ] } */
   var load = function () {
-    setState('Memuat menu…', false);
+    setState('Memuat menu…');
     fetch(apiUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
       .then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok || !body || body.success !== true) {
+            if (response.status === 403 && body && body.data && body.data.kode === 'lokasi_belum_terverifikasi') {
+              var error = new Error(body.message || 'Verifikasi lokasi diperlukan sebelum melihat menu.');
+              error.locationRequired = true;
+              throw error;
+            }
             throw new Error((body && body.message) || 'HTTP ' + response.status);
           }
           return body.data;
@@ -145,25 +157,33 @@
         var raw = Array.isArray(data) ? data : Object.keys(data || {}).map(function (key) { return data[key]; });
         var items = raw.filter(function (item) { return item && item.id && item.active !== false; }).map(toViewItem);
         if (!items.length) {
-          setState('Belum ada menu yang tersedia.', true);
+          setState('Belum ada menu yang tersedia.', 'retry');
           return;
         }
         renderMenu(items);
         if (!started) {
           renderCategories(items);
           started = true;
-          setState(null, false);
+          setState(null);
           start(items);
         } else {
-          setState(null, false);
+          setState(null);
         }
       })
-      .catch(function () {
-        setState('Menu gagal dimuat. Periksa koneksi lalu coba lagi.', true);
+      .catch(function (error) {
+        if (error.locationRequired) {
+          setState(error.message, 'location');
+        } else {
+          setState('Menu gagal dimuat. Periksa koneksi lalu coba lagi.', 'retry');
+        }
       });
   };
 
   retryBtn.addEventListener('click', load);
+  locationBtn.addEventListener('click', function () {
+    // Buka ulang URL yang sama agar server menampilkan Gate dan mempertahankan meja.
+    window.location.reload();
+  });
 
   /* ---------- Fitur halaman (dijalankan sekali setelah data API dimuat) ---------- */
   function start(items) {

@@ -10,9 +10,22 @@
   background: linear-gradient(var(--color-placeholder) 0 170px, transparent 170px);
 }
 
-.status-main--paid { --checkout-submit-height: 128px; }
+.status-main:not(:has(.status-submit:not([hidden]))) {
+  --checkout-submit-height: 0px;
+}
 
-.status-invoice-action { margin-bottom: 8px; }
+.status-main:has(.status-submit:not([hidden])) {
+  --checkout-submit-height: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+.status-main:has(.status-submit > a:not([hidden]) ~ a:not([hidden])) {
+  --checkout-submit-height: calc(128px + env(safe-area-inset-bottom, 0px));
+}
+
+.status-submit {
+  display: grid;
+  gap: 8px;
+}
 
 /* ===== Kartu status ===== */
 .status-card {

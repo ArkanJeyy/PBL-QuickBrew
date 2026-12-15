@@ -28,6 +28,11 @@
   var apiUrl = form.getAttribute('data-api-url') || '';
   var useApi = apiUrl !== '' && typeof window.fetch === 'function';
   var alertEl = document.querySelector('[data-checkout-alert]');
+  var lokasiUrl = form.getAttribute('data-location-url');
+  var geofence = window.QuickBrewGeofence;
+  var tombolCekUlang = document.querySelector('[data-checkout-location-retry]');
+  var infoLokasi = document.querySelector('[data-checkout-location-feedback]');
+  var cekUlangBerjalan = false;
 
   var formatRupiah = function (amount) {
     return 'Rp ' + String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -94,7 +99,7 @@
     taxEl.textContent = formatRupiah(tax);
     totalEl.textContent = formatRupiah(total);
     submitTotal.textContent = formatRupiah(total);
-    submitBtn.disabled = items.length === 0;
+    submitBtn.disabled = cekUlangBerjalan || items.length === 0;
 
     // Kirim pilihan dan catatan item. Harga dihitung ulang di server.
     itemsInput.value = JSON.stringify(items.map(function (item) {
@@ -164,16 +169,17 @@
     if (restoreFocus !== false) submitBtn.focus();
   };
 
-  var setBusy = function (busy) {
+  var setBusy = function (busy, teksProses) {
+    var labelProses = teksProses || 'Memproses...';
     confirmed = busy;
     if (!busy) sent = false;
     if (confirmBtn) {
       confirmBtn.disabled = busy;
-      confirmBtn.textContent = busy ? 'Memproses...' : 'Konfirmasi Pesanan';
+      confirmBtn.textContent = busy ? labelProses : 'Konfirmasi Pesanan';
     }
     if (busy) {
       submitBtn.setAttribute('aria-busy', 'true');
-      submitText.textContent = 'Memproses...';
+      submitText.textContent = labelProses;
     } else {
       submitBtn.removeAttribute('aria-busy');
       submitText.textContent = 'Buat Pesanan';
@@ -232,6 +238,67 @@
     }
   };
 
+  /* ---------- Validasi lokasi sebelum membuat pesanan ---------- */
+  var pesanGagalLokasi = 'Belum bisa memeriksa lokasi. Periksa koneksi lalu coba lagi.';
+
+  var geofenceAktif = function () {
+    if (!lokasiUrl) return Promise.resolve(false);
+    return fetch(lokasiUrl, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    }).then(function (response) {
+      if (!response.ok) throw new Error(pesanGagalLokasi);
+      return response.json().then(function (body) {
+        if (!body || !body.success || !body.data || typeof body.data.geofence_enabled !== 'boolean') {
+          throw new Error(pesanGagalLokasi);
+        }
+        return body.data.geofence_enabled;
+      });
+    }).catch(function () {
+      throw new Error(pesanGagalLokasi);
+    });
+  };
+
+  var penolakanLokasi = function (status, body, errors) {
+    var kode = body && body.data && body.data.kode;
+    return status === 403 && (kode === 'diluar_radius' || kode === 'lokasi_belum_terverifikasi'
+      || /\b(lokasi|radius)\b/i.test(errors.form || ''));
+  };
+
+  if (tombolCekUlang && useApi && geofence && lokasiUrl) {
+    tombolCekUlang.addEventListener('click', function () {
+      if (cekUlangBerjalan || sent) return;
+      cekUlangBerjalan = true;
+      tombolCekUlang.disabled = true;
+      tombolCekUlang.textContent = 'Mengecek lokasi...';
+      submitBtn.disabled = true;
+
+      geofence.ambilKoordinat().then(function (koordinat) {
+        return geofence.verifikasi(lokasiUrl, koordinat).catch(function () {
+          throw new Error(pesanGagalLokasi);
+        });
+      }).then(function (response) {
+        var hasil = response.hasil;
+        if (!response.ok || !hasil || !hasil.success || !hasil.data || hasil.data.verified !== true) {
+          throw new Error((hasil && hasil.message) || pesanGagalLokasi);
+        }
+        clearErrors();
+        tombolCekUlang.hidden = true;
+        infoLokasi.textContent = 'Lokasi terverifikasi. Anda bisa melanjutkan pemesanan.';
+        infoLokasi.hidden = false;
+      }).catch(function (error) {
+        showErrors({ form: error.message });
+      }).then(function () {
+        cekUlangBerjalan = false;
+        tombolCekUlang.disabled = false;
+        tombolCekUlang.textContent = 'Cek Ulang Lokasi';
+        submitBtn.disabled = cart.items().length === 0;
+        if (tombolCekUlang.hidden && !submitBtn.disabled) submitBtn.focus({ preventScroll: true });
+      });
+    });
+  }
+
   /* ---------- Kirim pesanan ke API ---------- */
   var sendToApi = function () {
     var payload = {
@@ -243,39 +310,57 @@
       items: JSON.parse(itemsInput.value || '[]')
     };
 
-    var fail = function (errors) {
+    if (tombolCekUlang) tombolCekUlang.hidden = true;
+    if (infoLokasi) infoLokasi.hidden = true;
+
+    var fail = function (errors, cekUlangLokasi) {
       if (dialog && !dialog.hidden) closeDialog(false);
       setBusy(false);
       showErrors(errors);
+      if (tombolCekUlang && cekUlangLokasi && geofence && lokasiUrl) {
+        tombolCekUlang.hidden = false;
+        tombolCekUlang.focus({ preventScroll: true });
+      }
     };
 
-    fetch(apiUrl, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload)
-    })
-      .then(function (res) {
-        return res.json().catch(function () { return null; });
-      })
-      .then(function (body) {
-        if (body && body.success && body.data && body.data.redirect) {
-          window.location.assign(body.data.redirect); // halaman Pembayaran mengosongkan keranjang
-          return;
-        }
-        var errors = body && body.errors && typeof body.errors === 'object' ? body.errors : {};
-        if (!Object.keys(errors).length) {
-          errors = { form: (body && body.message) || 'Pesanan gagal dibuat. Silakan coba lagi.' };
-        }
-        fail(errors);
-      })
-      .catch(function () {
-        fail({ form: 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.' });
+    geofenceAktif().then(function (aktif) {
+      if (!aktif) return null;
+      setBusy(true, 'Mengecek lokasi...');
+      if (!geofence) throw new Error('Pemeriksaan lokasi belum siap. Muat ulang halaman lalu coba lagi.');
+      return geofence.ambilKoordinat();
+    }).then(function (koordinat) {
+      if (koordinat) {
+        payload.latitude = koordinat.latitude;
+        payload.longitude = koordinat.longitude;
+      }
+      setBusy(true);
+      return fetch(apiUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (body) {
+          if (res.ok && body && body.success && body.data && body.data.redirect) {
+            window.location.assign(body.data.redirect); // halaman Pembayaran mengosongkan keranjang
+            return;
+          }
+          var errors = body && body.errors && typeof body.errors === 'object' ? body.errors : {};
+          if (!Object.keys(errors).length) {
+            errors = { form: (body && body.message) || 'Pesanan gagal dibuat. Silakan coba lagi.' };
+          }
+          fail(errors, penolakanLokasi(res.status, body, errors));
+        });
+      }).catch(function () {
+        fail({ form: 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.' }, false);
       });
+    }, function (error) {
+      fail({ form: error.message }, true);
+    });
   };
 
   form.addEventListener('submit', function (event) {
-    if (!cart.items().length) {
+    if (cekUlangBerjalan || !cart.items().length) {
       event.preventDefault();
       return;
     }
@@ -307,7 +392,9 @@
     });
 
     Array.prototype.forEach.call(dialog.querySelectorAll('[data-confirm-edit]'), function (el) {
-      el.addEventListener('click', function () { closeDialog(); });
+      el.addEventListener('click', function () {
+        if (!confirmed) closeDialog();
+      });
     });
 
     dialog.addEventListener('keydown', function (event) {

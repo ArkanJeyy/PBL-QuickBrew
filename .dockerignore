@@ -1,0 +1,12 @@
+.git
+.github
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+config/.env
+config/email.php
+vendor
+tests
+docs
+*.md

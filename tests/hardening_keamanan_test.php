@@ -10,7 +10,11 @@
  */
 declare(strict_types=1);
 
+// Menahan output CLI agar pengujian respons HTTP tetap konsisten.
+ob_start();
+
 ini_set('session.save_path', sys_get_temp_dir());
+ob_start(); // Pertahankan headers_sent() === false di CLI agar http_response_code() tetap berfungsi di PHP 8.3+
 
 $logFile = sys_get_temp_dir() . '/quickbrew_hardening_test_' . getmypid() . '.log';
 @unlink($logFile);
@@ -28,6 +32,7 @@ putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=' . TEST_APP_SECRET);
 putenv('APP_ENV=production');
 putenv('TRUSTED_PROXY=false');
+putenv('GEOFENCE_ENABLED=false');
 
 $root = dirname(__DIR__);
 require_once $root . '/config/config.php';
@@ -98,7 +103,7 @@ putenv('APP_ENV=production');
 require %s . '/config/config.php';
 ob_start();
 echo "SAMPAH_BUFFER_SEBELUM_ERROR";
-throw new RuntimeException("Rahasia internal: " . TEST_APP_SECRET);
+throw new RuntimeException("Rahasia internal: " . (string) getenv('APP_SECRET'));
 PHP, TEST_APP_SECRET, var_export($root, true)));
 $html500 = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tmp500));
 @unlink($tmp500);

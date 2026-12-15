@@ -1,4 +1,5 @@
 <?php
+require_once APP_ROOT . '/app/Models/KustomisasiModel.php';
 require_once APP_ROOT . '/app/Models/ResepMenuModel.php';
 require_once APP_ROOT . '/app/Services/PembayaranService.php';
 require_once APP_ROOT . '/app/Services/InvoiceEmailService.php';
@@ -82,25 +83,71 @@ final class PemesananModel
      * ukuran, pilihan, dan add-on (dengan harga) untuk ditampilkan. Teks lain dikembalikan apa adanya.
      * @return array{size:string, variants:string[], addons:array, raw:?string}
      */
-    private static function parseOptions(?string $catatan): array
-    {
-        $result = ['size' => '', 'variants' => [], 'addons' => [], 'raw' => null];
-        if ($catatan === null || $catatan === '') return $result;
+    private static function parseOptions(
+        ?string $catatan,
+        ?array $snapshot = null
+    ): array {
+        $result = [
+            'size' => '',
+            'variants' => [],
+            'addons' => [],
+            'raw' => null,
+        ];
 
-        $opts  = customization_options();
+        // Pesanan baru menggunakan snapshot harga.
+        if ($snapshot !== null) {
+            $result['size'] = $snapshot['size']['label'] ?? '';
+
+            foreach (['type', 'sugar', 'ice'] as $key) {
+                if (isset($snapshot[$key]['label'])) {
+                    $result['variants'][] = $snapshot[$key]['label'];
+                }
+            }
+
+            foreach ($snapshot['addons'] ?? [] as $addon) {
+                $result['addons'][] = [
+                    'label' => $addon['label'],
+                    'price' => (int) $addon['price'],
+                ];
+            }
+
+            return $result;
+        }
+
+        // Kompatibilitas pesanan sebelum migrasi 007.
+        if ($catatan === null || $catatan === '') {
+            return $result;
+        }
+
+        $opts = require APP_ROOT
+            . '/app/Models/customization-options.php';
+
         $parts = array_map('trim', explode(',', $catatan));
-        if (count($parts) < 4 || !in_array($parts[0], $opts['size']['options'], true)) {
-            $result['raw'] = $catatan; // bukan format pilihan minuman
+
+        if (
+            count($parts) < 4
+            || !in_array($parts[0], $opts['size']['options'], true)
+        ) {
+            $result['raw'] = $catatan;
             return $result;
         }
 
         $addonsByLabel = [];
-        foreach ($opts['addons']['items'] as $addon) $addonsByLabel[$addon['label']] = $addon;
 
-        $result['size']     = $parts[0];
-        $result['variants'] = array_slice($parts, 1, 3); // tipe, gula, es
+        foreach ($opts['addons']['items'] as $addon) {
+            $addonsByLabel[$addon['label']] = $addon;
+        }
+
+        $result['size'] = $parts[0];
+        $result['variants'] = array_slice($parts, 1, 3);
+
         foreach (array_slice($parts, 4) as $label) {
-            $result['addons'][] = ['label' => $label, 'price' => (int) ($addonsByLabel[$label]['price'] ?? 0)];
+            $result['addons'][] = [
+                'label' => $label,
+                'price' => (int) (
+                    $addonsByLabel[$label]['price'] ?? 0
+                ),
+            ];
         }
         return $result;
     }
@@ -120,9 +167,21 @@ final class PemesananModel
         if (count($rawItems) > self::MAX_LINES) return $fail('Jumlah item di keranjang terlalu banyak.');
 
         $menus = MenuModel::findByIds(array_map(static fn ($i) => is_array($i) ? ($i['id'] ?? 0) : 0, $rawItems));
-        $opts  = customization_options();
+        $groups = KustomisasiModel::all(false);
+
+        $optionsByGroup = [];
         $addonsById = [];
-        foreach ($opts['addons']['items'] as $addon) $addonsById[$addon['id']] = $addon;
+
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $option) {
+                if ($group['kode'] === 'addons') {
+                    $addonsById[$option['id']] = $option;
+                } else {
+                    $optionsByGroup[$group['kode']][$option['nilai']]
+                        = $option;
+                }
+            }
+        }
 
         $lines      = [];
         $qtyPerMenu = [];
@@ -157,24 +216,90 @@ final class PemesananModel
                 );
             }
             
-            $unitPrice = $menu['price'];
-            $notes     = [];
+            $unitPrice = (int) $menu['price'];
+            $notes = [];
+            $snapshot = null;
+
             if ($menu['customizable']) {
-                // Pilihan minuman harus ada di customization-options.php; tambahan harga dihitung di sini, bukan dari browser
+                $snapshot = [
+                    'addons' => [],
+                ];
+
+                // Validasi pilihan wajib minuman.
                 foreach (['size', 'type', 'sugar', 'ice'] as $key) {
-                    $value = (string) ($raw[$key] ?? '');
-                    if (!in_array($value, $opts[$key]['options'], true)) {
-                        return $fail('Pilihan ' . strtolower($opts[$key]['label']) . ' untuk ' . $menu['name'] . ' tidak valid.');
+                    $value = $raw[$key] ?? null;
+
+                    if (
+                        !is_string($value)
+                        || !isset($optionsByGroup[$key][$value])
+                    ) {
+                        return $fail(
+                            'Pilihan ' . $key . ' untuk '
+                            . $menu['name']
+                            . ' tidak valid atau sudah tidak aktif.'
+                        );
                     }
-                    $unitPrice += (int) ($opts[$key]['prices'][$value] ?? 0);
-                    $notes[]    = $value;
+
+                    $option = $optionsByGroup[$key][$value];
+                    $extraPrice = (int) $option['harga_tambahan'];
+
+                    $unitPrice += $extraPrice;
+                    $notes[] = $option['label'];
+
+                    $snapshot[$key] = [
+                        'id' => $option['id'],
+                        'label' => $option['label'],
+                        'price' => $extraPrice,
+                    ];
                 }
-                $addonIds = is_array($raw['addons'] ?? null) ? array_unique(array_map('strval', $raw['addons'])) : [];
-                foreach ($addonIds as $addonId) {
-                    if (!isset($addonsById[$addonId])) return $fail('Add-on untuk ' . $menu['name'] . ' tidak valid.');
-                    $unitPrice += (int) $addonsById[$addonId]['price'];
-                    $notes[]    = $addonsById[$addonId]['label'];
+
+                // Validasi add-on yang dipilih pelanggan.
+                $rawAddons = $raw['addons'] ?? [];
+
+                if (!is_array($rawAddons)) {
+                    return $fail('Data add-on tidak valid.');
                 }
+
+                $selectedAddons = [];
+
+                foreach ($rawAddons as $addonId) {
+                    if (
+                        !is_string($addonId)
+                        || !isset($addonsById[$addonId])
+                    ) {
+                        return $fail(
+                            'Add-on untuk ' . $menu['name']
+                            . ' tidak valid atau sudah tidak aktif.'
+                        );
+                    }
+
+                    // Hindari perhitungan ganda untuk add-on yang sama.
+                    if (isset($selectedAddons[$addonId])) {
+                        continue;
+                    }
+
+                    $selectedAddons[$addonId] = true;
+
+                    $addon = $addonsById[$addonId];
+                    $extraPrice = (int) $addon['harga_tambahan'];
+
+                    $unitPrice += $extraPrice;
+                    $notes[] = $addon['label'];
+
+                    $snapshot['addons'][] = [
+                        'id' => $addon['id'],
+                        'label' => $addon['label'],
+                        'price' => $extraPrice,
+                    ];
+                }
+            }
+
+            // Kolom harga dan subtotal PostgreSQL menggunakan INTEGER.
+            if (
+                $unitPrice > 2147483647
+                || $unitPrice * $quantity > 2147483647
+            ) {
+                return $fail('Nilai harga pesanan melebihi batas sistem.');
             }
 
             $qtyPerMenu[$menuId] = ($qtyPerMenu[$menuId] ?? 0) + $quantity;
@@ -190,8 +315,13 @@ final class PemesananModel
                 'harga'        => $unitPrice,
                 'jumlah'       => $quantity,
                 'subtotal'     => $unitPrice * $quantity,
-                'catatan'      => $notes ? text_cut(implode(', ', $notes), 255) : null,
-                'catatan_item' => $catatanItem !== '' ? $catatanItem : null,
+                'catatan'      => $notes
+                    ? text_cut(implode(', ', $notes), 255)
+                    : null,
+                'catatan_item' => $catatanItem !== ''
+                    ? $catatanItem
+                    : null,
+                'kustomisasi_snapshot' => $snapshot,
             ];
         }
 
@@ -211,8 +341,20 @@ final class PemesananModel
         }
 
         $subtotal = array_sum(array_column($lines, 'subtotal'));
-        $tax      = (int) round($subtotal * self::TAX_RATE);
-        return ['lines' => $lines, 'subtotal' => $subtotal, 'tax' => $tax, 'total' => $subtotal + $tax, 'error' => null];
+        $tax = (int) round($subtotal * self::TAX_RATE);
+        $total = $subtotal + $tax;
+
+        if ($total > 2147483647) {
+            return $fail('Total pesanan melebihi batas sistem.');
+        }
+
+        return [
+            'lines' => $lines,
+            'subtotal' => $subtotal,
+            'tax' => $tax,
+            'total' => $total,
+            'error' => null,
+        ];
     }
 
     /**
@@ -242,12 +384,24 @@ final class PemesananModel
                     jumlah,
                     subtotal,
                     catatan,
-                    catatan_item
+                    catatan_item,
+                    kustomisasi_snapshot
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)"
+                VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS JSONB))"
             );
 
             foreach ($lines as $line) {
+                $snapshot = $line['kustomisasi_snapshot'] ?? null;
+
+                $snapshotJson = $snapshot !== null
+                    ? json_encode(
+                        $snapshot,
+                        JSON_UNESCAPED_UNICODE
+                        | JSON_UNESCAPED_SLASHES
+                        | JSON_THROW_ON_ERROR
+                    )
+                    : null;
+
                 $detail->execute([
                     $line['menu_id'],
                     $id,
@@ -255,7 +409,8 @@ final class PemesananModel
                     $line['jumlah'],
                     $line['subtotal'],
                     $line['catatan'],
-                    $line['catatan_item'] ?? null
+                    $line['catatan_item'] ?? null,
+                    $snapshotJson,
                 ]);
             }
 
@@ -327,7 +482,8 @@ final class PemesananModel
 
         $s = db()->prepare(
             "SELECT d.jumlah, d.harga, d.subtotal, d.catatan,
-                    d.catatan_item, mn.nama_menu, mn.gambar
+                    d.catatan_item, d.kustomisasi_snapshot,
+                    mn.nama_menu, mn.gambar
             FROM detail_pemesanan d
             JOIN menu mn ON mn.id = d.menu_id
             WHERE d.pemesanan_id = ?
@@ -340,7 +496,21 @@ final class PemesananModel
 
         // Pilihan minuman untuk ringkasan
         foreach ($order['items'] as &$item) {
-            $item['options'] = self::parseOptions($item['catatan']);
+            $snapshot = $item['kustomisasi_snapshot'] !== null
+                ? json_decode(
+                    $item['kustomisasi_snapshot'],
+                    true,
+                    512,
+                    JSON_THROW_ON_ERROR
+                )
+                : null;
+
+            $item['kustomisasi_snapshot'] = $snapshot;
+
+            $item['options'] = self::parseOptions(
+                $item['catatan'],
+                $snapshot
+            );
         }
         unset($item);
 
@@ -606,7 +776,7 @@ final class PemesananModel
         }
 
         $stmt = db()->prepare("
-            SELECT d.menu_id, d.jumlah, d.catatan, mn.nama_menu, mn.stok, mn.aktif
+            SELECT d.menu_id, d.jumlah, d.catatan, d.kustomisasi_snapshot, mn.nama_menu, mn.stok, mn.aktif
               FROM detail_pemesanan d
               JOIN menu mn ON mn.id = d.menu_id
              WHERE d.pemesanan_id = ?
@@ -636,6 +806,7 @@ final class PemesananModel
                 'nama_menu' => (string) $r['nama_menu'],
                 'jumlah'    => $qty,
                 'catatan'   => $r['catatan'],
+                'kustomisasi_snapshot' => $r['kustomisasi_snapshot'],
             ];
         }
 
@@ -870,13 +1041,71 @@ final class PemesananModel
     }
 
     /**
+     * Menambahkan kondisi filter tanggal pemesanan berdasarkan WIB.
+     * Null, string kosong, atau 'semua' berarti tanpa filter tanggal.
+     */
+    private static function tambahFilterTanggal(
+        ?string $tanggal,
+        array &$conditions,
+        array &$params
+    ): void {
+        $tanggal = $tanggal ?? '';
+
+        if (strpos($tanggal, "\0") !== false) {
+            throw new InvalidArgumentException(
+                'Parameter tanggal tidak valid.'
+            );
+        }
+
+        $tanggal = trim($tanggal);
+
+        if ($tanggal === '' || $tanggal === 'semua') {
+            return;
+        }
+
+        $zonaWaktu = new DateTimeZone('Asia/Jakarta');
+
+        $awal = DateTimeImmutable::createFromFormat(
+            '!Y-m-d',
+            $tanggal,
+            $zonaWaktu
+        );
+
+        if (
+            !$awal
+            || $awal->format('Y-m-d') !== $tanggal
+            || (int) $awal->format('Y') < 1
+        ) {
+            throw new InvalidArgumentException(
+                'Format tanggal harus Y-m-d dan tanggal harus valid.'
+            );
+        }
+
+        $hariIni = new DateTimeImmutable('today', $zonaWaktu);
+
+        if ($awal > $hariIni) {
+            throw new InvalidArgumentException(
+                'Tanggal tidak boleh melebihi hari ini.'
+            );
+        }
+
+        $akhir = $awal->modify('+1 day');
+
+        $conditions[] = 'p.waktu_pemesanan >= :tanggal_awal';
+        $conditions[] = 'p.waktu_pemesanan < :tanggal_akhir';
+
+        $params[':tanggal_awal'] = $awal->format('Y-m-d H:i:s');
+        $params[':tanggal_akhir'] = $akhir->format('Y-m-d H:i:s');
+    }
+
+    /**
      * Daftar antrean pesanan untuk dashboard kasir (tanpa N+1 query), diurutkan terbaru dulu.
      * Bila $status diisi (mis. 'diproses', 'siap', 'selesai', 'batal', 'menunggu_pembayaran'),
      * hanya mengembalikan pesanan dengan status tersebut.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function daftarAntrean(?string $status = null, int $limit = 50, int $offset = 0): array
+    public static function daftarAntrean(?string $status = null, int $limit = 50, int $offset = 0, ?string $tanggal = null): array
     {
         $limit  = max(1, min(200, $limit));
         $offset = max(0, $offset);
@@ -885,7 +1114,24 @@ final class PemesananModel
             $status = null;
         }
 
-        $where = $status !== null ? 'WHERE p.status_pemesanan = :status' : '';
+        $conditions = [];
+        $params = [];
+
+        if ($status !== null) {
+            $conditions[] = 'p.status_pemesanan = :status';
+            $params[':status'] = $status;
+        }
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
+
+        $where = $conditions !== []
+            ? 'WHERE ' . implode(' AND ', $conditions)
+            : '';
+
         $sql = "
             SELECT p.id,
                    m.no_meja,
@@ -921,9 +1167,10 @@ final class PemesananModel
         ";
 
         $stmt = db()->prepare($sql);
-        if ($status !== null) {
-            $stmt->bindValue(':status', $status, PDO::PARAM_STR);
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_STR);
         }
+
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
         $stmt->execute();
@@ -959,37 +1206,81 @@ final class PemesananModel
      *
      * @return array{belum_bayar:int, lunas_hari_ini:int, pendapatan_hari_ini:int, per_status:array<string,int>}
      */
-    public static function hitungRingkas(): array
-    {
-        $row = db()->query("
-            SELECT COUNT(*) FILTER (WHERE p.status_pemesanan = 'menunggu_pembayaran')::int AS belum_bayar,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'diproses')::int            AS cnt_diproses,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'siap')::int                AS cnt_siap,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'selesai')::int             AS cnt_selesai,
-                   COUNT(*) FILTER (WHERE p.status_pemesanan = 'batal')::int               AS cnt_batal,
-                   COUNT(*) FILTER (
-                       WHERE b.status_pembayaran = 'paid'
-                         AND b.waktu_pembayaran::date = CURRENT_DATE
-                   )::int AS lunas_hari_ini,
-                   COALESCE(SUM(b.total_bayar) FILTER (
-                       WHERE b.status_pembayaran = 'paid'
-                         AND b.waktu_pembayaran::date = CURRENT_DATE
-                   ), 0)::int AS pendapatan_hari_ini
-              FROM pemesanan p
-              LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
-        ")->fetch() ?: [];
+
+    public static function hitungRingkas(
+        ?string $tanggal = null
+    ): array {
+        $conditions = [];
+        $params = [];
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
+
+        $whereSql = $conditions !== []
+            ? 'WHERE ' . implode(' AND ', $conditions)
+            : '';
+
+        $sql = "
+            SELECT COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'menunggu_pembayaran'
+                )::int AS belum_bayar,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan IN ('diproses', 'dibayar')
+                )::int AS cnt_diproses,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'siap'
+                )::int AS cnt_siap,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'selesai'
+                )::int AS cnt_selesai,
+
+                COUNT(*) FILTER (
+                    WHERE p.status_pemesanan = 'batal'
+                )::int AS cnt_batal,
+
+                COUNT(*) FILTER (
+                    WHERE b.status_pembayaran = 'paid'
+                        AND b.waktu_pembayaran::date = CURRENT_DATE
+                )::int AS lunas_hari_ini,
+
+                COALESCE(SUM(b.total_bayar) FILTER (
+                    WHERE b.status_pembayaran = 'paid'
+                        AND b.waktu_pembayaran::date = CURRENT_DATE
+                ), 0)::int AS pendapatan_hari_ini
+
+            FROM pemesanan p
+            LEFT JOIN pembayaran b ON b.pemesanan_id = p.id
+            {$whereSql}
+        ";
+
+        $stmt = db()->prepare($sql);
+
+        foreach ($params as $key => $value) {
+            $stmt->bindValue($key, $value, PDO::PARAM_STR);
+        }
+
+        $stmt->execute();
+
+        $row = $stmt->fetch() ?: [];
 
         $belumBayar = (int) ($row['belum_bayar'] ?? 0);
+
         return [
-            'belum_bayar'         => $belumBayar,
-            'lunas_hari_ini'      => (int) ($row['lunas_hari_ini'] ?? 0),
+            'belum_bayar' => $belumBayar,
+            'lunas_hari_ini' => (int) ($row['lunas_hari_ini'] ?? 0),
             'pendapatan_hari_ini' => (int) ($row['pendapatan_hari_ini'] ?? 0),
-            'per_status'          => [
+            'per_status' => [
                 'menunggu_pembayaran' => $belumBayar,
-                'diproses'            => (int) ($row['cnt_diproses'] ?? 0),
-                'siap'                => (int) ($row['cnt_siap'] ?? 0),
-                'selesai'             => (int) ($row['cnt_selesai'] ?? 0),
-                'batal'               => (int) ($row['cnt_batal'] ?? 0),
+                'diproses' => (int) ($row['cnt_diproses'] ?? 0),
+                'siap' => (int) ($row['cnt_siap'] ?? 0),
+                'selesai' => (int) ($row['cnt_selesai'] ?? 0),
+                'batal' => (int) ($row['cnt_batal'] ?? 0),
             ],
         ];
     }
@@ -1144,7 +1435,8 @@ final class PemesananModel
         ?string $filterStatus = null,
         string $cari = '',
         int $halaman = 1,
-        int $perHalaman = 10
+        int $perHalaman = 10,
+        ?string $tanggal = null
     ): array {
         $perHalaman = max(1, min(100, $perHalaman));
         $halaman    = max(1, $halaman);
@@ -1154,6 +1446,12 @@ final class PemesananModel
 
         $conditions = [];
         $params     = [];
+
+        self::tambahFilterTanggal(
+            $tanggal,
+            $conditions,
+            $params
+        );
 
         switch ($statusKey) {
             case 'menunggu':

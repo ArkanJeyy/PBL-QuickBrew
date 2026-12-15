@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var POLL_MS = 10000;
+  var POLL_MS = 5000;
   var STATES = ['unpaid', 'progress', 'done', 'cancel'];
   var STEP_STATES = ['done', 'current', 'todo'];
   var SR_TEXT = { done: 'selesai', current: 'sedang berlangsung', todo: 'belum' };
@@ -23,6 +23,7 @@
   var stepEls = main.querySelectorAll('[data-step]');
   var estimateEl = main.querySelector('[data-status-estimate]');
   var estimateValueEl = main.querySelector('[data-status-estimate-value]');
+  var actionBar = main.querySelector('[data-status-actions]');
   var actionEls = main.querySelectorAll('[data-status-action]');
   var invoiceAction = main.querySelector('[data-status-invoice]');
 
@@ -65,13 +66,13 @@
       if (view.estimate && estimateValueEl) estimateValueEl.textContent = view.estimate;
     }
 
-    var action = newState === 'unpaid' || newState === 'progress' ? newState : 'final';
+    var action = newState === 'unpaid' ? 'unpaid' : (isFinal(newState) ? 'final' : '');
     Array.prototype.forEach.call(actionEls, function (el) {
       el.hidden = el.getAttribute('data-status-action') !== action;
     });
     var invoiceReady = data.status_pembayaran === 'paid';
     if (invoiceAction) invoiceAction.hidden = !invoiceReady;
-    main.classList.toggle('status-main--paid', invoiceReady);
+    if (actionBar) actionBar.hidden = !invoiceReady && action === '';
 
     state = newState;
     main.setAttribute('data-status-state', state);
@@ -109,6 +110,8 @@
       });
   };
 
+  if (isFinal(state)) return;
+
   // Jeda saat tab tidak terlihat; saat terlihat lagi langsung ambil status terbaru
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
@@ -118,6 +121,5 @@
     }
   });
 
-  if (isFinal(state)) return; // pesanan sudah selesai/batal: tidak perlu polling
-  schedule();
+  if (!document.hidden) poll();
 })();

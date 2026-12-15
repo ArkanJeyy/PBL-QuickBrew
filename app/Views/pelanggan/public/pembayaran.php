@@ -5,7 +5,7 @@
  * Variabel dari PelangganController::pembayaran():
  *   $order        array|null  Hasil PemesananModel::find(); null bila id/token tidak cocok
  *   $justOrdered  bool        True tepat setelah pesanan dibuat -> keranjang dikosongkan (pembayaran.js)
- *   $statusUrl    string      URL halaman Status Pesanan (tombol "Lihat Status Pembayaran")
+ *   $statusUrl    string      URL halaman Status Pesanan (tombol "Lihat Status Pesanan")
  *   $tableNumber  string|null Nomor meja dari QR
  *   $paymentLabel array       Label status pembayaran (pending => "Belum Dibayar", ...)
  */
@@ -111,7 +111,7 @@ require __DIR__ . '/../component/cart-header.php';
 
     <!-- Revisi: tombol membuka halaman Status Pesanan (status dibaca ulang dari database di sana) -->
     <div class="checkout-submit">
-      <a class="btn btn--block checkout-submit__btn" href="<?= e($statusUrl) ?>">Lihat Status Pembayaran</a>
+      <a class="btn btn--block checkout-submit__btn" href="<?= e($statusUrl) ?>">Lihat Status Pesanan</a>
     </div>
 <?php endif; ?>
   </main>

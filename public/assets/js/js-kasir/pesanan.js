@@ -21,11 +21,14 @@
   var paginationCtrl = document.getElementById('paginationControls');
   var toastContainer = document.getElementById('apiToastContainer');
 
+  var defaultDate = antreanSection ? (antreanSection.getAttribute('data-hari-ini') || K.getLocalTodayIso()) : K.getLocalTodayIso();
+
   var state = {
-    status: antreanSection ? (antreanSection.getAttribute('data-status') || 'semua') : 'semua',
-    q:      antreanSection ? (antreanSection.getAttribute('data-q') || '') : '',
-    per:    antreanSection ? (parseInt(antreanSection.getAttribute('data-per') || '10', 10) || 10) : 10,
-    hal:    antreanSection ? (parseInt(antreanSection.getAttribute('data-hal') || '1', 10) || 1) : 1
+    status:  antreanSection ? (antreanSection.getAttribute('data-status') || 'semua') : 'semua',
+    q:       antreanSection ? (antreanSection.getAttribute('data-q') || '') : '',
+    tanggal: antreanSection ? (antreanSection.getAttribute('data-tanggal') || defaultDate) : defaultDate,
+    per:     antreanSection ? (parseInt(antreanSection.getAttribute('data-per') || '10', 10) || 10) : 10,
+    hal:     antreanSection ? (parseInt(antreanSection.getAttribute('data-hal') || '1', 10) || 1) : 1
   };
 
   var tabCounts = {};
@@ -37,8 +40,12 @@
 
   K.consumePendingToast(toastContainer);
 
-  function buildPesananUrl(status, q, hal, per) {
-    return K.buildAntreanUrl(pageRoute, status, q, hal, per);
+  var isManualRefreshing = false;
+  var antreanPolling     = null;
+
+  function buildPesananUrl(status, q, hal, per, tanggal) {
+    var tgl = typeof tanggal === 'string' ? tanggal : state.tanggal;
+    return K.buildAntreanUrl(pageRoute, status, q, hal, per, tgl);
   }
 
   function buildDetailHref(orderId) {
@@ -52,10 +59,28 @@
     var rq = formEl.querySelector('input[name="return_q"]');
     var rh = formEl.querySelector('input[name="return_hal"]');
     var rp = formEl.querySelector('input[name="return_per"]');
+    var rt = formEl.querySelector('input[name="return_tanggal"]');
     if (rs) rs.value = state.status;
     if (rq) rq.value = state.q;
     if (rh) rh.value = String(state.hal);
     if (rp) rp.value = String(state.per);
+    if (rt) rt.value = state.tanggal;
+  }
+
+  function syncHiddenDateInput(formEl) {
+    if (!formEl) return;
+    var tglHidden = formEl.querySelector('input[name="tanggal"]');
+    if (state.tanggal && state.tanggal !== defaultDate) {
+      if (!tglHidden) {
+        tglHidden = document.createElement('input');
+        tglHidden.type = 'hidden';
+        tglHidden.name = 'tanggal';
+        formEl.appendChild(tglHidden);
+      }
+      tglHidden.value = state.tanggal;
+    } else if (tglHidden) {
+      tglHidden.remove();
+    }
   }
 
   function syncHiddenFormFields() {
@@ -65,6 +90,7 @@
 
     var searchForm = document.getElementById('searchPesananForm');
     if (searchForm) {
+      syncHiddenDateInput(searchForm);
       var statusHidden = searchForm.querySelector('input[name="status"]');
       if (state.status !== 'semua') {
         if (!statusHidden) {
@@ -109,6 +135,7 @@
 
     var perPageForm = document.getElementById('perPageForm');
     if (perPageForm) {
+      syncHiddenDateInput(perPageForm);
       var ppStatus = perPageForm.querySelector('input[name="status"]');
       if (state.status !== 'semua') {
         if (!ppStatus) {
@@ -137,19 +164,70 @@
     }
   }
 
+  function formatTanggalIndoIso(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(iso || '');
+    var bulanIndo = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    var idx = parseInt(m[2], 10) - 1;
+    return m[3] + ' ' + (bulanIndo[idx] || m[2]) + ' ' + m[1];
+  }
+
+  function syncDateFilterUi(tanggal) {
+    var todayIso = K.getLocalTodayIso();
+    var now = new Date();
+    var yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    var yesterdayIso = yest.getFullYear()
+      + '-' + String(yest.getMonth() + 1).padStart(2, '0')
+      + '-' + String(yest.getDate()).padStart(2, '0');
+
+    var dateBtn = document.getElementById('dateFilterBtn');
+    if (dateBtn) {
+      var isToday = (tanggal === todayIso || tanggal === defaultDate);
+      dateBtn.setAttribute('data-live-date', isToday ? '1' : '0');
+      var span = dateBtn.querySelector('span');
+      if (span) {
+        if (isToday) {
+          var hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          span.textContent = 'Hari Ini, ' + formatTanggalIndoIso(todayIso) + ' \u2022 ' + hm;
+        } else if (tanggal === yesterdayIso) {
+          span.textContent = 'Kemarin, ' + formatTanggalIndoIso(tanggal);
+        } else {
+          span.textContent = formatTanggalIndoIso(tanggal);
+        }
+      }
+    }
+
+    document.querySelectorAll('#dateDropdownMenu .date-preset-item[data-date-preset]').forEach(function (item) {
+      var preset = item.getAttribute('data-date-preset');
+      var active = false;
+      if (preset === 'hari_ini') active = (tanggal === todayIso || tanggal === defaultDate);
+      else if (preset === 'kemarin') active = (tanggal === yesterdayIso);
+      item.classList.toggle('active', active);
+    });
+
+    var inp = document.getElementById('inputFilterTanggal');
+    if (inp && tanggal) {
+      inp.value = tanggal;
+    }
+  }
+
   function applySnapshot(snapshot) {
     if (!snapshot) return;
     var pag = snapshot.paginasi || {};
     var rows = Array.isArray(pag.items) ? pag.items : [];
 
-    state.status = snapshot.status || 'semua';
-    state.q      = typeof snapshot.q === 'string' ? snapshot.q : '';
-    state.per    = Number(snapshot.per || pag.per_halaman || state.per) || 10;
-    state.hal    = Number(snapshot.hal || pag.halaman || 1) || 1;
-    tabCounts    = snapshot.tabCounts || tabCounts;
+    state.status  = snapshot.status || 'semua';
+    state.q       = typeof snapshot.q === 'string' ? snapshot.q : '';
+    state.tanggal = typeof snapshot.tanggal === 'string' && snapshot.tanggal !== '' ? snapshot.tanggal : state.tanggal;
+    state.per     = Number(snapshot.per || pag.per_halaman || state.per) || 10;
+    state.hal     = Number(snapshot.hal || pag.halaman || 1) || 1;
+    tabCounts     = snapshot.tabCounts || tabCounts;
 
-    K.renderSnapshotTable(tbody, rows, 8, state.status, state.q, renderPesananRow);
-    K.updateTabCountsAndBell(tabCounts, pageRoute, state.status, state.q, state.per);
+    if (antreanSection) antreanSection.setAttribute('data-tanggal', state.tanggal);
+    syncDateFilterUi(state.tanggal);
+
+    K.renderSnapshotTable(tbody, rows, 8, state.status, state.q, renderPesananRow, state.tanggal);
+    K.updateTabCountsAndBell(tabCounts, pageRoute, state.status, state.q, state.per, state.tanggal);
     K.renderPagination(
       paginationInfo,
       paginationCtrl,
@@ -159,7 +237,8 @@
       state.per,
       Number(pag.total || 0),
       rows.length,
-      state.q
+      state.q,
+      state.tanggal
     );
 
     var searchInput = document.getElementById('searchPesanan');
@@ -172,19 +251,24 @@
     }
 
     syncHiddenFormFields();
+    if (antreanPolling) antreanPolling.syncSnapshot(snapshot);
 
     if (window.history && typeof window.history.replaceState === 'function') {
-      window.history.replaceState(null, '', buildPesananUrl(state.status, state.q, state.hal, state.per));
+      window.history.replaceState(null, '', buildPesananUrl(state.status, state.q, state.hal, state.per, state.tanggal));
     }
   }
 
-  function refreshSnapshot(statusKey, q, hal, per, onDone) {
+  function refreshSnapshot(statusKey, q, hal, per, onDone, tanggalOverride) {
     if (!pageUrl) {
       if (onDone) onDone(false);
       return;
     }
+    var targetTanggal = typeof tanggalOverride === 'string' ? tanggalOverride : state.tanggal;
+    isManualRefreshing = true;
+    if (antreanPolling) antreanPolling.markStateChanged();
     if (tbody) tbody.classList.add('table-loading');
-    K.fetchSnapshot(pageUrl, statusKey, q, hal, per).then(function (result) {
+    K.fetchSnapshot(pageUrl, statusKey, q, hal, per, targetTanggal).then(function (result) {
+      isManualRefreshing = false;
       if (tbody) tbody.classList.remove('table-loading');
       if (!result.ok || !result.json || !result.json.snapshot) {
         K.showToast(toastContainer, 'galat', (result.json && result.json.message) || 'Gagal memuat pembaruan daftar pesanan.');
@@ -259,6 +343,7 @@
 
       e.preventDefault();
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
 
       if (btnConfirm) {
         btnConfirm.disabled = true;
@@ -295,226 +380,30 @@
     });
   }
 
-  /* ===================== 2. MODAL BAYAR TUNAI (API SHOW + KALKULATOR KEMBALIAN + AJAX POST) ===================== */
-  var tunaiVerifyModal      = document.getElementById('tunaiVerifyModal');
-  var tunaiVerifyForm       = document.getElementById('tunaiVerifyForm');
-  var tunaiPesananIdInput   = document.getElementById('tunaiPesananId');
-  var btnCloseTunaiModal    = document.getElementById('btnCloseTunaiModal');
-  var btnCancelTunaiModal   = document.getElementById('btnCancelTunaiModal');
-  var btnCancelFromTunai    = document.getElementById('btnCancelOrderFromTunai');
-  var inputUangDiterima     = document.getElementById('inputUangDiterima');
-  var tvKembalian           = document.getElementById('tvKembalian');
-  var cashErrorMsg          = document.getElementById('cashErrorMsg');
-  var btnSubmitTunaiSuccess = document.getElementById('btnSubmitTunaiSuccess');
-
-  var activeTunaiOrder = null;
-  var activeTunaiTotal = 0;
-  var tunaiLoading     = false;
-
-  function hitungKembalianTunai() {
-    if (!inputUangDiterima) return;
-    if (tunaiLoading || activeTunaiTotal <= 0) {
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
-      return;
-    }
-
-    var diterima = K.parseAngka(inputUangDiterima.value);
-    if (diterima < activeTunaiTotal) {
-      var kurang = activeTunaiTotal - diterima;
-      if (tvKembalian) {
-        tvKembalian.textContent = 'Rp 0';
-        tvKembalian.style.color = '#8C7E74';
-      }
-      if (cashErrorMsg) {
-        cashErrorMsg.textContent = 'Uang diterima kurang ' + K.formatRupiah(kurang) + ' dari total pembayaran.';
-        cashErrorMsg.style.display = 'block';
-      }
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = true;
-    } else {
-      var kembalian = diterima - activeTunaiTotal;
-      if (tvKembalian) {
-        tvKembalian.textContent = K.formatRupiah(kembalian);
-        tvKembalian.style.color = '#15803D';
-      }
-      if (cashErrorMsg) {
-        cashErrorMsg.style.display = 'none';
-      }
-      if (btnSubmitTunaiSuccess) btnSubmitTunaiSuccess.disabled = false;
-    }
-  }
-
-  function closeTunaiModal() {
-    if (tunaiVerifyModal) tunaiVerifyModal.classList.remove('active');
-    tunaiLoading = false;
-    activeTunaiOrder = null;
-    if (btnSubmitTunaiSuccess) {
-      btnSubmitTunaiSuccess.disabled = false;
-      btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
-    }
-  }
-
-  function openTunaiModal(orderId) {
-    var numId = parseInt(String(orderId || '0'), 10);
-    if (!tunaiVerifyModal || !apiUrl || !numId || numId <= 0) return;
-
-    tunaiLoading = true;
-    activeTunaiOrder = null;
-    activeTunaiTotal = 0;
-    if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(numId);
-    syncHiddenFormFields();
-
-    K.setText('tvOrderId', 'Memuat...');
-    K.setText('tvCustomer', '-');
-    K.setText('tvMeja', '-');
-    K.setText('tvItemSummary', '-');
-    K.setText('tvDurasi', '-');
-    K.setText('tvCatatan', 'Tidak ada');
-    K.setText('tvSubtotal', 'Rp 0');
-    K.setText('tvPajak', 'Rp 0');
-    K.setText('tvTotal', 'Rp 0');
-    if (tvKembalian) tvKembalian.textContent = 'Rp 0';
-    if (cashErrorMsg) cashErrorMsg.style.display = 'none';
-    if (btnSubmitTunaiSuccess) {
-      btnSubmitTunaiSuccess.disabled = true;
-      btnSubmitTunaiSuccess.textContent = 'Memuat...';
-    }
-    if (btnCancelFromTunai) btnCancelFromTunai.style.display = 'none';
-
-    var tvItemsList = document.getElementById('tvItemsList');
-    if (tvItemsList) {
-      while (tvItemsList.firstChild) tvItemsList.removeChild(tvItemsList.firstChild);
-      var loadingNode = document.createElement('div');
-      loadingNode.className = 'verify-item-vars';
-      loadingNode.textContent = 'Mengambil rincian pesanan...';
-      tvItemsList.appendChild(loadingNode);
-    }
-
-    tunaiVerifyModal.classList.add('active');
-
-    K.fetchOrderDetailData(apiUrl, numId).then(function (result) {
-      if (!result.ok || !result.data) {
-        closeTunaiModal();
-        K.showToast(toastContainer, 'galat', result.message || 'Gagal memuat detail pesanan.');
-        return;
-      }
-
-      var order = result.data;
-      var pres  = K.mapOrderPresentation(order);
-      var sum   = K.summarizeOrderItems(order.items || []);
-
-      tunaiLoading = false;
-      activeTunaiOrder = { id: order.id, nomor: order.number };
-      activeTunaiTotal = Number(order.total_harga) || 0;
-      if (tunaiPesananIdInput) tunaiPesananIdInput.value = String(order.id);
-
-      K.setText('tvOrderId', order.number || ('#' + order.id));
-      K.setText('tvCustomer', formatPelangganLine(order));
-      K.setText('tvMeja', String(order.no_meja || '-'));
-      K.setText('tvItemSummary', sum.ringkasan + ' (' + sum.jumlah + ' item)');
-      K.setText('tvDurasi', order.waktu_pemesanan || '-');
-      K.setText('tvCatatan', order.catatan || 'Tidak ada');
-      K.setText('tvSubtotal', K.formatRupiah(order.subtotal || 0));
-      K.setText('tvPajak', K.formatRupiah(order.tax || 0));
-      K.setText('tvTotal', K.formatRupiah(activeTunaiTotal));
-
-      var badgeBayar = document.getElementById('tvBadgeBayar');
-      if (badgeBayar) {
-        badgeBayar.className = 'badge-pill ' + pres.badgeBayarClass;
-        badgeBayar.textContent = pres.badgeBayarText;
-      }
-      var badgeStatus = document.getElementById('tvBadgeStatus');
-      if (badgeStatus) {
-        badgeStatus.className = 'badge-pill ' + pres.badgeStatusClass;
-        badgeStatus.textContent = pres.badgeStatusText;
-      }
-
-      if (btnCancelFromTunai) {
-        btnCancelFromTunai.style.display = order.status_pemesanan === 'menunggu_pembayaran' ? 'inline-block' : 'none';
-      }
-
-      K.renderVerifyModalItems(tvItemsList, order.items || [], assetsUrl);
-
-      var defaultDiterima = activeTunaiTotal <= 30000
-        ? 30000
-        : Math.ceil(activeTunaiTotal / 10000) * 10000;
-      if (inputUangDiterima) {
-        inputUangDiterima.value = K.formatRibuan(defaultDiterima);
-      }
-      if (btnSubmitTunaiSuccess) {
-        btnSubmitTunaiSuccess.textContent = 'Konfirmasi Pembayaran';
-      }
-      hitungKembalianTunai();
-    });
-  }
-
-  if (inputUangDiterima) {
-    inputUangDiterima.addEventListener('input', function () {
-      var angka = K.parseAngka(inputUangDiterima.value);
-      inputUangDiterima.value = angka > 0 ? K.formatRibuan(angka) : '';
-      hitungKembalianTunai();
-    });
-  }
-
-  document.querySelectorAll('.cash-chip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      var raw = chip.getAttribute('data-nominal');
-      var nominal = raw === 'pas' ? activeTunaiTotal : parseInt(raw || '0', 10);
-      if (inputUangDiterima && nominal > 0) {
-        inputUangDiterima.value = K.formatRibuan(nominal);
-        hitungKembalianTunai();
-      }
-    });
-  });
-
-  if (tunaiVerifyForm) {
-    tunaiVerifyForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var diterima = inputUangDiterima ? K.parseAngka(inputUangDiterima.value) : 0;
-      var pid      = tunaiPesananIdInput ? parseInt(tunaiPesananIdInput.value || '0', 10) : 0;
-      if (tunaiLoading || pid <= 0 || diterima < activeTunaiTotal) {
-        hitungKembalianTunai();
-        return;
-      }
-      var hiddenCash = document.getElementById('tunaiUangDiterimaHidden');
-      if (hiddenCash) hiddenCash.value = String(diterima);
+  /* ===================== 2. MODAL BAYAR TUNAI (SHARED K.initTunaiVerifyModal) ===================== */
+  var tunaiModalCtrl = K.initTunaiVerifyModal({
+    apiUrl: apiUrl,
+    assetsUrl: assetsUrl,
+    toastContainer: toastContainer,
+    onBeforeSubmit: function () {
       syncHiddenFormFields();
-      if (btnSubmitTunaiSuccess) {
-        btnSubmitTunaiSuccess.disabled = true;
-        btnSubmitTunaiSuccess.textContent = 'Memproses...';
+      if (antreanPolling) antreanPolling.markStateChanged();
+    },
+    onStaleOrder: function () {
+      refreshSnapshot(state.status, state.q, state.hal, state.per);
+    },
+    onSuccess: function (result) {
+      var json = result.json;
+      if (json && json.snapshot) {
+        applySnapshot(json.snapshot);
+      } else if (result.ok) {
+        refreshSnapshot(state.status, state.q, state.hal, state.per);
       }
-
-      K.submitFormAjax(tunaiVerifyForm).then(function (result) {
-        closeTunaiModal();
-        var json = result.json;
-        if (json && json.flash && json.flash.pesan) {
-          K.showToast(toastContainer, json.flash.tipe || (result.ok ? 'sukses' : 'galat'), json.flash.pesan);
-        } else if (!result.ok) {
-          K.showToast(toastContainer, 'galat', (json && json.message) || 'Gagal mengonfirmasi pembayaran tunai.');
-        }
-        if (json && json.snapshot) {
-          applySnapshot(json.snapshot);
-        } else if (result.ok) {
-          refreshSnapshot(state.status, state.q, state.hal, state.per);
-        }
-      });
-    });
-  }
-
-  if (btnCloseTunaiModal)  btnCloseTunaiModal.addEventListener('click', closeTunaiModal);
-  if (btnCancelTunaiModal) btnCancelTunaiModal.addEventListener('click', closeTunaiModal);
-  if (btnCancelFromTunai) {
-    btnCancelFromTunai.addEventListener('click', function () {
-      if (!activeTunaiOrder) return;
-      var target = activeTunaiOrder;
-      closeTunaiModal();
+    },
+    onCancelOrder: function (target) {
       openConfirmModal(target.id, target.nomor, 'batal');
-    });
-  }
-  if (tunaiVerifyModal) {
-    tunaiVerifyModal.addEventListener('click', function (e) {
-      if (e.target === tunaiVerifyModal) closeTunaiModal();
-    });
-  }
+    }
+  });
 
   /* ===================== 3. MODAL CEK QRIS (API SHOW + AJAX POST cek_qris TANPA REFRESH) ===================== */
   var qrisVerifyModal    = document.getElementById('qrisVerifyModal');
@@ -635,6 +524,7 @@
         return;
       }
       syncHiddenFormFields();
+      if (antreanPolling) antreanPolling.markStateChanged();
       if (btnSubmitQrisCheck) {
         btnSubmitQrisCheck.disabled = true;
         btnSubmitQrisCheck.textContent = 'Memeriksa...';
@@ -766,7 +656,7 @@
         var aksi    = modalBtn.getAttribute('data-aksi') || '';
 
         if (aksi === 'bayar_tunai') {
-          openTunaiModal(orderId);
+          tunaiModalCtrl.open(orderId);
         } else if (aksi === 'cek_qris') {
           openQrisModal(orderId);
         } else if (aksi === 'siap' || aksi === 'selesai' || aksi === 'batal') {
@@ -778,7 +668,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      closeTunaiModal();
+      tunaiModalCtrl.close();
       closeQrisModal();
       closeStrukModal();
       closeConfirmModal();
@@ -945,4 +835,80 @@
   }
 
   K.initHeaderDropdownsAndClock();
+
+  // Integrasi filter tanggal dropdown di halaman Pesanan tanpa refresh halaman
+  var dateDropdownWrapper = document.getElementById('dateDropdownWrapper');
+  var dateDropdownMenu    = document.getElementById('dateDropdownMenu');
+  var dateFilterBtn       = document.getElementById('dateFilterBtn');
+
+  function closeDateDropdown() {
+    if (dateDropdownWrapper) dateDropdownWrapper.classList.remove('active');
+    if (dateFilterBtn) dateFilterBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  if (dateDropdownMenu) {
+    dateDropdownMenu.querySelectorAll('.date-preset-item[data-date-preset]').forEach(function (presetLink) {
+      presetLink.addEventListener('click', function (e) {
+        if (!pageUrl) return;
+        e.preventDefault();
+        var preset = presetLink.getAttribute('data-date-preset');
+        var nextTanggal = state.tanggal;
+        if (preset === 'hari_ini') {
+          nextTanggal = K.getLocalTodayIso();
+        } else if (preset === 'kemarin') {
+          var n = new Date();
+          var y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1);
+          nextTanggal = y.getFullYear()
+            + '-' + String(y.getMonth() + 1).padStart(2, '0')
+            + '-' + String(y.getDate()).padStart(2, '0');
+        }
+        closeDateDropdown();
+        refreshSnapshot(state.status, state.q, 1, state.per, null, nextTanggal);
+      });
+    });
+
+    var datePickerForm = dateDropdownMenu.querySelector('.date-picker-form');
+    var datePickerInput = document.getElementById('inputFilterTanggal');
+    if (datePickerForm && datePickerInput) {
+      datePickerForm.addEventListener('submit', function (e) {
+        if (!pageUrl) return;
+        e.preventDefault();
+        var picked = (datePickerInput.value || '').trim();
+        if (!picked) return;
+        var minIso = K.getMinHistoryDateIso();
+        var maxIso = K.getLocalTodayIso();
+        if (picked < minIso || picked > maxIso) {
+          K.showToast(toastContainer, 'galat', 'Riwayat pesanan kasir hanya tersedia maksimal 14 hari terakhir.');
+          return;
+        }
+        closeDateDropdown();
+        refreshSnapshot(state.status, state.q, 1, state.per, null, picked);
+      });
+    }
+  }
+
+  antreanPolling = K.initAntreanAutoPolling({
+    pageUrl: pageUrl,
+    toastContainer: toastContainer,
+    initialTabCounts: tabCounts,
+    intervalMs: 6000,
+    shouldPoll: function () {
+      return state.tanggal === K.getLocalTodayIso() || state.tanggal === defaultDate;
+    },
+    getParams: function () {
+      return {
+        status: state.status,
+        q: state.q,
+        hal: state.hal,
+        per: state.per,
+        tanggal: state.tanggal
+      };
+    },
+    isBusy: function () {
+      return isManualRefreshing;
+    },
+    onSnapshot: function (snapshot) {
+      applySnapshot(snapshot);
+    }
+  });
 })();

@@ -29,6 +29,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Menu Kasir - QuickBrew</title>
+    <?php require __DIR__ . '/../layouts/favicon.php'; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -155,20 +156,33 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
             </a>
             <?php require __DIR__ . '/sidebar-stok.php'; ?>
         </nav>
+
+        <div class="sidebar-footer">
+            <form action="<?= e(url('logout')) ?>" method="POST" style="margin: 0; width: 100%;">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <button type="submit" class="nav-link logout-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Keluar</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <main class="kasir-main tw-ml-0 tw-w-full tw-max-w-none !tw-p-0 md:tw-ml-[240px]">
         <!-- ===== Top Header Bar ===== -->
         <header class="top-header-divider tw-relative tw-z-30 tw-flex tw-h-16 tw-w-full tw-items-center tw-justify-end !tw-border-b !tw-border-solid !tw-border-[#D9C8B0] tw-bg-page tw-px-8 tw-overflow-visible" style="border-bottom: 1px solid #D9C8B0 !important;">
+            <button type="button" class="kasir-mobile-menu-btn" id="btnKasirSidebarToggle" aria-label="Buka menu navigasi" aria-expanded="false">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
             <div class="header-top-row tw-flex tw-items-center tw-gap-4">
-                <button type="button" class="btn-icon-bell" title="Notifikasi">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                    <span class="bell-badge"></span>
-                </button>
-
                 <!-- Profil Kasir dengan Dropdown -->
                 <div class="profile-dropdown-wrapper tw-relative" id="profileDropdownWrapper">
                     <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
@@ -213,6 +227,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 <?php
                     $menuHariIniIso = date('Y-m-d');
                     $menuKemarinIso = date('Y-m-d', strtotime('-1 day'));
+                    $menuMinTglIso  = date('Y-m-d', strtotime('-13 days'));
                     $menuBulanSingk = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
                     $menuFmtTgl = static function (string $iso) use ($menuBulanSingk): string {
                         $ts = strtotime($iso);
@@ -254,13 +269,14 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
 
                                 <form action="<?= e(url('kasir-pesanan')) ?>" method="GET" class="date-picker-form">
                                     <input type="hidden" name="page" value="kasir-pesanan">
-                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan Tanggal</label>
+                                    <label for="inputFilterTanggal" class="date-dropdown-label">Lihat Pesanan (maks. 14 hari)</label>
                                     <input
                                         type="date"
                                         id="inputFilterTanggal"
                                         name="tanggal"
                                         class="date-picker-input"
                                         value="<?= e($menuHariIniIso) ?>"
+                                        min="<?= e($menuMinTglIso) ?>"
                                         max="<?= e($menuHariIniIso) ?>"
                                     >
                                     <button type="submit" class="btn-apply-date">Tampilkan Pesanan</button>
@@ -468,6 +484,6 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
         </div>
     </div>
 
-    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= htmlspecialchars(asset('js/js-kasir/menu.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/menu.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 </body>
 </html>

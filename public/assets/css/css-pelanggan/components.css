@@ -33,6 +33,94 @@
   color: var(--color-brand-dark);
 }
 
+/* ===== Header pelanggan ===== */
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--site-header-height);
+  padding: 36px var(--space-page) 0;
+  background: var(--color-white);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+}
+
+.brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand__logo {
+  flex: none;
+  width: var(--logo-width);
+  height: var(--logo-height);
+}
+
+.brand__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brand__name {
+  overflow: hidden;
+  font-size: clamp(var(--fs-section-title), 5.2vw, var(--fs-title));
+  font-weight: var(--fw-extrabold);
+  color: var(--color-brand-dark);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-header__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-header .btn {
+  width: auto;
+  height: 30px;
+  padding: 0 21px;
+}
+
+.site-header__cart {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+
+.site-header__cart img { width: 24px; height: 24px; }
+
+.cart-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-button);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-size: var(--fs-badge);
+  font-weight: var(--fw-semibold);
+  line-height: 16px;
+  text-align: center;
+}
+
+@media (max-width: 360px) {
+  .site-header { padding-inline: 12px; }
+  .site-header,
+  .site-header__actions,
+  .site-header .header-order-actions,
+  .site-header .brand { gap: 6px; }
+  .site-header .invoice-shortcuts__toggle > :is(span, .invoice-shortcuts__chevron) { display: none; }
+}
+
 /* ===== Label nomor meja (header) ===== */
 .table-badge {
   display: inline-flex;
@@ -60,19 +148,8 @@
   white-space: nowrap;
 }
 
-/* ===== Panel utama: garis tipis di tepi atas (Figma: panel putih mulai y=76) ===== */
 .main-panel {
   position: relative;
-}
-
-.main-panel::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--color-divider);
 }
 
 /* ===== Notifikasi (toast) =====

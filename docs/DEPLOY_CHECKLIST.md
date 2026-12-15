@@ -105,3 +105,23 @@ pg_dump -U postgres -h localhost -p 5432 -Fc QuickBrew -f /var/backups/quickbrew
 # Contoh pemulihan (restore) bila diperlukan
 pg_restore -U postgres -h localhost -p 5432 -d QuickBrew --clean /var/backups/quickbrew/quickbrew_YYYYMMDD_HHMM.dump
 ```
+
+---
+
+## 7. Deploy via Railway (+ PostgreSQL PostGIS)
+
+Repositori sudah menyertakan `Dockerfile`, `docker/start.sh`, dan `.dockerignore` dengan `DocumentRoot` langsung ke `/var/www/html/public`.
+
+1. **Siapkan Database PostgreSQL + PostGIS (Neon / Supabase / Railway Postgres):**
+   - Pastikan ekstensi `postgis` didukung oleh provider database.
+   - Jalankan skema penuh `SQL/QuickBrew.sql` ke database tersebut (butuh hak `CREATE EXTENSION postgis`).
+2. **Pasang Persistent Volume di Service Web Railway:**
+   - Mount Path: `/var/www/html/public/assets/images/menu` (agar foto upload menu tetap awet saat redeploy; gambar menu bawaan otomatis disalin oleh `docker/start.sh` bila belum ada).
+3. **Isi Railway Variables:**
+   - Variabel dasar: `APP_ENV`, `APP_SECRET`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_SSLMODE=require` *(bila DB cloud mewajibkan SSL, mis. Neon/Supabase)*.
+   - Proxy & Midtrans: `TRUSTED_PROXY=true`, `MIDTRANS_PROD=false`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `ENABLE_PAYMENT_SIMULATION=true` *(untuk demo Sandbox)*.
+   - Geofencing: `GEOFENCE_ENABLED=true`, `CAFE_LOCATION_NAME`, `CAFE_LAT`, `CAFE_LNG`, `CAFE_RADIUS_METER`.
+   - Email SMTP (pengganti `config/email.php`): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM_EMAIL`, `SMTP_FROM_NAME`.
+4. **Daftarkan Webhook Midtrans & Hardening CLI:**
+   - Set **Payment Notification URL** di Dashboard Midtrans ke `https://<domain-railway>/notify.php`.
+   - Bila `APP_ENV=production`, ganti password staf (`php bin/ganti_password.php admin` dan `kasir`) serta acak QR meja (`php bin/acak_kode_qr.php --jalankan`) lewat shell/SSH Railway.

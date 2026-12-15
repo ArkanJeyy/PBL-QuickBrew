@@ -13,6 +13,8 @@ $action = $_GET['action'] ?? null;
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === null) {
     // Daftar semua pesanan
     $controller->index();
+} elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'list') {
+    $controller->list();
 } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'show') {
     $controller->show();
 } elseif (in_array($_SERVER['REQUEST_METHOD'], ['PUT', 'PATCH']) && $action === 'update') {

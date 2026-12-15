@@ -157,6 +157,16 @@ legend.checkout-card__title {
   font-weight: var(--fw-medium);
 }
 
+.checkout-location-feedback {
+  padding: 12px var(--space-page);
+  border-radius: var(--radius-panel);
+  background: var(--color-icon-bg);
+  color: var(--color-brand-dark);
+}
+
+.checkout-location-retry { min-height: 44px; }
+.checkout-location-retry:disabled { opacity: 0.6; cursor: default; }
+
 /* ===== Metode pembayaran (radio kotak) ===== */
 .pay-options {
   display: grid;

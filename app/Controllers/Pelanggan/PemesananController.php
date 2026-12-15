@@ -28,7 +28,7 @@ final class PemesananController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
             http_response_code(405);
             echo json_encode([
                 'success' => false,
@@ -94,12 +94,14 @@ final class PemesananController
      * Body (JSON atau form-data):
      * {
      *   "csrf_token": "...",            // dari halaman Checkout
-     *   "meja"    : "MEJA01",          // opsional, hanya dipakai bila session belum punya meja
-     *   "nama"    : "Budi",
-     *   "email"   : "budi@email.com",
-     *   "metode"  : "tunai" | "qris",
-     *   "catatan" : "...",             // opsional
-     *   "items"   : [                  // JSON string atau array
+     *   "meja"      : "MEJA01",          // opsional, hanya dipakai bila session belum punya meja
+     *   "nama"      : "Budi",
+     *   "email"     : "budi@email.com",
+     *   "metode"    : "tunai" | "qris",
+     *   "catatan"   : "...",           // opsional
+     *   "latitude"  : -7.943972,       // koordinat GPS pelanggan
+     *   "longitude" : 112.614585,      // koordinat GPS pelanggan
+     *   "items"     : [                // JSON string atau array
      *     { "id": 1, "quantity": 2, "size": "M", "type": "Ice",
      *       "sugar": "Normal Sugar", "ice": "Normal Ice", "addons": [] }
      *   ]
@@ -114,7 +116,7 @@ final class PemesananController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             echo json_encode([
                 'success' => false,
@@ -133,6 +135,8 @@ final class PemesananController
             } else {
                 $body = $_POST;
             }
+
+            // Validasi koordinat dan geofencing ditangani oleh CheckoutService.
 
             $meja = $_SESSION['meja'] ?? null;
             if ($meja === null && is_string($body['meja'] ?? null) && trim($body['meja']) !== '') {

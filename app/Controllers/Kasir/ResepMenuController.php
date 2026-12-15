@@ -408,7 +408,7 @@ final class ResepMenuController
      */
     private function daftarResepAddon(): array
     {
-        $options = customization_options();
+        $options = customization_options(true);
 
         $resep = ResepMenuModel::semuaAddon();
 
@@ -506,7 +506,7 @@ final class ResepMenuController
         $value = trim($value);
 
         $validIds = array_column(
-            customization_options()['addons']['items'],
+            customization_options(true)['addons']['items'],
             'id'
         );
 

@@ -9,7 +9,11 @@
  */
 declare(strict_types=1);
 
+// Menahan output CLI agar pengujian respons HTTP tetap konsisten.
+ob_start();
+
 ini_set('session.save_path', sys_get_temp_dir());
+ob_start(); // Pertahankan headers_sent() === false di CLI agar http_response_code() tetap berfungsi di PHP 8.3+
 
 $logFile = sys_get_temp_dir() . '/quickbrew_simulasi_test_' . getmypid() . '.log';
 @unlink($logFile);
@@ -25,6 +29,7 @@ putenv('MIDTRANS_PROD=false');
 putenv('APP_SECRET=dummy-app-secret-unittest-only-0123456789');
 // Konstanta ENABLE_PAYMENT_SIMULATION = true; variasi skenario lewat env saat membuat PembayaranService baru
 putenv('ENABLE_PAYMENT_SIMULATION=true');
+putenv('GEOFENCE_ENABLED=false');
 
 require_once dirname(__DIR__) . '/config/config.php';
 require_once APP_ROOT . '/app/Helpers/helpers.php';

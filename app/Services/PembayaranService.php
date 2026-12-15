@@ -622,7 +622,7 @@ final class PembayaranService
 
             // Kurangi stok bahan baku mentah sesuai resep dasar (ukuran L) + add-on yang dipilih
             $stmtDetailLines = $db->prepare("
-                SELECT d.menu_id, d.jumlah, d.catatan, mn.nama_menu
+                SELECT d.menu_id, d.jumlah, d.catatan, d.kustomisasi_snapshot, mn.nama_menu
                   FROM detail_pemesanan d
                   JOIN menu mn ON mn.id = d.menu_id
                  WHERE d.pemesanan_id = ?

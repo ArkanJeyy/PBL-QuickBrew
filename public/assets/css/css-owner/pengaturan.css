@@ -1,0 +1,615 @@
+/* ==========================================================================
+   QuickBrew - Pengaturan Owner (Profil Akun + Kelola Akun)
+   Mewarisi layout sidebar/topbar/header dari css-owner/dashboard.css
+   ========================================================================== */
+
+.pengaturan-header {
+  margin-bottom: 22px;
+}
+
+/* ---------- Toast ---------- */
+#apiToastContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.owner-toast {
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #EFE8DF;
+  background: #FFFFFF;
+  color: #2D231C;
+  box-shadow: 0 4px 16px rgba(45, 35, 28, 0.06);
+}
+
+.owner-toast.toast-success {
+  background: #EDF9F0;
+  border-color: #BDE5C8;
+  color: #1F6F3D;
+}
+
+.owner-toast.toast-error {
+  background: #FDF0F0;
+  border-color: #F4C4C4;
+  color: #A62626;
+}
+
+.owner-toast.toast-info {
+  background: #FFF9E6;
+  border-color: #F2DF9B;
+  color: #7D5B0A;
+}
+
+/* ---------- 2-Column Pengaturan Layout ---------- */
+.pengaturan-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.pengaturan-subnav-card {
+  background: #FFFFFF;
+  border: 1px solid #EFE8DF;
+  border-radius: 18px;
+  padding: 16px;
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 18px rgba(45, 35, 28, 0.04);
+}
+
+.subnav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #4D3D33;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.subnav-btn:hover {
+  background-color: #F7EFE5;
+}
+
+.subnav-btn.active {
+  background-color: #E6D7C5;
+  color: #2D231C;
+  font-weight: 700;
+}
+
+.pengaturan-panel-card {
+  background: #FFFFFF;
+  border: 1px solid #EFE8DF;
+  border-radius: 18px;
+  padding: 28px 32px;
+  box-shadow: 0 4px 18px rgba(45, 35, 28, 0.04);
+}
+
+.pengaturan-tab-panel {
+  display: none;
+}
+
+.pengaturan-tab-panel.active {
+  display: block;
+}
+
+.panel-head {
+  margin-bottom: 24px;
+}
+
+.panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #2D231C;
+}
+
+.panel-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8C7E74;
+}
+
+/* ---------- Tab 1: Profil Akun ---------- */
+.profil-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+
+.profil-avatar-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background-color: #5A3E2B;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  font-weight: 600;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.profil-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profil-avatar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.btn-ubah-foto {
+  padding: 10px 22px;
+  border-radius: 10px;
+  border: 1px solid #E2D6C8;
+  background: #FFFFFF;
+  color: #2D231C;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(45, 35, 28, 0.05);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-ubah-foto:hover {
+  background-color: #FBF8F3;
+  border-color: #CBBBA8;
+}
+
+.foto-hint {
+  font-size: 11.5px;
+  color: #8C7E74;
+}
+
+.profil-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2D231C;
+}
+
+.label-opt {
+  font-weight: 400;
+  color: #8C7E74;
+}
+
+.form-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #DFD4C8;
+  background-color: #FFFFFF;
+  color: #2D231C;
+  font-family: inherit;
+  font-size: 13.5px;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #5A3E2B;
+  box-shadow: 0 0 0 3px rgba(90, 62, 43, 0.12);
+}
+
+.form-input-readonly {
+  background-color: #EDE1D1;
+  border-color: #E3D3BF;
+  color: #4D3D33;
+  cursor: not-allowed;
+}
+
+.form-divider {
+  height: 1px;
+  background-color: #EFE8DF;
+  margin: 4px 0;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+/* ---------- Buttons ---------- */
+.btn-owner-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: none;
+  background-color: #5A3E2B;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.btn-owner-primary:hover:not(:disabled) {
+  background-color: #452E1E;
+}
+
+.btn-owner-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.btn-owner-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #DFD4C8;
+  background: #FFFFFF;
+  color: #2D231C;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-owner-secondary:hover {
+  background-color: #FBF8F3;
+}
+
+.btn-owner-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: none;
+  background-color: #C0392B;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-owner-danger:hover {
+  background-color: #A52E22;
+}
+
+/* ---------- Tab 2: Kelola Akun ---------- */
+.akun-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.akun-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #DFD4C8;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+.akun-search-wrap input {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: #2D231C;
+  background: transparent;
+}
+
+.akun-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-pill {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #E2D6C8;
+  background: #FFFFFF;
+  color: #4D3D33;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background-color: #5A3E2B;
+  border-color: #5A3E2B;
+  color: #FFFFFF;
+}
+
+.akun-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #EFE8DF;
+  border-radius: 14px;
+}
+
+.akun-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.akun-table thead th {
+  background-color: #F4ECE1;
+  color: #4D3D33;
+  font-weight: 700;
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 12.5px;
+}
+
+.akun-table tbody td {
+  padding: 13px 16px;
+  border-top: 1px solid #EFE8DF;
+  vertical-align: middle;
+}
+
+.th-actions,
+.td-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.akun-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.akun-mini-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #5A3E2B;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.akun-name {
+  font-weight: 600;
+  color: #2D231C;
+}
+
+.self-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #8C7E74;
+}
+
+.akun-username {
+  color: #6B5C52;
+  font-size: 13px;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role-owner {
+  background-color: #EDE1D1;
+  color: #5A3E2B;
+}
+
+.role-kasir {
+  background-color: #E7F5EB;
+  color: #216E3B;
+}
+
+.btn-row-action {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #DFD4C8;
+  background: #FFFFFF;
+  color: #2D231C;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 6px;
+}
+
+.btn-row-action:hover:not(:disabled) {
+  background: #F7EFE5;
+}
+
+.btn-delete-akun {
+  color: #B42318;
+  border-color: #F2C9C5;
+}
+
+.btn-delete-akun:hover:not(:disabled) {
+  background: #FDF0F0;
+}
+
+.btn-row-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.akun-empty-cell {
+  text-align: center;
+  padding: 28px 16px !important;
+  color: #8C7E74;
+}
+
+/* ---------- Modal ---------- */
+.owner-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(45, 35, 28, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1200;
+}
+
+.owner-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.owner-modal-card {
+  width: 100%;
+  max-width: 500px;
+  background: #FFFFFF;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(45, 35, 28, 0.22);
+}
+
+.owner-modal-sm {
+  max-width: 420px;
+}
+
+.owner-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.owner-modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #2D231C;
+}
+
+.owner-modal-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8C7E74;
+}
+
+.btn-modal-close {
+  border: none;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  color: #8C7E74;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.modal-akun-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.owner-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1024px) {
+  .pengaturan-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pengaturan-subnav-card {
+    min-height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .subnav-btn {
+    width: auto;
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .pengaturan-panel-card {
+    padding: 20px 18px;
+  }
+
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

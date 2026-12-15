@@ -141,6 +141,11 @@
 .cust-section:nth-child(4) { height: 73px; padding-top: 11px; }
 .cust-section:nth-child(5) { height: 134px; padding-top: 14px; }
 
+.cust-section--size {
+  height: auto;
+  padding-bottom: 10px;
+}
+
 .cust-section + .cust-section::before {
   content: "";
   position: absolute;
@@ -168,8 +173,9 @@
 
 .option-row--spread { justify-content: space-between; }
 
-/* Normal rata kiri, Less tepat di tengah baris, Extra rata kanan (revisi dari Figma: Less dulu x=157) */
-.option-row--level {
+/* Sejajarkan pilihan kiri, tengah, dan kanan walau lebar label berbeda. */
+.option-row--level,
+.option-row--size {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
 }
@@ -180,8 +186,8 @@
   grid-template-columns: 1fr auto 1fr;
 }
 
-.option-row--level .option:nth-child(1) { justify-self: start; }
-.option-row--level .option:nth-child(3) { justify-self: end; }
+:is(.option-row--level, .option-row--size) .option:first-child { justify-self: start; }
+:is(.option-row--level, .option-row--size) .option:last-child { justify-self: end; }
 
 .option { position: relative; display: inline-flex; }
 
@@ -218,7 +224,20 @@
   outline-offset: 2px;
 }
 
+.option-row--size .option {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .option-row--size .option__face { width: 48px; }
+
+.option__price {
+  color: var(--color-brand-dark);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+
 .option-row--type .option__face { width: 64px; }
 .option-row--level .option:nth-child(1) .option__face { width: 110px; }
 .option-row--level .option:nth-child(2) .option__face { width: 88px; }

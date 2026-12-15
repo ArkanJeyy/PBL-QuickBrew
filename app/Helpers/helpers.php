@@ -62,14 +62,18 @@ function view(string $name, array $data = []): void
     require APP_ROOT . '/app/Views/' . $name . '.php';
 }
 
-/** Opsi kustomisasi minuman (app/Models/customization-options.php), dimuat sekali per request. */
-function customization_options(): array
-{
-    static $options = null;
-    if ($options === null) {
-        $options = require APP_ROOT . '/app/Models/customization-options.php';
-    }
-    return $options;
+/**
+ * Mengambil opsi kustomisasi menu dari database.
+ *
+ * Secara default hanya mengambil opsi aktif.
+ * Gunakan true untuk menyertakan opsi nonaktif.
+ */
+function customization_options(
+    bool $includeInactive = false
+): array {
+    require_once APP_ROOT . '/app/Models/KustomisasiModel.php';
+
+    return KustomisasiModel::options($includeInactive);
 }
 
 /** Token CSRF per sesi untuk form POST (mis. Checkout). */
@@ -91,13 +95,14 @@ function csrf_check($token): bool
  * Kirim header keamanan HTTP standar (tanpa CSP agar tidak merusak skrip/gaya inline front-end).
  * Mengembalikan daftar header yang diterapkan.
  */
-function kirim_header_keamanan(): array
+function kirim_header_keamanan(bool $izinkanGeolocation = false): array
 {
-    $headers = [
+    $geoPolicy = $izinkanGeolocation ? 'geolocation=(self)' : 'geolocation=()';
+    $headers   = [
         'X-Frame-Options'        => 'SAMEORIGIN',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy'        => 'strict-origin-when-cross-origin',
-        'Permissions-Policy'     => 'camera=(), microphone=(), geolocation=()',
+        'Permissions-Policy'     => 'camera=(), microphone=(), ' . $geoPolicy,
     ];
     if (!headers_sent()) {
         foreach ($headers as $nama => $nilai) {

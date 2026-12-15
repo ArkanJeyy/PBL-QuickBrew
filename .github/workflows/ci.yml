@@ -28,7 +28,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgis/postgis:16-3.5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres_ci_dummy_password
@@ -62,8 +62,11 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: pdo_pgsql, curl, mbstring
+          extensions: pdo_pgsql, curl, mbstring, fileinfo
           coverage: none
+
+      - name: Pasang dependensi Composer (PHPMailer)
+        run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Periksa sintaks seluruh berkas PHP (php -l)
         run: |

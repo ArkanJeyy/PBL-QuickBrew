@@ -34,7 +34,6 @@
 
 .stok-section-header p,
 .stok-feedback,
-.stok-demo-note,
 .stok-dialog p {
   color: var(--color-text-muted);
   font-size: 0.875rem;
@@ -42,18 +41,6 @@
 
 .stok-section-header p {
   margin: 4px 0 0;
-}
-
-.stok-demo-note {
-  margin: 0 0 16px;
-}
-
-.stok-demo-note {
-  padding: 10px 14px;
-  border-left: 3px solid var(--color-brand-primary);
-  border-radius: 6px;
-  color: var(--color-brand-primary);
-  background: var(--color-sidebar-bg);
 }
 
 .stok-content .stok-menu-habis {
@@ -289,6 +276,20 @@
   max-width: 420px;
 }
 
+[data-resep-pesan]:not(:empty),
+.stok-resep-status {
+  margin-bottom: 12px;
+}
+
+[data-resep-pesan][data-gagal] {
+  color: #a62323;
+}
+
+.stok-resep-stok {
+  display: block;
+  color: var(--color-text-muted);
+}
+
 .stok-badge {
   display: inline-block;
   padding: 4px 9px;
@@ -391,32 +392,25 @@
   margin-bottom: 0;
 }
 
+.stok-sidebar--owner,
+.stok-sidebar--owner ~ .kasir-main {
+  font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+}
+
+.stok-sidebar--owner ~ .kasir-main .top-header-divider {
+  height: 68px !important;
+  padding-inline: 36px !important;
+  border-bottom: 1px solid #EAE0D5 !important;
+}
+
 @media (max-width: 767px) {
-  .halaman-stok {
-    flex-direction: column;
-  }
-
-  .stok-sidebar {
-    position: static;
-    width: 100%;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .stok-sidebar .sidebar-brand,
-  .stok-sidebar .sidebar-nav > a,
-  .stok-sidebar .sidebar-footer {
-    display: none;
-  }
-
   .stok-sidebar + .kasir-main {
     margin-left: 0;
   }
 }
 
 @media (max-width: 540px) {
-  .kasir-main .stok-content {
+  .halaman-stok:not(.owner-body) .stok-content {
     padding-inline: 16px;
   }
 
@@ -428,8 +422,12 @@
     padding-inline: 8px;
   }
 
-  :is(.stok-opname-table, .stok-riwayat-table) {
+  .stok-opname-table {
     table-layout: fixed;
+  }
+
+  .stok-riwayat-table {
+    min-width: 520px;
   }
 
   .stok-opname-table thead th:first-child {

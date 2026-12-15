@@ -137,7 +137,17 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 // 2. Konfigurasi Database PostgreSQL (QuickBrew)
-define('DB_DSN',  sprintf('pgsql:host=%s;port=%s;dbname=%s', env('DB_HOST', 'localhost'), env('DB_PORT', '5432'), env('DB_NAME', 'QuickBrew')));
+$dbSslMode = trim((string) env('DB_SSLMODE', ''));
+$dbDsn     = sprintf(
+    'pgsql:host=%s;port=%s;dbname=%s',
+    env('DB_HOST', 'localhost'),
+    env('DB_PORT', '5432'),
+    env('DB_NAME', 'QuickBrew')
+);
+if ($dbSslMode !== '') {
+    $dbDsn .= ';sslmode=' . $dbSslMode;
+}
+define('DB_DSN',  $dbDsn);
 define('DB_USER', env('DB_USER', 'postgres'));
 define('DB_PASS', env('DB_PASS', ''));
 
@@ -158,10 +168,14 @@ foreach (['MIDTRANS_SERVER_KEY', 'MIDTRANS_CLIENT_KEY', 'APP_SECRET'] as $k) {
 function db() {
     static $p;
     if (!$p) {
-        $p = new PDO(DB_DSN, DB_USER, DB_PASS, [
+        $options = [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-        ]);
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ];
+        if (env('DB_PERSISTENT', 'false') === 'true') {
+            $options[PDO::ATTR_PERSISTENT] = true;
+        }
+        $p = new PDO(DB_DSN, DB_USER, DB_PASS, $options);
         // Kolom TIMESTAMP (tanpa zona) memakai zona sesi -> samakan dengan WIB
         // agar waktu_pemesanan / waktu_pembayaran & view rekap harian akurat.
         $p->exec("SET TIME ZONE 'Asia/Jakarta'");

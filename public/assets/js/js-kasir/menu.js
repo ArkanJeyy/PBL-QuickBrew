@@ -40,6 +40,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
     searchInput.addEventListener('input', updateMenu);
 
+    /* ===================== SIDEBAR DRAWER MOBILE ===================== */
+    const sidebarToggle = document.getElementById('btnKasirSidebarToggle');
+    const kasirSidebar  = document.querySelector('.kasir-sidebar:not(.owner-sidebar)');
+    if (sidebarToggle && kasirSidebar) {
+        let backdrop = document.querySelector('.kasir-sidebar-backdrop');
+        if (!backdrop) {
+            backdrop = document.createElement('div');
+            backdrop.className = 'kasir-sidebar-backdrop';
+            document.body.appendChild(backdrop);
+        }
+        const closeSidebar = () => {
+            kasirSidebar.classList.remove('open');
+            backdrop.classList.remove('active');
+            sidebarToggle.setAttribute('aria-expanded', 'false');
+        };
+        sidebarToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const opened = kasirSidebar.classList.toggle('open');
+            backdrop.classList.toggle('active', opened);
+            sidebarToggle.setAttribute('aria-expanded', opened ? 'true' : 'false');
+        });
+        backdrop.addEventListener('click', closeSidebar);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeSidebar();
+        });
+    }
+
     /* ===================== DROPDOWN PROFIL KASIR & PINTASAN TANGGAL ===================== */
     const dropdownWrapper = document.getElementById('profileDropdownWrapper');
     const dropdownBtn     = document.getElementById('profileDropdownBtn');
@@ -306,6 +333,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 const inp = document.getElementById('inputFilterTanggal');
                 if (inp) {
+                    const minD = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13);
+                    inp.min = toIso(minD);
                     inp.max = tIso;
                     if (lastIso !== '') inp.value = tIso;
                 }

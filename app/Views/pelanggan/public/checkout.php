@@ -16,7 +16,7 @@
  */
 $pageTitle       = 'Checkout - ' . APP_NAME;
 $pageStyles      = ['cart', 'popup', 'checkout']; // popup.css: bottom sheet dialog Konfirmasi Pesanan
-$pageScripts     = ['cart-store', 'checkout'];
+$pageScripts     = ['cart-store', 'geofence', 'checkout'];
 $pageClass       = 'page--checkout';
 $withBrandHeader = false;
 $withBottomBar   = false;
@@ -47,9 +47,11 @@ require __DIR__ . '/../component/cart-header.php';
     </section>
 <?php else: ?>
     <p class="checkout-alert" role="alert" data-checkout-alert<?= empty($errors['form']) ? ' hidden' : '' ?>><?= e($errors['form'] ?? '') ?></p>
+    <p class="checkout-location-feedback" role="status" data-checkout-location-feedback hidden></p>
+    <button type="button" class="btn btn--block btn--outline checkout-location-retry" data-checkout-location-retry hidden>Cek Ulang Lokasi</button>
 
     <form class="checkout-form" method="post" action="<?= e(url('checkout')) ?>" data-checkout-form data-tax-rate="<?= e((string) $taxRate) ?>"
-          data-api-url="<?= e($pemesananApiUrl) ?>">
+          data-api-url="<?= e($pemesananApiUrl) ?>" data-location-url="<?= e(BASE_URL . '/api/pelanggan/lokasi.php') ?>">
       <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
       <input type="hidden" name="items" value="" data-checkout-items>
 

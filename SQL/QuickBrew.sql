@@ -1,7 +1,11 @@
 -- =====================================================================
 --  QuickBrew - Skema Database (PostgreSQL 11+)
---  Sesuai ERD (7 tabel): kategori, menu, meja, pengguna,
---  pemesanan, detail_pemesanan, pembayaran
+--  Skema database QuickBrew (16 tabel):
+--  kategori, menu, meja, pengguna, pemesanan,
+--  detail_pemesanan, pembayaran, pembatasan_laju,
+--  bahan_baku, resep_menu, resep_addon, stok_opname,
+--  detail_stok_opname, mutasi_stok_bahan,
+--  grup_kustomisasi, opsi_kustomisasi.
 --
 --  Alur status_pemesanan:
 --    menunggu_pembayaran -> dibayar -> diproses -> siap -> selesai
@@ -12,9 +16,30 @@
 
 BEGIN;
 
+-- Pastikan ekstensi spasial PostGIS tersedia untuk geofencing lokasi kafe
+CREATE EXTENSION IF NOT EXISTS postgis;
+
 -- Hapus objek lama agar script bisa dieksekusi berulang tanpa error
 DROP VIEW     IF EXISTS v_rekap_harian, v_rekap_menu_harian;
-DROP TABLE    IF EXISTS mutasi_stok_bahan, detail_stok_opname, stok_opname, resep_addon, resep_menu, bahan_baku, pembatasan_laju, pembayaran, detail_pemesanan, pemesanan, pengguna, meja, menu, kategori CASCADE;
+DROP TABLE IF EXISTS
+    lokasi_cafe,
+    opsi_kustomisasi,
+    grup_kustomisasi,
+    mutasi_stok_bahan,
+    detail_stok_opname,
+    stok_opname,
+    resep_addon,
+    resep_menu,
+    bahan_baku,
+    pembatasan_laju,
+    pembayaran,
+    detail_pemesanan,
+    pemesanan,
+    pengguna,
+    meja,
+    menu,
+    kategori
+CASCADE;
 DROP FUNCTION IF EXISTS set_diperbarui_pada() CASCADE;
 
 -- ---------------------------------------------------------------------
@@ -41,6 +66,41 @@ CREATE TABLE menu (
     aktif       BOOLEAN      NOT NULL DEFAULT TRUE,
     FOREIGN KEY (kategori_id) REFERENCES kategori(id) ON UPDATE CASCADE ON DELETE RESTRICT
 );
+
+-- ---------------------------------------------------------------------
+-- Grup dan opsi kustomisasi menu
+-- ---------------------------------------------------------------------
+
+CREATE TABLE grup_kustomisasi (
+    kode VARCHAR(30) PRIMARY KEY,
+    label VARCHAR(100) NOT NULL,
+    layout VARCHAR(20) NOT NULL
+        CHECK (layout IN ('spread', 'level', 'multiple')),
+    urutan INTEGER NOT NULL DEFAULT 0
+        CHECK (urutan >= 0)
+);
+
+CREATE TABLE opsi_kustomisasi (
+    id VARCHAR(50) PRIMARY KEY,
+    grup_kode VARCHAR(30) NOT NULL,
+    nilai VARCHAR(100) NOT NULL,
+    label VARCHAR(100) NOT NULL,
+    harga_tambahan INTEGER NOT NULL DEFAULT 0
+        CHECK (harga_tambahan >= 0),
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0
+        CHECK (urutan >= 0),
+
+    UNIQUE (grup_kode, nilai),
+
+    FOREIGN KEY (grup_kode)
+        REFERENCES grup_kustomisasi(kode)
+        ON UPDATE RESTRICT
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_opsi_kustomisasi_grup
+    ON opsi_kustomisasi (grup_kode, urutan);
 
 -- ---------------------------------------------------------------------
 -- 3. meja
@@ -105,6 +165,7 @@ CREATE TABLE detail_pemesanan (
     subtotal     INT NOT NULL,
     catatan      VARCHAR(255),
     catatan_item VARCHAR(150),
+    kustomisasi_snapshot JSONB,
     CHECK (subtotal = harga * jumlah),
     FOREIGN KEY (menu_id)      REFERENCES menu(id)      ON UPDATE CASCADE ON DELETE RESTRICT,
     FOREIGN KEY (pemesanan_id) REFERENCES pemesanan(id) ON DELETE CASCADE
@@ -220,6 +281,17 @@ CREATE TABLE mutasi_stok_bahan (
     FOREIGN KEY (pengguna_id)    REFERENCES pengguna(id)    ON UPDATE CASCADE ON DELETE SET NULL
 );
 
+CREATE TABLE lokasi_cafe (
+    id              SERIAL PRIMARY KEY,
+    nama_lokasi     VARCHAR(120)   NOT NULL,
+    koordinat       GEOGRAPHY(Point, 4326) NOT NULL,
+    radius_meter    NUMERIC(8, 2)  NOT NULL DEFAULT 50.00 CHECK (radius_meter > 0),
+    aktif           BOOLEAN        NOT NULL DEFAULT TRUE,
+    diperbarui_oleh INT            NULL,
+    diperbarui_pada TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (diperbarui_oleh) REFERENCES pengguna(id) ON DELETE SET NULL
+);
+
 -- ---------------------------------------------------------------------
 -- Index untuk query yang sering dipakai
 -- ---------------------------------------------------------------------
@@ -235,6 +307,7 @@ CREATE INDEX idx_resep_menu_bahan       ON resep_menu (bahan_baku_id);
 CREATE INDEX idx_resep_addon_id         ON resep_addon (addon_id);
 CREATE INDEX idx_mutasi_bahan_waktu     ON mutasi_stok_bahan (bahan_baku_id, waktu DESC);
 CREATE INDEX idx_opname_tanggal_status  ON stok_opname (tanggal_opname DESC, status);
+CREATE INDEX idx_lokasi_cafe_koordinat_gist ON lokasi_cafe USING GIST (koordinat);
 
 -- ---------------------------------------------------------------------
 -- Trigger: isi otomatis pemesanan.diperbarui_pada setiap ada UPDATE
@@ -252,6 +325,10 @@ CREATE TRIGGER trg_pemesanan_diperbarui
 
 CREATE TRIGGER trg_bahan_baku_diperbarui
     BEFORE UPDATE ON bahan_baku
+    FOR EACH ROW EXECUTE FUNCTION set_diperbarui_pada();
+
+CREATE TRIGGER trg_lokasi_cafe_diperbarui
+    BEFORE UPDATE ON lokasi_cafe
     FOR EACH ROW EXECUTE FUNCTION set_diperbarui_pada();
 
 -- ---------------------------------------------------------------------
@@ -448,5 +525,86 @@ FROM (VALUES
     ('boba',        'Topping Boba',        45.00)
 ) AS v(addon_id, nama_bahan, takaran)
 JOIN bahan_baku b ON b.nama_bahan = v.nama_bahan;
+
+-- Lokasi Kafe (PostGIS): Gedung Teknik Sipil Polinema (ST_MakePoint(lng, lat))
+INSERT INTO lokasi_cafe (nama_lokasi, koordinat, radius_meter, aktif) VALUES
+('QuickBrew — Gedung Teknik Sipil Polinema', ST_SetSRID(ST_MakePoint(112.614585, -7.943972), 4326)::geography, 50.00, TRUE);
+
+-- ---------------------------------------------------------------------
+-- Seed grup kustomisasi
+-- ---------------------------------------------------------------------
+
+INSERT INTO grup_kustomisasi
+    (kode, label, layout, urutan)
+VALUES
+    ('size',   'Ukuran',          'spread',   1),
+    ('type',   'Tipe Minuman',    'spread',   2),
+    ('sugar',  'Level Gula',      'level',    3),
+    ('ice',    'Level Ice',       'level',    4),
+    ('addons', 'Add-on / Topping','multiple', 5);
+
+-- ---------------------------------------------------------------------
+-- Seed opsi kustomisasi
+-- ---------------------------------------------------------------------
+
+INSERT INTO opsi_kustomisasi
+    (id, grup_kode, nilai, label,
+     harga_tambahan, aktif, urutan)
+VALUES
+    -- Ukuran
+    ('size-s', 'size', 'S', 'S',
+        0, TRUE, 1),
+
+    ('size-m', 'size', 'M', 'M',
+        3000, TRUE, 2),
+
+    ('size-l', 'size', 'L', 'L',
+        5000, TRUE, 3),
+
+    -- Tipe minuman
+    ('type-hot', 'type', 'Hot', 'Hot',
+        0, TRUE, 1),
+
+    ('type-ice', 'type', 'Ice', 'Ice',
+        0, TRUE, 2),
+
+    -- Level gula
+    ('sugar-normal', 'sugar',
+        'Normal Sugar', 'Normal Sugar',
+        0, TRUE, 1),
+
+    ('sugar-less', 'sugar',
+        'Less Sugar', 'Less Sugar',
+        0, TRUE, 2),
+
+    ('sugar-extra', 'sugar',
+        'Extra Sugar', 'Extra Sugar',
+        0, TRUE, 3),
+
+    -- Level es
+    ('ice-normal', 'ice',
+        'Normal Ice', 'Normal Ice',
+        0, TRUE, 1),
+
+    ('ice-less', 'ice',
+        'Less Ice', 'Less Ice',
+        0, TRUE, 2),
+
+    ('ice-extra', 'ice',
+        'Extra Ice', 'Extra Ice',
+        0, TRUE, 3),
+
+    -- Add-on
+    ('extra-shot', 'addons',
+        'extra-shot', 'Extra Shot',
+        4000, TRUE, 1),
+
+    ('grass-jelly', 'addons',
+        'grass-jelly', 'Grass Jelly',
+        3000, TRUE, 2),
+
+    ('boba', 'addons',
+        'boba', 'Boba',
+        3000, TRUE, 3);
 
 COMMIT;

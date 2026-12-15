@@ -56,7 +56,6 @@ body, html {
     width: 38px;
     height: 38px;
     object-fit: contain;
-    mix-blend-mode: multiply;
 }
 
 .brand-name {

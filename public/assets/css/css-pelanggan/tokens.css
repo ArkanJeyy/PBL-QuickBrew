@@ -38,6 +38,7 @@
   --page-max-width: 480px;         /* [Asumsi] desain hanya mobile 390px; layar lebar dipusatkan */
   --logo-width: 32px;              /* [Figma] */
   --logo-height: 34px;             /* [Figma] */
+  --site-header-height: 76px;      /* [Figma] tinggi header pelanggan */
   --hero-height: 240px;            /* [Referensi baru] sebelumnya 281px (Figma) */
   --hero-image-opacity: 0.4;       /* [Figma] */
   --button-width: 234px;           /* [Figma] */

@@ -24,6 +24,7 @@ $pageStyles    = ['landing'];
 $pageClass     = 'page--landing';
 $withBottomBar = false;
 $brandTable    = $tableNumber;
+$brandCart     = true;
 
 require __DIR__ . '/../../layouts/header.php';
 ?>

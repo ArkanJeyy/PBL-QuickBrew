@@ -5,6 +5,20 @@
  * serta tombol aksi sekunder di seluruh halaman kasir.
  */
 
+if (!defined('KASIR_BATAS_RIWAYAT_HARI')) {
+    define('KASIR_BATAS_RIWAYAT_HARI', 14);
+}
+
+if (!function_exists('kasir_batas_tanggal_min')) {
+    /**
+     * Tanggal paling lama (YYYY-MM-DD) yang dapat diakses kasir (14 hari terakhir termasuk hari ini).
+     */
+    function kasir_batas_tanggal_min(): string
+    {
+        return date('Y-m-d', strtotime('-' . (KASIR_BATAS_RIWAYAT_HARI - 1) . ' days'));
+    }
+}
+
 if (!function_exists('kasir_hitung_tab')) {
     /**
      * Hitung jumlah pesanan per tab filter dari hasil PemesananModel::hitungRingkas().
@@ -36,9 +50,13 @@ if (!function_exists('kasir_url_antrean')) {
         string $status,
         string $q = '',
         int $hal = 1,
-        int $perVal = 10
+        int $perVal = 10,
+        string $tanggal = ''
     ): string {
         $query = [];
+        if ($rute === 'kasir-pesanan' && $tanggal !== '' && $tanggal !== date('Y-m-d')) {
+            $query['tanggal'] = $tanggal;
+        }
         if ($status !== '' && $status !== 'semua') {
             $query['status'] = $status;
         }

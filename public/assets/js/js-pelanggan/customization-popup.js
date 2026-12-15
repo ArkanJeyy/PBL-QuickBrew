@@ -105,14 +105,14 @@
     refresh();
 
     popup.hidden = false;
-    root.classList.add('is-locked', 'is-popup-open');
+    root.classList.add('is-locked');
     scroller.scrollTop = 0;
     popup.querySelector('.sheet__back').focus();
   };
 
   var close = function () {
     popup.hidden = true;
-    root.classList.remove('is-locked', 'is-popup-open');
+    root.classList.remove('is-locked');
     if (state.opener && document.contains(state.opener) && state.opener.offsetParent !== null) {
       state.opener.focus();
     } else if (state.onClose && state.item) {

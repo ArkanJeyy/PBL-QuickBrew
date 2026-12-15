@@ -16,11 +16,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login Staf - <?= e(APP_NAME) ?></title>
-    <link rel="icon" href="<?= e(asset('images/logo.png')) ?>">
+    <?php require __DIR__ . '/../layouts/favicon.php'; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/login.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/login.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/login.css')) ?>">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
         <!-- Header Branding & Judul Luar Card Sesuai Figma -->
         <div class="login-header">
             <div class="brand-header">
-                <img src="<?= e(asset('images/logo.png')) ?>" alt="QuickBrew Logo" class="brand-icon">
+                <img src="<?= e(asset('images/logo-transparan.png')) ?>" alt="QuickBrew Logo" class="brand-icon">
                 <span class="brand-name">QuickBrew</span>
             </div>
             <h1 class="greeting">Selamat datang!</h1>
