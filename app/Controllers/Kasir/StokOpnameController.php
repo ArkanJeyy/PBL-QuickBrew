@@ -20,7 +20,7 @@ final class StokOpnameController
             return;
         }
 
-        $method = $_SERVER['REQUEST_METHOD'];
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
         if (!in_array($method, ['GET', 'POST'], true)) {
             header('Allow: GET, POST');

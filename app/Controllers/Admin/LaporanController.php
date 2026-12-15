@@ -16,7 +16,7 @@ final class AdminLaporanController
         }
 
         // API laporan bersifat read-only.
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
             header('Allow: GET');
 
             $this->kirim(

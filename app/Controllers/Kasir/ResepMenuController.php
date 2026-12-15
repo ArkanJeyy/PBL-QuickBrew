@@ -18,7 +18,7 @@ final class ResepMenuController
             return;
         }
 
-        $method = $_SERVER['REQUEST_METHOD'];
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
         if (!in_array($method, ['GET', 'PUT'], true)) {
             header('Allow: GET, PUT');
