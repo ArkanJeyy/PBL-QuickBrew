@@ -4056,3 +4056,48 @@ Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
 Pengujian mencakup sinkronisasi data pengguna, perubahan role, manipulasi role session, dan penghapusan akun aktif.
 
 Revalidasi belum mencabut session pada perangkat lain ketika password pengguna berubah.
+
+---
+
+## 17. Ekspor Laporan Penjualan Owner
+
+Ekspor PDF dan Excel menggunakan endpoint JSON laporan Owner yang sudah tersedia.
+
+### Endpoint
+
+`GET /?page=owner-laporan&ajax=1`
+
+Akses: Admin/Owner.
+
+| Parameter | Tipe | Keterangan |
+|---|---|---|
+| dari | string | Tanggal awal (YYYY-MM-DD) |
+| sampai | string | Tanggal akhir (YYYY-MM-DD) |
+| export | string | Opsional, isi 1 untuk mengambil seluruh transaksi |
+
+### Perilaku
+
+- Laporan biasa menampilkan maksimal 100 transaksi.
+- Mode ekspor mengambil seluruh transaksi pada periode terpilih.
+- Periode ekspor maksimal 31 hari.
+- Ekspor selalu mengambil data terbaru dari server.
+- Struktur respons JSON tetap sama.
+
+### HTTP Status
+
+| Status | Keterangan |
+|---|---|
+| 200 | Berhasil mengambil laporan |
+| 400 | Periode ekspor melebihi batas |
+| 401 | Belum login |
+| 403 | Role tidak diizinkan |
+
+### Pengujian
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/ekspor_laporan_test.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Pengujian mencakup otorisasi, kelengkapan transaksi, konsistensi ringkasan, dan batas periode ekspor.
