@@ -70,36 +70,11 @@ $belumBayarCnt = (int) ($belumBayarCnt ?? 0);
                     <span class="bell-badge" id="ownerBellBadge"<?= $belumBayarCnt > 0 ? '' : ' style="display:none;"' ?>></span>
                 </button>
 
-                <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
-                    <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Owner">
-                        <div class="profile-avatar" id="topbarAvatarInitial"><?= e($inisial) ?></div>
-                        <div class="profile-info">
-                            <span class="profile-name" id="topbarOwnerName"><?= e($namaOwner) ?></span>
-                            <span class="profile-role">Owner</span>
-                        </div>
-                        <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                    </button>
-
-                    <div class="profile-dropdown-menu" id="profileDropdownMenu">
-                        <a href="<?= e(url('owner-pengaturan')) ?>" class="dropdown-item">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                                <circle cx="12" cy="7" r="4"></circle>
-                            </svg>
-                            <span>Profil Akun</span>
-                        </a>
-                        <form action="<?= e(url('logout')) ?>" method="POST" style="margin: 0; width: 100%;">
-                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                            <button type="submit" class="dropdown-item logout-item">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="19" y1="12" x2="5" y2="12"></line>
-                                    <polyline points="12 19 5 12 12 5"></polyline>
-                                </svg>
-                                <span>Keluar</span>
-                            </button>
-                        </form>
+                <div class="profile-card profile-card--static" title="Akun Owner Aktif">
+                    <div class="profile-avatar" id="topbarAvatarInitial"><?= e($inisial) ?></div>
+                    <div class="profile-info">
+                        <span class="profile-name" id="topbarOwnerName"><?= e($namaOwner) ?></span>
+                        <span class="profile-role">Owner</span>
                     </div>
                 </div>
             </div>
@@ -384,7 +359,7 @@ $belumBayarCnt = (int) ($belumBayarCnt ?? 0);
     </div>
 
     <script>
-        window.__INITIAL_OWNER_ACCOUNTS__ = <?= json_encode($daftarAkun, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+        window.__INITIAL_OWNER_ACCOUNTS__ = <?= json_encode($daftarAkun, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     </script>
     <script src="<?= e(asset('js/js-owner/pengaturan.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-owner/pengaturan.js')) ?>"></script>
 </body>
