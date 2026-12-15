@@ -38,17 +38,32 @@
             .replace(/'/g, '&#39;');
     }
 
+    async function parseJsonSafe(res) {
+        try {
+            return await res.json();
+        } catch (_) {
+            return null;
+        }
+    }
+
     /* ===================== SIDEBAR MOBILE & TOPBAR ===================== */
     const sidebarToggle = document.getElementById('btnOwnerSidebarToggle');
     const sidebar       = document.querySelector('.owner-sidebar');
+    function closeSidebar() {
+        if (!sidebar) return;
+        sidebar.classList.remove('open');
+        if (sidebarToggle) sidebarToggle.setAttribute('aria-expanded', 'false');
+    }
     if (sidebarToggle && sidebar) {
+        sidebarToggle.setAttribute('aria-expanded', 'false');
         sidebarToggle.addEventListener('click', (e) => {
             e.stopPropagation();
-            sidebar.classList.toggle('open');
+            const opened = sidebar.classList.toggle('open');
+            sidebarToggle.setAttribute('aria-expanded', opened ? 'true' : 'false');
         });
         document.addEventListener('click', (e) => {
             if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== sidebarToggle) {
-                sidebar.classList.remove('open');
+                closeSidebar();
             }
         });
     }
@@ -77,6 +92,15 @@
         });
         if (panelProfil) panelProfil.classList.toggle('active', !isKelola);
         if (panelKelola) panelKelola.classList.toggle('active', isKelola);
+        try {
+            const url = new URL(window.location.href);
+            if (isKelola) {
+                url.searchParams.set('tab', 'kelola-akun');
+            } else {
+                url.searchParams.delete('tab');
+            }
+            window.history.replaceState(null, '', url.pathname + url.search);
+        } catch (_) {}
     }
 
     subnavButtons.forEach((btn) => {
@@ -162,9 +186,9 @@
                         password_confirm: confirm,
                     }),
                 });
-                const json = await res.json();
-                if (!res.ok || !json.success) {
-                    showToast('error', json.message || 'Gagal memperbarui profil.');
+                const json = await parseJsonSafe(res);
+                if (!res.ok || !json || !json.success) {
+                    showToast('error', (json && json.message) || 'Gagal memperbarui profil.');
                     return;
                 }
 
@@ -249,8 +273,8 @@
                 credentials: 'same-origin',
                 headers: { 'Accept': 'application/json' },
             });
-            const json = await res.json();
-            if (res.ok && json.success && Array.isArray(json.data)) {
+            const json = await parseJsonSafe(res);
+            if (res.ok && json && json.success && Array.isArray(json.data)) {
                 accountsState = json.data;
                 renderAccountsTable();
             }
@@ -289,10 +313,15 @@
     function openAkunModal(akun) {
         if (!modalAkun) return;
         const isEdit = Boolean(akun);
+        const isSelf = isEdit && Number(akun.id) === currentUserId;
         if (inputAkunId) inputAkunId.value = isEdit ? String(akun.id) : '';
         if (inputAkunNama) inputAkunNama.value = isEdit ? String(akun.nama || '') : '';
         if (inputAkunUser) inputAkunUser.value = isEdit ? String(akun.username || '') : '';
-        if (inputAkunRole) inputAkunRole.value = isEdit ? String(akun.role || 'kasir') : 'kasir';
+        if (inputAkunRole) {
+            inputAkunRole.value = isEdit ? String(akun.role || 'kasir') : 'kasir';
+            inputAkunRole.disabled = isSelf;
+            inputAkunRole.title = isSelf ? 'Peran akun yang sedang login tidak dapat diubah.' : '';
+        }
         if (inputAkunPass) {
             inputAkunPass.value = '';
             inputAkunPass.placeholder = isEdit ? 'Kosongkan jika tidak ingin mengubah password' : 'Minimal 8 karakter';
@@ -321,6 +350,11 @@
     if (btnCloseModalAkun) btnCloseModalAkun.addEventListener('click', closeAkunModal);
     const btnBatalModalAkun = document.getElementById('btnBatalModalAkun');
     if (btnBatalModalAkun) btnBatalModalAkun.addEventListener('click', closeAkunModal);
+    if (modalAkun) {
+        modalAkun.addEventListener('click', (e) => {
+            if (e.target === modalAkun) closeAkunModal();
+        });
+    }
 
     if (formModalAkun) {
         formModalAkun.addEventListener('submit', async (e) => {
@@ -365,9 +399,9 @@
                     },
                     body: JSON.stringify(payload),
                 });
-                const json = await res.json();
-                if (!res.ok || !json.success) {
-                    showToast('error', json.message || 'Gagal menyimpan akun.');
+                const json = await parseJsonSafe(res);
+                if (!res.ok || !json || !json.success) {
+                    showToast('error', (json && json.message) || 'Gagal menyimpan akun.');
                     return;
                 }
 
@@ -420,6 +454,26 @@
     if (btnCloseHapus) btnCloseHapus.addEventListener('click', closeHapusModal);
     const btnBatalHapus = document.getElementById('btnBatalHapusAkun');
     if (btnBatalHapus) btnBatalHapus.addEventListener('click', closeHapusModal);
+    if (modalHapus) {
+        modalHapus.addEventListener('click', (e) => {
+            if (e.target === modalHapus) closeHapusModal();
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (modalAkun && !modalAkun.hidden) {
+            closeAkunModal();
+            return;
+        }
+        if (modalHapus && !modalHapus.hidden) {
+            closeHapusModal();
+            return;
+        }
+        if (sidebar && sidebar.classList.contains('open')) {
+            closeSidebar();
+        }
+    });
 
     const btnKonfirmasiHapus = document.getElementById('btnKonfirmasiHapusAkun');
     if (btnKonfirmasiHapus) {
@@ -436,9 +490,9 @@
                         'X-CSRF-Token': csrfToken,
                     },
                 });
-                const json = await res.json();
-                if (!res.ok || !json.success) {
-                    showToast('error', json.message || 'Gagal menghapus akun.');
+                const json = await parseJsonSafe(res);
+                if (!res.ok || !json || !json.success) {
+                    showToast('error', (json && json.message) || 'Gagal menghapus akun.');
                     return;
                 }
                 closeHapusModal();
