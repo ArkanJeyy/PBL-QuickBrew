@@ -17,7 +17,7 @@ final class BahanBakuController
             return;
         }
 
-        $method = $_SERVER['REQUEST_METHOD'];
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
         if (!in_array($method, ['GET', 'POST', 'PATCH'], true)) {
             header('Allow: GET, POST, PATCH');

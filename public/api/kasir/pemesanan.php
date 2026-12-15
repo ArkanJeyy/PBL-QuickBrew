@@ -5,24 +5,27 @@ require_once APP_ROOT . '/app/Models/MenuModel.php';
 require_once APP_ROOT . '/app/Models/PemesananModel.php';
 require_once APP_ROOT . '/app/Controllers/Kasir/KasirPemesananController.php';
 
+header('Cache-Control: no-store');
+kirim_header_keamanan();
+
 $controller = new KasirPemesananController();
 
 $action = $_GET['action'] ?? null;
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 // Routing
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === null) {
-    // Daftar semua pesanan
+if ($method === 'GET' && $action === null) {
     $controller->index();
-} elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'list') {
+} elseif ($method === 'GET' && $action === 'list') {
     $controller->list();
-} elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'show') {
+} elseif ($method === 'GET' && $action === 'show') {
     $controller->show();
-} elseif (in_array($_SERVER['REQUEST_METHOD'], ['PUT', 'PATCH']) && $action === 'update') {
+} elseif (in_array($method, ['PUT', 'PATCH'], true) && $action === 'update') {
     $controller->updateStatus();
 } else {
-    // Semua lainnya → 405
     header('Content-Type: application/json; charset=utf-8');
     http_response_code(405);
+
     echo json_encode([
         'success' => false,
         'message' => 'Method tidak diizinkan.',

@@ -3898,3 +3898,50 @@ Pengujian otomatis:
 Pengujian mencakup verifikasi lokasi, batas radius, guard menu, validasi input, autentikasi, otorisasi, CSRF, rate limit, pengaturan lokasi admin, serta checkout saat geofencing aktif dan nonaktif.
 
 Seluruh pengujian menggunakan database `quickbrew_test`.
+---
+
+## 14. Keamanan dan Konsistensi API
+
+### 14.1 Security Headers
+
+Seluruh 14 endpoint API menerapkan header keamanan melalui helper `kirim_header_keamanan()`.
+
+| Header | Nilai | Fungsi |
+|--------|-------|--------|
+| `X-Frame-Options` | `SAMEORIGIN` | Mengurangi risiko clickjacking. |
+| `X-Content-Type-Options` | `nosniff` | Mencegah browser menebak tipe konten. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Membatasi informasi referrer. |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Membatasi akses fitur perangkat pada respons API. |
+| `Cache-Control` | `no-store` | Mencegah penyimpanan cache respons API. |
+
+### 14.2 HTTP Method
+
+Pembacaan `$_SERVER['REQUEST_METHOD']` menggunakan fallback `GET` untuk mencegah undefined array key ketika dijalankan di luar konteks HTTP.
+
+### 14.3 Sinkronisasi Session Pengguna
+
+Ketika admin berhasil memperbarui nama atau username akunnya sendiri melalui API pengguna, data `$_SESSION['staf']` ikut diperbarui tanpa memerlukan login ulang.
+
+Perubahan akun pengguna lain atau operasi update yang gagal tidak mengubah session admin.
+
+### 14.4 Pengujian
+
+File pengujian: `tests/api_hardening_test.php`.
+
+| Skenario | Jumlah |
+|----------|--------|
+| Security headers seluruh endpoint | 14 |
+| Cache control seluruh endpoint | 14 |
+| Sinkronisasi session pengguna | 4 |
+| **Total** | **32** |
+
+Menjalankan pengujian melalui PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/api_hardening_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Pengujian menggunakan database `quickbrew_test` dan akun sementara yang dihapus setelah pengujian selesai.
