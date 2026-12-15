@@ -3963,3 +3963,56 @@ Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
 ```
 
 Pengujian menggunakan database `quickbrew_test` dan akun sementara yang dihapus setelah pengujian selesai.
+
+---
+
+## 15. Healthcheck API
+
+Endpoint untuk memeriksa kesiapan aplikasi dan konektivitas database PostgreSQL.
+
+`GET /api/health.php`
+
+Tidak memerlukan autentikasi maupun token CSRF.
+
+### 15.1 Respons Berhasil
+
+HTTP 200 OK
+
+```json
+{
+  "success": true,
+  "message": "Service tersedia.",
+  "data": {
+    "status": "healthy",
+    "database": "connected"
+  }
+}
+```
+
+### 15.2 Respons Error
+
+| Status | Keterangan |
+|--------|------------|
+| 405 | HTTP method tidak didukung |
+| 503 | Database tidak tersedia |
+
+Detail kesalahan database tidak ditampilkan kepada client.
+
+### 15.3 Deployment
+
+Healthcheck Path pada Railway:
+
+`/api/health.php`
+
+### 15.4 Pengujian
+
+File pengujian: `tests/healthcheck_api_test.php`.
+
+| Skenario | Jumlah |
+|----------|-------:|
+| Database tersedia | 7 |
+| Validasi HTTP method | 8 |
+| Database tidak tersedia | 6 |
+| **Total** | **21** |
+
+Pengujian tidak mengubah data maupun menghentikan PostgreSQL.
