@@ -175,10 +175,28 @@ class OwnerPengaturanController
         }
 
         try {
-            PenggunaModel::ubah($id, $nama, $username, 'admin', $passwordHash);
+            $berhasil = PenggunaModel::ubah(
+                $id,
+                $nama,
+                $username,
+                'admin',
+                $passwordHash
+            );
+
+            if (!$berhasil) {
+                $this->kirimJson(404, [
+                    'success' => false,
+                    'message' => 'Pengguna tidak ditemukan atau gagal diperbarui.',
+                ]);
+                return;
+            }
 
             $_SESSION['staf']['nama']     = $nama;
             $_SESSION['staf']['username'] = $username;
+
+            if ($passwordHash !== null) {
+                session_regenerate_id(true);
+            }
 
             $this->kirimJson(200, [
                 'success' => true,

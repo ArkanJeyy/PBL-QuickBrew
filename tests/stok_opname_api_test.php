@@ -241,23 +241,43 @@ try {
     );
 
     $_SESSION['staf'] = $staf;
-    $_SESSION['staf']['role'] = 'pelanggan';
+    $_SESSION['staf']['id'] = -1;
 
     ob_start();
     $auth = wajib_role_api(['kasir', 'admin'], false);
     ob_end_clean();
 
     check(
-        $auth === null && http_response_code() === 403,
-        'Role selain kasir dan admin ditolak'
+        $auth === null
+        && http_response_code() === 401
+        && !isset($_SESSION['staf']),
+        'Session dengan akun tidak ditemukan ditolak'
     );
 
     foreach (['kasir', 'admin'] as $role) {
-        $_SESSION['staf'] = $staf;
-        $_SESSION['staf']['role'] = $role;
+        $stmt = $pdo->prepare(
+            'SELECT id, nama, username, role
+            FROM pengguna
+            WHERE role = ?
+            ORDER BY id
+            LIMIT 1'
+        );
+
+        $stmt->execute([$role]);
+        $akunUji = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$akunUji) {
+            throw new RuntimeException(
+                "Akun testing {$role} tidak ditemukan."
+            );
+        }
+
+        $_SESSION['staf'] = $akunUji;
+
+        $auth = wajib_role_api(['kasir', 'admin'], false);
 
         check(
-            wajib_role_api(['kasir', 'admin'], false) !== null,
+            $auth !== null && $auth['role'] === $role,
             "Role {$role} diizinkan"
         );
     }
