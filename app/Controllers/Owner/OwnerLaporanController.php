@@ -206,7 +206,7 @@ final class OwnerLaporanController
         $pesananMasuk     = array_slice($transaksi, 0, 15);
 
         $menuById = [];
-        foreach (MenuModel::all() as $m) {
+        foreach (MenuModel::allForAdmin() as $m) {
             $menuById[(int) $m['id']] = $m;
         }
 
