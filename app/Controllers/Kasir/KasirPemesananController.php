@@ -268,7 +268,12 @@ final class KasirPemesananController
     // -----------------------------------------------------------------
     public function updateStatus(): void
     {
-        $staf = wajib_role_api(['kasir', 'admin']);   // data staf dari $_SESSION['staf']
+        $staf = wajib_role_api(['kasir', 'admin']);
+
+        if (!csrf_check($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            $this->kirim(403, false, 'Token CSRF tidak valid.');
+            return;
+        }
 
         $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
         if (!str_contains($contentType, 'application/json')) {

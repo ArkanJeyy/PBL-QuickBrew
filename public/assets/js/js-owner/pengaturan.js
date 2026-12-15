@@ -372,6 +372,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
+                        'X-CSRF-Token': csrfToken,
                     },
                     body: JSON.stringify(payload),
                 });
@@ -426,7 +427,10 @@
             try {
                 const res = await fetch(penggunaApi + '?action=delete&id=' + encodeURIComponent(deleteTargetId), {
                     method: 'DELETE',
-                    headers: { 'Accept': 'application/json' },
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                    },
                 });
                 const json = await res.json();
                 if (!res.ok || !json.success) {
