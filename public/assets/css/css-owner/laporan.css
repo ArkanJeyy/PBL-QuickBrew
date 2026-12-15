@@ -56,7 +56,62 @@
 }
 
 .laporan-trx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 14px;
+}
+
+.laporan-trx-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.laporan-trx-search,
+.laporan-trx-status-select {
+  height: 36px;
+  border: 1px solid #DFD4C8;
+  border-radius: 9px;
+  background-color: #FFFFFF;
+  color: var(--color-text-main);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 0 12px;
+  outline: none;
+}
+
+.laporan-trx-search {
+  width: 210px;
+}
+
+.laporan-trx-search:focus,
+.laporan-trx-status-select:focus {
+  border-color: #5A3E2B;
+  box-shadow: 0 0 0 3px rgba(90, 62, 43, 0.1);
+}
+
+.trx-id-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  color: #4A3525;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(74, 53, 37, 0.35);
+  text-underline-offset: 2px;
+}
+
+.trx-id-btn:hover {
+  background-color: #F4ECE1;
+  text-decoration-color: #4A3525;
 }
 
 .laporan-trx-subtitle {
@@ -302,7 +357,8 @@
 @media print {
   .owner-sidebar,
   .owner-main,
-  .modal-overlay {
+  .modal-overlay,
+  .modal-overlay.active {
     display: none !important;
   }
 

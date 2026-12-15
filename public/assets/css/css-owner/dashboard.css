@@ -525,10 +525,12 @@
 
 @media (max-width: 992px) {
   .owner-sidebar {
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform 0.22s ease;
+    transition: transform 0.22s ease, visibility 0.22s;
   }
   .owner-sidebar.open {
+    visibility: visible;
     transform: translateX(0);
     box-shadow: 8px 0 28px rgba(45, 35, 28, 0.16);
   }
