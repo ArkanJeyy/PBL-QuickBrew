@@ -64,7 +64,8 @@ function requestApi(
     string $method,
     string $path,
     ?array $body = null,
-    string $cookie = ''
+    string $cookie = '',
+    string $csrfToken = ''
 ): array {
     global $baseUrl;
 
@@ -76,6 +77,10 @@ function requestApi(
 
     if ($cookie !== '') {
         $headers[] = 'Cookie: ' . $cookie;
+    }
+
+    if ($csrfToken !== '') {
+        $headers[] = 'X-CSRF-Token: ' . $csrfToken;
     }
 
     $context = stream_context_create([
@@ -331,6 +336,25 @@ try {
 
     $cookie = $login['cookie'];
 
+    $csrfResponse = requestApi(
+        'GET',
+        '/admin/menu.php?action=csrf',
+        null,
+        $cookie
+    );
+
+    $csrfToken = $csrfResponse['body']['data']['csrf_token'] ?? '';
+
+    if (
+        $csrfResponse['status'] !== 200
+        || !is_string($csrfToken)
+        || $csrfToken === ''
+    ) {
+        throw new RuntimeException(
+            'Gagal mengambil token CSRF pengujian.'
+        );
+    }
+
     $updatePath =
         '/admin/pengguna.php?action=update&id=';
 
@@ -344,7 +368,8 @@ try {
         'PUT',
         $updatePath . $adminId,
         ['nama' => $namaBaru],
-        $cookie
+        $cookie,
+        $csrfToken
     );
 
     $session = requestApi(
@@ -372,7 +397,8 @@ try {
         'PUT',
         $updatePath . $adminId,
         ['username' => $usernameBaru],
-        $cookie
+        $cookie,
+        $csrfToken
     );
 
     $session = requestApi(
@@ -398,7 +424,8 @@ try {
         'PUT',
         $updatePath . $kasirId,
         ['nama' => 'Kasir Pengujian Baru'],
-        $cookie
+        $cookie,
+        $csrfToken
     );
 
     $session = requestApi(
@@ -429,14 +456,15 @@ try {
             'nama' => 'Nama Tidak Boleh Berubah',
             'username' => $kasirUsername,
         ],
-        $cookie
+        $cookie,
+        $csrfToken
     );
 
     $session = requestApi(
         'GET',
         '/auth.php?action=me',
         null,
-        $cookie
+        $cookie,
     );
 
     check(
@@ -449,6 +477,158 @@ try {
         'Update gagal tidak mengubah session admin'
     );
 
+    // =====================================================
+    // 8. Pengujian proteksi CSRF
+    // =====================================================
+
+    echo "\n--- Proteksi CSRF API ---\n";
+
+    $csrfCases = [
+        [
+            'POST',
+            '/admin/pengguna.php',
+            [
+                'nama' => 'Pengguna CSRF',
+                'username' => $prefix . '_csrf',
+                'password' => $password,
+                'role' => 'kasir',
+            ],
+            'Tambah pengguna',
+        ],
+        [
+            'PUT',
+            $updatePath . $kasirId,
+            ['nama' => 'Nama Tidak Boleh Berubah'],
+            'Edit pengguna',
+        ],
+        [
+            'DELETE',
+            '/admin/pengguna.php?action=delete&id=' . $kasirId,
+            null,
+            'Hapus pengguna',
+        ],
+        [
+            'PATCH',
+            '/kasir/pemesanan.php?action=update&id=0',
+            ['status' => 'siap'],
+            'Update status pesanan PATCH',
+        ],
+        [
+            'PUT',
+            '/kasir/pemesanan.php?action=update&id=0',
+            ['status' => 'siap'],
+            'Update status pesanan PUT',
+        ],
+    ];
+
+    foreach ($csrfCases as [$method, $path, $body, $label]) {
+        $tanpaToken = requestApi(
+            $method,
+            $path,
+            $body,
+            $cookie
+        );
+
+        check(
+            $tanpaToken['status'] === 403
+            && ($tanpaToken['body']['message'] ?? '')
+                === 'Token CSRF tidak valid.',
+            "{$label}: tanpa token ditolak"
+        );
+
+        $tokenSalah = requestApi(
+            $method,
+            $path,
+            $body,
+            $cookie,
+            'token-csrf-salah'
+        );
+
+        check(
+            $tokenSalah['status'] === 403
+            && ($tokenSalah['body']['message'] ?? '')
+                === 'Token CSRF tidak valid.',
+            "{$label}: token salah ditolak"
+        );
+    }
+
+    // Pastikan token valid dapat melewati proteksi CSRF.
+    foreach (['PATCH', 'PUT'] as $method) {
+        $response = requestApi(
+            $method,
+            '/kasir/pemesanan.php?action=update&id=0',
+            ['status' => 'siap'],
+            $cookie,
+            $csrfToken
+        );
+
+        check(
+            $response['status'] === 400
+            && ($response['body']['message'] ?? '')
+                === 'Parameter id tidak valid.',
+            "{$method} pesanan: token valid melewati CSRF"
+        );
+    }
+
+    // Pastikan request yang ditolak tidak mengubah akun.
+    $kasir = requestApi(
+        'GET',
+        '/admin/pengguna.php?action=show&id=' . $kasirId,
+        null,
+        $cookie
+    );
+
+    check(
+        $kasir['status'] === 200
+        && ($kasir['body']['data']['nama'] ?? '')
+            === 'Kasir Pengujian Baru',
+        'Request CSRF ditolak tanpa mengubah akun kasir'
+    );
+
+    // Tambah pengguna dengan token valid.
+    $buatPengguna = requestApi(
+        'POST',
+        '/admin/pengguna.php',
+        [
+            'nama' => 'Pengguna CSRF Valid',
+            'username' => $prefix . '_valid',
+            'password' => $password,
+            'role' => 'kasir',
+        ],
+        $cookie,
+        $csrfToken
+    );
+
+    $idBaru = (int) $pdo->query(
+        'SELECT id FROM pengguna WHERE username = '
+        . $pdo->quote($prefix . '_valid')
+    )->fetchColumn();
+
+    if ($idBaru > 0) {
+        $userIds[] = $idBaru;
+    }
+
+    check(
+        $buatPengguna['status'] === 201
+        && $idBaru > 0,
+        'Tambah pengguna dengan token valid berhasil'
+    );
+
+    // Hapus pengguna dengan token valid.
+    $hapusPengguna = requestApi(
+        'DELETE',
+        '/admin/pengguna.php?action=delete&id=' . $idBaru,
+        null,
+        $cookie,
+        $csrfToken
+    );
+
+    check(
+        $idBaru > 0
+        && $hapusPengguna['status'] === 200
+        && !PenggunaModel::cariId($idBaru),
+        'Hapus pengguna dengan token valid berhasil'
+    );
 } catch (Throwable $e) {
     $failed++;
 
