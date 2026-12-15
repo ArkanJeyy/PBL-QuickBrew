@@ -232,17 +232,27 @@ final class PenggunaController
         }
 
         try {
-            PenggunaModel::ubah(
+            $berhasil = PenggunaModel::ubah(
                 $id,
                 $nama,
                 $username,
                 $role,
                 $passwordHash
             );
+
+            if (!$berhasil) {
+                $this->json(404, 'Pengguna tidak ditemukan atau gagal diperbarui.');
+                return;
+            }
+
             // Sinkronkan session jika admin memperbarui akunnya sendiri.
             if ((int) ($adminAktif['id'] ?? 0) === $id) {
                 $_SESSION['staf']['nama'] = $nama;
                 $_SESSION['staf']['username'] = $username;
+
+                if ($passwordHash !== null) {
+                    session_regenerate_id(true);
+                }
             }
 
             $this->json(200, 'Pengguna berhasil diperbarui.', ['id' => $id]);

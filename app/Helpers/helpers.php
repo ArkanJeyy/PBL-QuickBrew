@@ -253,7 +253,7 @@ function tujuan_balik_aman(?string $target): ?string
  */
 function wajib_staf(array $role = ['kasir', 'admin'], ?callable $redirector = null): array
 {
-    $staf = $_SESSION['staf'] ?? null;
+    $staf = revalidasi_session_staf();
     if (!is_array($staf) || empty($staf['id']) || empty($staf['role'])) {
         $reqUri   = isset($_SERVER['REQUEST_URI']) ? tujuan_balik_aman((string) $_SERVER['REQUEST_URI']) : null;
         $loginUrl = $reqUri !== null ? url('login', ['redirect' => $reqUri]) : url('login');
@@ -300,7 +300,7 @@ function wajib_role_api(array $role = ['admin'], bool $exitOnFail = true): ?arra
         header('Content-Type: application/json; charset=utf-8');
     }
 
-    $staf = $_SESSION['staf'] ?? null;
+    $staf = revalidasi_session_staf();
     if (!is_array($staf) || empty($staf['id']) || empty($staf['role'])) {
         http_response_code(401);
         echo json_encode([
@@ -344,4 +344,61 @@ function wajib_role_api(array $role = ['admin'], bool $exitOnFail = true): ?arra
 function wajib_admin_api(bool $exitOnFail = true): ?array
 {
     return wajib_role_api(['admin'], $exitOnFail);
+}
+
+/**
+ * Memastikan data session staf masih sesuai dengan database.
+ */
+function revalidasi_session_staf(): ?array
+{
+    $staf = $_SESSION['staf'] ?? null;
+
+    if (
+        !is_array($staf)
+        || empty($staf['id'])
+        || empty($staf['role'])
+    ) {
+        return null;
+    }
+
+    try {
+        $stmt = db()->prepare(
+            'SELECT id, nama, username, role
+             FROM pengguna
+             WHERE id = ?
+             LIMIT 1'
+        );
+
+        $stmt->execute([(int) $staf['id']]);
+
+        $pengguna = $stmt->fetch();
+
+        if (
+            !$pengguna
+            || !in_array(
+                $pengguna['role'],
+                ['admin', 'kasir'],
+                true
+            )
+        ) {
+            unset($_SESSION['staf']);
+            return null;
+        }
+
+        $_SESSION['staf'] = array_merge($staf, [
+            'id' => (int) $pengguna['id'],
+            'nama' => (string) $pengguna['nama'],
+            'username' => (string) $pengguna['username'],
+            'role' => (string) $pengguna['role'],
+        ]);
+
+        return $_SESSION['staf'];
+
+    } catch (Throwable $e) {
+        error_log(
+            '[Revalidasi Session Staf] ' . $e->getMessage()
+        );
+
+        return null;
+    }
 }
