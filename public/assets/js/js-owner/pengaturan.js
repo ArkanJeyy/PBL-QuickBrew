@@ -53,22 +53,6 @@
         });
     }
 
-    const dropdownWrapper = document.getElementById('profileDropdownWrapper');
-    const dropdownBtn     = document.getElementById('profileDropdownBtn');
-    if (dropdownWrapper && dropdownBtn) {
-        dropdownBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const isOpen = dropdownWrapper.classList.toggle('open');
-            dropdownBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
-        document.addEventListener('click', (e) => {
-            if (!dropdownWrapper.contains(e.target)) {
-                dropdownWrapper.classList.remove('open');
-                dropdownBtn.setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
     const btnBell = document.getElementById('btnOwnerBell');
     if (btnBell) {
         btnBell.addEventListener('click', () => {
@@ -261,7 +245,10 @@
 
     async function muatDaftarAkun() {
         try {
-            const res = await fetch(penggunaApi, { headers: { 'Accept': 'application/json' } });
+            const res = await fetch(penggunaApi, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+            });
             const json = await res.json();
             if (res.ok && json.success && Array.isArray(json.data)) {
                 accountsState = json.data;
@@ -369,9 +356,12 @@
 
                 const res = await fetch(url, {
                     method: isEdit ? 'PUT' : 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': csrfToken,
                     },
                     body: JSON.stringify(payload),
                 });
@@ -379,6 +369,19 @@
                 if (!res.ok || !json.success) {
                     showToast('error', json.message || 'Gagal menyimpan akun.');
                     return;
+                }
+
+                if (isEdit && id === currentUserId) {
+                    const topbarName   = document.getElementById('topbarOwnerName');
+                    const topbarAvatar = document.getElementById('topbarAvatarInitial');
+                    const profilNamaIn = document.getElementById('profilNama');
+                    const profilUserIn = document.getElementById('profilUsername');
+                    const initial      = nama.charAt(0).toUpperCase() || 'O';
+                    if (topbarName) topbarName.textContent = nama;
+                    if (topbarAvatar) topbarAvatar.textContent = initial;
+                    if (avatarInitial) avatarInitial.textContent = initial;
+                    if (profilNamaIn) profilNamaIn.value = nama;
+                    if (profilUserIn) profilUserIn.value = username;
                 }
 
                 closeAkunModal();
@@ -426,7 +429,12 @@
             try {
                 const res = await fetch(penggunaApi + '?action=delete&id=' + encodeURIComponent(deleteTargetId), {
                     method: 'DELETE',
-                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': csrfToken,
+                    },
                 });
                 const json = await res.json();
                 if (!res.ok || !json.success) {

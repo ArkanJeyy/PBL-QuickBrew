@@ -7,6 +7,15 @@
   margin-bottom: 22px;
 }
 
+.profile-card--static {
+  cursor: default;
+}
+
+.profile-card--static:hover {
+  background-color: transparent;
+  box-shadow: none;
+}
+
 /* ---------- Toast ---------- */
 #apiToastContainer {
   display: flex;
