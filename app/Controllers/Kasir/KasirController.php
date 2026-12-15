@@ -1,4 +1,5 @@
 <?php
+require_once APP_ROOT . '/app/Services/KedaluwarsaService.php';
 /**
  * Controller untuk Halaman & Operasional Kasir
  */
@@ -330,6 +331,8 @@ class KasirController
         $flash = $_SESSION['kasir_flash'] ?? null;
         unset($_SESSION['kasir_flash']);
 
+        KedaluwarsaService::jalankanBerkala();
+
         $dataHarian = $this->ambilDataAntreanHarian($statusFilter, $cari, $halaman, $perHalaman, $hariIni);
         $ringkas    = $dataHarian['ringkas'];
         $analitik   = PemesananModel::analitikDashboard();
@@ -404,6 +407,8 @@ class KasirController
 
         $flash = $_SESSION['kasir_flash'] ?? null;
         unset($_SESSION['kasir_flash']);
+
+        KedaluwarsaService::jalankanBerkala();
 
         $dataHarian = $this->ambilDataAntreanHarian($statusFilter, $cari, $halaman, $perHalaman, $tanggalDipilih);
         $ringkas    = $dataHarian['ringkas'];
