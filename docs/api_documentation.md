@@ -3898,3 +3898,121 @@ Pengujian otomatis:
 Pengujian mencakup verifikasi lokasi, batas radius, guard menu, validasi input, autentikasi, otorisasi, CSRF, rate limit, pengaturan lokasi admin, serta checkout saat geofencing aktif dan nonaktif.
 
 Seluruh pengujian menggunakan database `quickbrew_test`.
+---
+
+## 14. Keamanan dan Konsistensi API
+
+### 14.1 Security Headers
+
+Seluruh 14 endpoint API menerapkan header keamanan melalui helper `kirim_header_keamanan()`.
+
+| Header | Nilai | Fungsi |
+|--------|-------|--------|
+| `X-Frame-Options` | `SAMEORIGIN` | Mengurangi risiko clickjacking. |
+| `X-Content-Type-Options` | `nosniff` | Mencegah browser menebak tipe konten. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Membatasi informasi referrer. |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Membatasi akses fitur perangkat pada respons API. |
+| `Cache-Control` | `no-store` | Mencegah penyimpanan cache respons API. |
+
+### 14.2 HTTP Method
+
+Pembacaan `$_SERVER['REQUEST_METHOD']` menggunakan fallback `GET` untuk mencegah undefined array key ketika dijalankan di luar konteks HTTP.
+
+### 14.3 Sinkronisasi Session Pengguna
+
+Ketika admin berhasil memperbarui nama atau username akunnya sendiri melalui API pengguna, data `$_SESSION['staf']` ikut diperbarui tanpa memerlukan login ulang.
+
+Perubahan akun pengguna lain atau operasi update yang gagal tidak mengubah session admin.
+
+### 14.4 Proteksi CSRF
+
+Operasi perubahan data berikut wajib menyertakan header `X-CSRF-Token`.
+
+| Endpoint | Method | Role |
+|----------|--------|------|
+| `/admin/pengguna.php` | POST | Admin |
+| `/admin/pengguna.php?action=update&id=` | PUT | Admin |
+| `/admin/pengguna.php?action=delete&id=` | DELETE | Admin |
+| `/kasir/pemesanan.php?action=update&id=` | PUT/PATCH | Admin, Kasir |
+
+Token divalidasi menggunakan helper `csrf_check()` berdasarkan session aktif.
+
+Request tanpa token atau dengan token tidak valid ditolak dengan HTTP 403 dan pesan `Token CSRF tidak valid.`
+
+Frontend owner dan kasir menggunakan token CSRF yang tersedia pada halaman masing-masing.
+
+### 14.5 Pengujian
+
+File pengujian: `tests/api_hardening_test.php`.
+
+| Skenario | Jumlah |
+|----------|-------:|
+| Security headers | 14 |
+| Cache control | 14 |
+| Sinkronisasi session pengguna | 4 |
+| Proteksi CSRF | 15 |
+| **Total** | **47** |
+
+Menjalankan pengujian melalui PowerShell:
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/api_hardening_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Pengujian menggunakan database `quickbrew_test` dan akun sementara yang dihapus setelah pengujian selesai.
+
+---
+
+## 15. Healthcheck API
+
+Endpoint untuk memeriksa kesiapan aplikasi dan konektivitas database PostgreSQL.
+
+`GET /api/health.php`
+
+Tidak memerlukan autentikasi maupun token CSRF.
+
+### 15.1 Respons Berhasil
+
+HTTP 200 OK
+
+```json
+{
+  "success": true,
+  "message": "Service tersedia.",
+  "data": {
+    "status": "healthy",
+    "database": "connected"
+  }
+}
+```
+
+### 15.2 Respons Error
+
+| Status | Keterangan |
+|--------|------------|
+| 405 | HTTP method tidak didukung |
+| 503 | Database tidak tersedia |
+
+Detail kesalahan database tidak ditampilkan kepada client.
+
+### 15.3 Deployment
+
+Healthcheck Path pada Railway:
+
+`/api/health.php`
+
+### 15.4 Pengujian
+
+File pengujian: `tests/healthcheck_api_test.php`.
+
+| Skenario | Jumlah |
+|----------|-------:|
+| Database tersedia | 7 |
+| Validasi HTTP method | 8 |
+| Database tidak tersedia | 6 |
+| **Total** | **21** |
+
+Pengujian tidak mengubah data maupun menghentikan PostgreSQL.

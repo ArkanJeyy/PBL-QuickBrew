@@ -7,5 +7,8 @@ require_once APP_ROOT . '/app/Models/LokasiCafeModel.php';
 require_once APP_ROOT . '/app/Services/GeofenceService.php';
 require_once APP_ROOT . '/app/Controllers/Pelanggan/MenuController.php';
 
+header('Cache-Control: no-store');
+kirim_header_keamanan();
+
 $controller = new MenuController();
 $controller->index();

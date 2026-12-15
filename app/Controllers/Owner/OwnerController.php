@@ -212,7 +212,7 @@ class OwnerController
 
         // Gabungkan info visual menu (foto, deskripsi, harga, status tersedia/habis) dari MenuModel
         $menuById = [];
-        foreach (MenuModel::all() as $m) {
+        foreach (MenuModel::allForAdmin() as $m) {
             $menuById[(int) $m['id']] = $m;
         }
 

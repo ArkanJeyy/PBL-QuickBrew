@@ -915,6 +915,12 @@
     });
   }
 
+  function readJsonResponse(res) {
+    return res.json().catch(function () { return null; }).then(function (json) {
+      return { ok: res.ok, status: res.status, json: json };
+    });
+  }
+
   function uploadSelectedPhotoIfNeeded(menuName) {
     if (!state.selectedPhotoFile) {
       var prev = menuExistingImage ? menuExistingImage.value : '';
@@ -935,12 +941,12 @@
       },
       body: fd
     })
-      .then(function (res) { return res.json(); })
-      .then(function (json) {
-        if (!json || !json.success || !json.data || !json.data.filename) {
-          throw new Error((json && json.message) || 'Gagal mengunggah foto menu.');
+      .then(readJsonResponse)
+      .then(function (result) {
+        if (!result.ok || !result.json || !result.json.success || !result.json.data || !result.json.data.filename) {
+          throw new Error((result.json && result.json.message) || 'Gagal mengunggah foto menu.');
         }
-        return String(json.data.filename);
+        return String(result.json.data.filename);
       });
   }
 
@@ -949,30 +955,6 @@
     if (raw === '') return defaultPrice;
     var parsed = parseDigitsOnly(raw);
     return Number.isNaN(parsed) ? defaultPrice : Math.max(0, Math.round(parsed));
-  }
-
-  function buildCustomizationPayload(categorySlug) {
-    if (categorySlug !== 'minuman') return null;
-    var sizes  = getActiveGroupValues('size');
-    var types  = getActiveGroupValues('type');
-    var sugars = getActiveGroupValues('sugar');
-    var ices   = types.indexOf('Ice') !== -1 ? getActiveGroupValues('ice') : [];
-
-    var sizePrices = {};
-    if (sizes.indexOf('M') !== -1) sizePrices.M = resolvePriceOrDefault(inputSizePriceM, 3000);
-    if (sizes.indexOf('L') !== -1) sizePrices.L = resolvePriceOrDefault(inputSizePriceL, 5000);
-
-    return {
-      size:  { options: sizes, prices: sizePrices },
-      type:  { options: types },
-      sugar: { options: sugars },
-      ice:   { options: ices },
-      addons: [
-        { id: 'extra-shot',  label: 'Extra Shot',  active: isAddonToggleActive('extra-shot'),  price: resolvePriceOrDefault(inputAddonExtraShot, 4000) },
-        { id: 'grass-jelly', label: 'Grass Jelly', active: isAddonToggleActive('grass-jelly'), price: resolvePriceOrDefault(inputAddonJelly, 3000) },
-        { id: 'boba',        label: 'Boba',        active: isAddonToggleActive('boba'),        price: resolvePriceOrDefault(inputAddonBoba, 3000) }
-      ]
-    };
   }
 
   if (menuForm) {
@@ -1017,6 +999,14 @@
         }
         if (getActiveGroupValues('type').length === 0) {
           showToast('galat', 'Pilih minimal 1 tipe minuman (Hot atau Ice).');
+          return;
+        }
+        if (getActiveGroupValues('sugar').length === 0) {
+          showToast('galat', 'Pilih minimal 1 opsi Level Gula untuk kategori Minuman.');
+          return;
+        }
+        if (getActiveGroupValues('ice').length === 0) {
+          showToast('galat', 'Pilih minimal 1 opsi Level Ice untuk kategori Minuman.');
           return;
         }
       }
@@ -1107,14 +1097,20 @@
         active: true
       })
     })
-      .then(function (res) { return res.json(); })
-      .then(function (json) {
-        if (!json || !json.success) {
-          showToast('galat', (json && json.message) || 'Gagal mengubah status menu.');
-          return;
+      .then(readJsonResponse)
+      .then(function (result) {
+        if (!result.ok || !result.json || !result.json.success) {
+          showToast('galat', (result.json && result.json.message) || 'Gagal mengubah status menu.');
+          return null;
         }
-        showToast('sukses', 'Status "' + item.name + '" diubah menjadi ' + (nextStock > 0 ? 'Tersedia.' : 'Habis.'));
-        refreshMenusFromApi();
+        return refreshMenusFromApi().then(function () {
+          var updated = findMenuById(item.id);
+          if (nextStock > 0 && updated && !isMenuAvailable(updated)) {
+            showToast('info', 'Stok menu sudah diisi, tetapi "' + item.name + '" tetap Habis karena stok bahan baku di resep masih kosong.');
+            return;
+          }
+          showToast('sukses', 'Status "' + item.name + '" diubah menjadi ' + (nextStock > 0 ? 'Tersedia.' : 'Habis.'));
+        });
       })
       .catch(function () {
         showToast('galat', 'Gagal menghubungi server untuk mengubah status menu.');
@@ -1180,8 +1176,10 @@
           btnConfirmDelete.textContent = 'Hapus Menu';
 
           if (!result.ok) {
-            if (deleteFallbackBox) deleteFallbackBox.style.display = 'flex';
-            showToast('galat', (result.json && result.json.message) || 'Menu tidak dapat dihapus karena terkait data pesanan.');
+            if (deleteFallbackBox) {
+              deleteFallbackBox.style.display = result.status === 409 ? 'flex' : 'none';
+            }
+            showToast('galat', (result.json && result.json.message) || 'Gagal menghapus menu.');
             return;
           }
           closeDeleteModal();

@@ -7,6 +7,9 @@ require_once APP_ROOT . '/app/Models/MejaModel.php';
 require_once APP_ROOT . '/app/Models/PemesananModel.php';
 require_once APP_ROOT . '/app/Controllers/Pelanggan/PemesananController.php';
 
+header('Cache-Control: no-store');
+kirim_header_keamanan();
+
 $controller = new PemesananController();
 
 // Routing

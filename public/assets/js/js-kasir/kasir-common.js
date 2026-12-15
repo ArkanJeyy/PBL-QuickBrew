@@ -282,6 +282,8 @@
   }
 
   function patchOrderStatus(apiUrl, orderId, newStatus) {
+    var csrfInput = document.querySelector('input[name="csrf_token"]');
+    var csrfToken = csrfInput ? csrfInput.value : '';
     var numId = parseInt(String(orderId || '0'), 10);
     if (!apiUrl || !numId || numId <= 0) {
       return Promise.resolve({ ok: false, data: null, message: 'ID pesanan tidak valid.' });
@@ -291,7 +293,8 @@
       credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
-        'Accept': 'application/json'
+        'Accept': 'application/json',
+        'X-CSRF-Token': csrfToken
       },
       body: JSON.stringify({ status: newStatus })
     })

@@ -23,6 +23,16 @@ final class PenggunaController
         return in_array($role, ['admin', 'kasir'], true);
     }
 
+    private function validasiCsrf(): bool
+    {
+        if (!csrf_check($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            $this->json(403, 'Token CSRF tidak valid.');
+            return false;
+        }
+
+        return true;
+    }
+
     public function index(): void
     {
         if (!wajib_admin_api()) {
@@ -69,6 +79,10 @@ final class PenggunaController
     public function store(): void
     {
         if (!wajib_admin_api()) {
+            return;
+        }
+
+        if (!$this->validasiCsrf()) {
             return;
         }
 
@@ -137,6 +151,10 @@ final class PenggunaController
     public function update(): void
     {
         if (!wajib_admin_api()) {
+            return;
+        }
+
+        if (!$this->validasiCsrf()) {
             return;
         }
 
@@ -221,6 +239,11 @@ final class PenggunaController
                 $role,
                 $passwordHash
             );
+            // Sinkronkan session jika admin memperbarui akunnya sendiri.
+            if ((int) ($adminAktif['id'] ?? 0) === $id) {
+                $_SESSION['staf']['nama'] = $nama;
+                $_SESSION['staf']['username'] = $username;
+            }
 
             $this->json(200, 'Pengguna berhasil diperbarui.', ['id' => $id]);
         } catch (PDOException $e) {
@@ -240,6 +263,10 @@ final class PenggunaController
     public function destroy(): void
     {
         if (!wajib_admin_api()) {
+            return;
+        }
+
+        if (!$this->validasiCsrf()) {
             return;
         }
 

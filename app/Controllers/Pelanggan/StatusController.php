@@ -25,7 +25,7 @@ final class StatusController
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
 
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
             http_response_code(405);
             echo json_encode([
                 'success' => false,
