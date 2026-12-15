@@ -10,7 +10,8 @@
   var root = document.getElementById('ownerMenuRoot');
   if (!root) return;
 
-  var adminMenuApi   = root.getAttribute('data-admin-menu-api') || '';
+  var adminMenuApi        = root.getAttribute('data-admin-menu-api') || '';
+  var adminKustomisasiApi = root.getAttribute('data-admin-kustomisasi-api') || '';
   var uploadUrl      = root.getAttribute('data-upload-url') || '';
   var assetsBase     = (root.getAttribute('data-assets-base') || '').replace(/\/$/, '');
   var fallbackImgUrl = root.getAttribute('data-fallback-img') || '';
@@ -71,6 +72,7 @@
   var state = {
     menus: parseJsonTag('ownerInitialMenusJson', []),
     defaultCustom: parseJsonTag('ownerDefaultCustomJson', {}),
+    kustomisasiGroups: parseJsonTag('ownerKustomisasiAllJson', []),
     category: 'all',
     query: '',
     selectedPhotoFile: null,
@@ -617,8 +619,175 @@
     inputMenuCategory.addEventListener('change', syncDrinkCustomizationState);
   }
 
+  function buildCustomObjFromGroups(groups) {
+    if (!Array.isArray(groups) || groups.length === 0) return null;
+    var out = {
+      size:   { options: [], prices: {} },
+      type:   { options: [] },
+      sugar:  { options: [] },
+      ice:    { options: [] },
+      addons: {}
+    };
+    groups.forEach(function (grp) {
+      var kode  = String(grp && grp.kode || '');
+      var items = Array.isArray(grp && grp.items) ? grp.items : [];
+      if (kode === 'size') {
+        items.forEach(function (it) {
+          var val = String(it.nilai || '');
+          if (it.aktif) out.size.options.push(val);
+          if (val === 'M' || val === 'L') {
+            out.size.prices[val] = Number(it.harga_tambahan || 0);
+          }
+        });
+      } else if (kode === 'type' || kode === 'sugar' || kode === 'ice') {
+        items.forEach(function (it) {
+          if (it.aktif) out[kode].options.push(String(it.nilai || ''));
+        });
+      } else if (kode === 'addons') {
+        items.forEach(function (it) {
+          var aid = String(it.id || '');
+          if (aid) {
+            out.addons[aid] = {
+              active: Boolean(it.aktif),
+              price: Number(it.harga_tambahan || 0)
+            };
+          }
+        });
+      }
+    });
+    return out;
+  }
+
+  function refreshKustomisasiFromApi() {
+    if (!adminKustomisasiApi) return Promise.resolve();
+    return fetch(adminKustomisasiApi, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (json && json.success && Array.isArray(json.data)) {
+          state.kustomisasiGroups = json.data;
+        }
+      })
+      .catch(function () {});
+  }
+
+  function collectKustomisasiPatchUpdates() {
+    if (!Array.isArray(state.kustomisasiGroups) || state.kustomisasiGroups.length === 0) {
+      return [];
+    }
+    var curMap = {};
+    state.kustomisasiGroups.forEach(function (grp) {
+      var items = Array.isArray(grp && grp.items) ? grp.items : [];
+      items.forEach(function (it) {
+        curMap[String(it.id)] = it;
+      });
+    });
+
+    var desired = [];
+    var sizes   = getActiveGroupValues('size');
+    var types   = getActiveGroupValues('type');
+    var sugars  = getActiveGroupValues('sugar');
+    var ices    = getActiveGroupValues('ice');
+
+    desired.push({ id: 'size-s', aktif: sizes.indexOf('S') !== -1, harga_tambahan: 0, hasPrice: true });
+    desired.push({
+      id: 'size-m',
+      aktif: sizes.indexOf('M') !== -1,
+      harga_tambahan: resolvePriceOrDefault(inputSizePriceM, curMap['size-m'] ? Number(curMap['size-m'].harga_tambahan || 0) : 3000),
+      hasPrice: true
+    });
+    desired.push({
+      id: 'size-l',
+      aktif: sizes.indexOf('L') !== -1,
+      harga_tambahan: resolvePriceOrDefault(inputSizePriceL, curMap['size-l'] ? Number(curMap['size-l'].harga_tambahan || 0) : 5000),
+      hasPrice: true
+    });
+
+    desired.push({ id: 'type-hot', aktif: types.indexOf('Hot') !== -1, hasPrice: false });
+    desired.push({ id: 'type-ice', aktif: types.indexOf('Ice') !== -1, hasPrice: false });
+
+    desired.push({ id: 'sugar-normal', aktif: sugars.indexOf('Normal Sugar') !== -1, hasPrice: false });
+    desired.push({ id: 'sugar-less',   aktif: sugars.indexOf('Less Sugar') !== -1,   hasPrice: false });
+    desired.push({ id: 'sugar-extra',  aktif: sugars.indexOf('Extra Sugar') !== -1,  hasPrice: false });
+
+    desired.push({ id: 'ice-normal', aktif: ices.indexOf('Normal Ice') !== -1, hasPrice: false });
+    desired.push({ id: 'ice-less',   aktif: ices.indexOf('Less Ice') !== -1,   hasPrice: false });
+    desired.push({ id: 'ice-extra',  aktif: ices.indexOf('Extra Ice') !== -1,  hasPrice: false });
+
+    [
+      { id: 'extra-shot',  inp: inputAddonExtraShot, fallback: 4000 },
+      { id: 'grass-jelly', inp: inputAddonJelly,     fallback: 3000 },
+      { id: 'boba',        inp: inputAddonBoba,      fallback: 3000 }
+    ].forEach(function (ad) {
+      var prev = curMap[ad.id];
+      desired.push({
+        id: ad.id,
+        aktif: isAddonToggleActive(ad.id),
+        harga_tambahan: resolvePriceOrDefault(ad.inp, prev ? Number(prev.harga_tambahan || 0) : ad.fallback),
+        hasPrice: true
+      });
+    });
+
+    var updates = [];
+    desired.forEach(function (next) {
+      var prev = curMap[next.id];
+      if (!prev) return;
+      var body = {};
+      if (Boolean(prev.aktif) !== Boolean(next.aktif)) {
+        body.aktif = Boolean(next.aktif);
+      }
+      if (next.hasPrice && Number(prev.harga_tambahan || 0) !== Number(next.harga_tambahan)) {
+        body.harga_tambahan = Number(next.harga_tambahan);
+      }
+      if (Object.keys(body).length > 0) {
+        updates.push({ id: next.id, body: body });
+      }
+    });
+    return updates;
+  }
+
+  function saveKustomisasiUpdatesIfDrink(categorySlug) {
+    if (categorySlug !== 'minuman' || !adminKustomisasiApi) {
+      return Promise.resolve();
+    }
+    var updates = collectKustomisasiPatchUpdates();
+    if (updates.length === 0) return Promise.resolve();
+
+    return Promise.all(updates.map(function (u) {
+      return fetch(adminKustomisasiApi + '?action=update&id=' + encodeURIComponent(u.id), {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify(u.body)
+      }).then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (json) {
+          if (!res.ok || !json || !json.success) {
+            throw new Error((json && json.message) || 'Gagal memperbarui kustomisasi (' + u.id + ').');
+          }
+          return json;
+        });
+      });
+    })).then(function () {
+      return refreshKustomisasiFromApi();
+    });
+  }
+
   function resetCustomizationInputs(customObj) {
-    var hasCustom = Boolean(customObj && typeof customObj === 'object');
+    var effectiveObj = (customObj && typeof customObj === 'object')
+      ? customObj
+      : buildCustomObjFromGroups(state.kustomisasiGroups);
+    var hasCustom = Boolean(effectiveObj && typeof effectiveObj === 'object');
     if (!drinkFieldset) return;
 
     if (!hasCustom) {
@@ -635,7 +804,7 @@
     }
 
     ['size', 'type', 'sugar', 'ice'].forEach(function (grp) {
-      var grpData = customObj[grp];
+      var grpData = effectiveObj[grp];
       var opts = Array.isArray(grpData) ? grpData : (grpData && Array.isArray(grpData.options) ? grpData.options : null);
       drinkFieldset.querySelectorAll('.owner-opt-pill[data-cust-group="' + grp + '"]').forEach(function (btn) {
         var val = btn.getAttribute('data-cust-val');
@@ -643,17 +812,17 @@
       });
     });
 
-    var sizePrices = (customObj.size && customObj.size.prices) ? customObj.size.prices : {};
+    var sizePrices = (effectiveObj.size && effectiveObj.size.prices) ? effectiveObj.size.prices : {};
     if (inputSizePriceM) inputSizePriceM.value = sizePrices.M !== undefined ? formatPlusRupiah(sizePrices.M) : '';
     if (inputSizePriceL) inputSizePriceL.value = sizePrices.L !== undefined ? formatPlusRupiah(sizePrices.L) : '';
 
     var addonsMap = {};
-    if (Array.isArray(customObj.addons)) {
-      customObj.addons.forEach(function (a) {
+    if (Array.isArray(effectiveObj.addons)) {
+      effectiveObj.addons.forEach(function (a) {
         if (a && a.id) addonsMap[a.id] = a;
       });
-    } else if (customObj.addons && typeof customObj.addons === 'object') {
-      addonsMap = customObj.addons;
+    } else if (effectiveObj.addons && typeof effectiveObj.addons === 'object') {
+      addonsMap = effectiveObj.addons;
     }
 
     ['extra-shot', 'grass-jelly', 'boba'].forEach(function (aid) {
@@ -868,9 +1037,7 @@
             description: descVal,
             image: imageFilename,
             stock: statVal === 'available' ? baseStk : 0,
-            active: true,
-            status_menu: statVal,
-            customizations: buildCustomizationPayload(catVal)
+            active: true
           };
 
           var isEdit   = Boolean(editId);
@@ -898,6 +1065,11 @@
           if (!result.ok) {
             throw new Error((result.json && result.json.message) || 'Gagal menyimpan data menu.');
           }
+          return saveKustomisasiUpdatesIfDrink(catVal).then(function () {
+            return result;
+          });
+        })
+        .then(function (result) {
           closeMenuModal();
           showToast('sukses', (result.json && result.json.message) || 'Menu berhasil disimpan.');
           return refreshMenusFromApi();
@@ -932,8 +1104,7 @@
       },
       body: JSON.stringify({
         stock: nextStock,
-        active: true,
-        status_menu: nextStock > 0 ? 'available' : 'soldout'
+        active: true
       })
     })
       .then(function (res) { return res.json(); })

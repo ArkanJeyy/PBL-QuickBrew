@@ -76,6 +76,7 @@ $fallbackImgUrl = asset('images/logo.png');
           data-page-url="<?= e(url('owner-menu')) ?>"
           data-upload-url="<?= e(url('owner-menu', ['action' => 'upload-foto'])) ?>"
           data-admin-menu-api="<?= e(BASE_URL . '/api/admin/menu.php') ?>"
+          data-admin-kustomisasi-api="<?= e(BASE_URL . '/api/admin/kustomisasi.php') ?>"
           data-assets-base="<?= e(rtrim(asset(''), '/')) ?>"
           data-fallback-img="<?= e($fallbackImgUrl) ?>"
           data-csrf-token="<?= e(csrf_token()) ?>">
@@ -559,6 +560,7 @@ $fallbackImgUrl = asset('images/logo.png');
     <!-- Data awal SSR untuk sinkronisasi instan di klien tanpa request ekstra -->
     <script id="ownerInitialMenusJson" type="application/json"><?= json_encode($daftarMenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
     <script id="ownerDefaultCustomJson" type="application/json"><?= json_encode($defaultCustomConfig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+    <script id="ownerKustomisasiAllJson" type="application/json"><?= json_encode($kustomisasiGroups ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 
     <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
     <script src="<?= e(asset('js/js-owner/menu.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-owner/menu.js')) ?>"></script>

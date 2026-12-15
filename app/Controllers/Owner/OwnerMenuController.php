@@ -171,10 +171,11 @@ final class OwnerMenuController
             return;
         }
 
-        $menus          = MenuModel::all();
-        $categoriesMap  = MenuModel::categories();
-        $customizations = customization_options();
-        $belumBayarCnt  = $this->hitungBelumBayarHariIni();
+        $menus             = MenuModel::allForAdmin();
+        $categoriesMap     = MenuModel::categories();
+        $customizations    = customization_options();
+        $kustomisasiGroups = class_exists('KustomisasiModel', false) ? KustomisasiModel::all(true) : [];
+        $belumBayarCnt     = $this->hitungBelumBayarHariIni();
 
         if ($isAjax) {
             $this->kirimJson(200, [
@@ -182,16 +183,18 @@ final class OwnerMenuController
                 'menus'          => $menus,
                 'categories'     => $categoriesMap,
                 'customizations' => $customizations,
+                'kustomisasi'    => $kustomisasiGroups,
             ]);
             return;
         }
 
         view('owner/menu', [
-            'user'           => $staf,
-            'menus'          => $menus,
-            'categoriesMap'  => $categoriesMap,
-            'customizations' => $customizations,
-            'belumBayarCnt'  => $belumBayarCnt,
+            'user'              => $staf,
+            'menus'             => $menus,
+            'categoriesMap'     => $categoriesMap,
+            'customizations'    => $customizations,
+            'kustomisasiGroups' => $kustomisasiGroups,
+            'belumBayarCnt'     => $belumBayarCnt,
         ]);
     }
 }
