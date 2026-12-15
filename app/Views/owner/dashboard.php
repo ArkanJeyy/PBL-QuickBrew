@@ -153,6 +153,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
           id="ownerDashboardRoot"
           data-page-url="<?= e(url('owner')) ?>"
           data-api-url="<?= e(BASE_URL . '/api/kasir/pemesanan.php') ?>"
+          data-fallback-img="<?= e(asset('images/logo.png')) ?>"
           data-dari="<?= e($dariAktif) ?>"
           data-sampai="<?= e($sampaiAktif) ?>"
           data-hari-ini="<?= e($hariIniIso) ?>">
@@ -160,7 +161,7 @@ $fmtLamaMenunggu = static function (int $menit): string {
         <!-- Top Utility Bar -->
         <header class="owner-topbar">
             <div class="owner-topbar-left">
-                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle" aria-label="Buka menu navigasi">
+                <button type="button" class="owner-mobile-menu-btn" id="btnOwnerSidebarToggle" aria-label="Buka menu navigasi" aria-controls="owner-sidebar" aria-expanded="false">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="3" y1="6" x2="21" y2="6"></line>
                         <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -342,10 +343,18 @@ $fmtLamaMenunggu = static function (int $menit): string {
 
                         <polyline id="ownerLinePolyline" fill="none" stroke="#5A3E2B" stroke-width="2" points="<?= e($polylineStr) ?>"></polyline>
 
-                        <?php foreach ($chartPoints as $idx => $pt): ?>
+                        <?php
+                            $pointCount = count($chartPoints);
+                            foreach ($chartPoints as $idx => $pt):
+                                $tampilLabelX = $pointCount <= 2
+                                    ? true
+                                    : ($pointCount % 2 === 0
+                                        ? (($idx % 2 === 0 && $idx < $pointCount - 2) || $idx === $pointCount - 1)
+                                        : ($idx % 2 === 0 || $idx === $pointCount - 1));
+                        ?>
                             <circle cx="<?= $pt['x'] ?>" cy="<?= $pt['y'] ?>" r="3.4" fill="#5A3E2B"></circle>
                             <text x="<?= $pt['x'] ?>" y="<?= max(11.0, $pt['y'] - 7) ?>" fill="#2D231C" font-size="9.5" font-weight="600" text-anchor="middle"><?= (int) $pt['val'] ?></text>
-                            <?php if ($idx % 2 === 0 || $idx === count($chartPoints) - 1): ?>
+                            <?php if ($tampilLabelX): ?>
                                 <text x="<?= $pt['x'] ?>" y="170" fill="#8C7E74" font-size="9.5" text-anchor="middle"><?= e($pt['label']) ?></text>
                             <?php endif; ?>
                         <?php endforeach; ?>
