@@ -3924,16 +3924,34 @@ Ketika admin berhasil memperbarui nama atau username akunnya sendiri melalui API
 
 Perubahan akun pengguna lain atau operasi update yang gagal tidak mengubah session admin.
 
-### 14.4 Pengujian
+### 14.4 Proteksi CSRF
+
+Operasi perubahan data berikut wajib menyertakan header `X-CSRF-Token`.
+
+| Endpoint | Method | Role |
+|----------|--------|------|
+| `/admin/pengguna.php` | POST | Admin |
+| `/admin/pengguna.php?action=update&id=` | PUT | Admin |
+| `/admin/pengguna.php?action=delete&id=` | DELETE | Admin |
+| `/kasir/pemesanan.php?action=update&id=` | PUT/PATCH | Admin, Kasir |
+
+Token divalidasi menggunakan helper `csrf_check()` berdasarkan session aktif.
+
+Request tanpa token atau dengan token tidak valid ditolak dengan HTTP 403 dan pesan `Token CSRF tidak valid.`
+
+Frontend owner dan kasir menggunakan token CSRF yang tersedia pada halaman masing-masing.
+
+### 14.5 Pengujian
 
 File pengujian: `tests/api_hardening_test.php`.
 
 | Skenario | Jumlah |
-|----------|--------|
-| Security headers seluruh endpoint | 14 |
-| Cache control seluruh endpoint | 14 |
+|----------|-------:|
+| Security headers | 14 |
+| Cache control | 14 |
 | Sinkronisasi session pengguna | 4 |
-| **Total** | **32** |
+| Proteksi CSRF | 15 |
+| **Total** | **47** |
 
 Menjalankan pengujian melalui PowerShell:
 
