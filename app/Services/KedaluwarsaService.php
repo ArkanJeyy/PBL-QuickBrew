@@ -21,11 +21,63 @@ final class KedaluwarsaService
     /** Batas waktu default pesanan Tunai belum dibayar (menit). */
     public const DEFAULT_TUNAI_MINUTES = 60;
 
+    /** Jeda minimal antar eksekusi otomatis di web (detik). */
+    public const DEFAULT_THROTTLE_SECONDS = 300;
+
     private ?PembayaranService $pembayaranService;
 
     public function __construct(?PembayaranService $pembayaranService = null)
     {
         $this->pembayaranService = $pembayaranService;
+    }
+
+    /**
+     * Jalankan pembersihan pesanan kedaluwarsa secara ber-throttle (default maks 1x per 5 menit)
+     * sebagai cadangan otomatis di lingkungan tanpa cron (mis. PaaS/Railway).
+     * Mengembalikan ringkasan bila dieksekusi, atau null bila masih dalam jeda throttle / dikunci proses lain.
+     */
+    public static function jalankanBerkala(
+        int $intervalDetik = self::DEFAULT_THROTTLE_SECONDS,
+        bool $paksaDiCli = false,
+        ?PembayaranService $pembayaranService = null,
+        ?string $lockPath = null
+    ): ?array {
+        if (PHP_SAPI === 'cli' && !$paksaDiCli) {
+            return null;
+        }
+
+        $interval = max(0, $intervalDetik);
+        $file     = $lockPath ?? (sys_get_temp_dir() . '/quickbrew_kedaluwarsa_last.lock');
+        $fp       = @fopen($file, 'c+');
+        if ($fp === false) {
+            return null;
+        }
+
+        try {
+            if (!flock($fp, LOCK_EX | LOCK_NB)) {
+                return null;
+            }
+
+            $sekarang = time();
+            rewind($fp);
+            $terakhir = (int) trim((string) stream_get_contents($fp));
+            if ($interval > 0 && $terakhir > 0 && ($sekarang - $terakhir) < $interval) {
+                return null;
+            }
+
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, (string) $sekarang);
+            fflush($fp);
+
+            return (new self($pembayaranService))->jalankan(false);
+        } catch (Throwable $e) {
+            error_log('[Kedaluwarsa Berkala] Gagal membersihkan pesanan kedaluwarsa: ' . $e->getMessage());
+            return null;
+        } finally {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
     }
 
     /**

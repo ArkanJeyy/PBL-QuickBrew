@@ -139,6 +139,24 @@ function ip_klien(): string
     return $remote;
 }
 
+/**
+ * Deteksi apakah permintaan saat ini menggunakan HTTPS, termasuk melalui reverse proxy
+ * (X-Forwarded-Proto: https) saat TRUSTED_PROXY=true.
+ */
+function apakah_https(): bool
+{
+    $httpsLangsung = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off' && (string) $_SERVER['HTTPS'] !== '0')
+        || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
+    if ($httpsLangsung) {
+        return true;
+    }
+    if (defined('TRUSTED_PROXY') && TRUSTED_PROXY && !empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+        $protoParts = explode(',', (string) $_SERVER['HTTP_X_FORWARDED_PROTO']);
+        return strtolower(trim((string) end($protoParts))) === 'https';
+    }
+    return false;
+}
+
 /** Hapus baris pembatasan_laju yang sudah lewat 1 jam secara probabilistik (~1%). */
 function bersihkan_laju_lama_probabilistik(): void
 {

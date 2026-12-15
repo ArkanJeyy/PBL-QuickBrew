@@ -520,7 +520,7 @@ final class PelangganController
             return;
         }
 
-        $scheme    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $scheme    = apakah_https() ? 'https' : 'http';
         $host      = $_SERVER['HTTP_HOST'] ?? 'localhost';
         $originUrl = $scheme . '://' . $host . BASE_URL;
 

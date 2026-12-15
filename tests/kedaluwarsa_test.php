@@ -271,5 +271,25 @@ check(
     'Output stdout CLI bin/kedaluwarsa.php bersih dari data pribadi (nama/email pelanggan)'
 );
 
+// =========================================================================
+// 5. Pembersihan Otomatis Ber-throttle untuk Lingkungan Web tanpa Cron
+// =========================================================================
+$tunaiBerkala = buat_pesanan_umur($mejaId, $croissantId, 'tunai', 90, 'Sari Tunai Berkala');
+$tmpLock      = sys_get_temp_dir() . '/qb_test_kedaluwarsa_' . getmypid() . '.lock';
+@unlink($tmpLock);
+
+$hasilBerkala1 = KedaluwarsaService::jalankanBerkala(300, true, $stubPayment, $tmpLock);
+$hasilBerkala2 = KedaluwarsaService::jalankanBerkala(300, true, $stubPayment, $tmpLock);
+$rowBerkala    = PemesananModel::detail($tunaiBerkala['id']);
+@unlink($tmpLock);
+
+check(
+    is_array($hasilBerkala1)
+    && ($hasilBerkala1['tunai_dibatalkan'] ?? 0) === 1
+    && $rowBerkala['status_pemesanan'] === 'batal'
+    && $hasilBerkala2 === null,
+    'KedaluwarsaService::jalankanBerkala() membersihkan pesanan kedaluwarsa lalu menahan eksekusi kedua dalam jeda 300 detik'
+);
+
 echo "\nRingkasan Paket 5 (Kedaluwarsa Pesanan CLI): {$passed} lulus, {$failed} gagal.\n";
 exit($failed === 0 ? 0 : 1);

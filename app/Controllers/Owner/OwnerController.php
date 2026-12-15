@@ -1,4 +1,5 @@
 <?php
+require_once APP_ROOT . '/app/Services/KedaluwarsaService.php';
 /**
  * Controller Dashboard Owner / Admin QuickBrew.
  * Role yang diizinkan: 'admin' (setara dengan Owner di sistem QuickBrew).
@@ -283,6 +284,10 @@ class OwnerController
         $staf   = $isAjax ? wajib_role_api(['admin'], false) : wajib_staf(['admin']);
         if (empty($staf)) {
             return;
+        }
+
+        if (!$isAjax) {
+            KedaluwarsaService::jalankanBerkala();
         }
 
         $rentang  = $this->normalisasiRentangTanggal($_GET['dari'] ?? null, $_GET['sampai'] ?? null);

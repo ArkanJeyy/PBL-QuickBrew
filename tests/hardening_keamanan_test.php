@@ -158,6 +158,7 @@ $ip2 = ip_klien();
 echo json_encode([
     'trusted'     => TRUSTED_PROXY,
     'secure'      => ini_get('session.cookie_secure'),
+    'https_proxy' => apakah_https(),
     'ip_kanan'    => $ip1,
     'ip_fallback' => $ip2,
 ]);
@@ -169,11 +170,31 @@ check(
     is_array($subData)
     && ($subData['trusted'] ?? false) === true
     && ($subData['secure'] ?? '') === '1'
+    && ($subData['https_proxy'] ?? false) === true
     && ($subData['ip_kanan'] ?? '') === '198.51.100.99'
     && ($subData['ip_fallback'] ?? '') === '10.0.0.1',
-    'TRUSTED_PROXY=true: memakai entri PALING KANAN X-Forwarded-For, fallback ke REMOTE_ADDR bila tidak valid, dan cookie Secure=1 saat X-Forwarded-Proto=https',
+    'TRUSTED_PROXY=true: memakai entri PALING KANAN X-Forwarded-For, fallback ke REMOTE_ADDR bila tidak valid, dan cookie Secure=1 + apakah_https() saat X-Forwarded-Proto=https',
     $subOut
 );
+
+$prevHttps = $_SERVER['HTTPS'] ?? null;
+$prevProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
+unset($_SERVER['HTTPS']);
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+$httpsIgnored = apakah_https();
+$_SERVER['HTTPS'] = 'on';
+$httpsDirect  = apakah_https();
+if ($prevHttps === null) {
+    unset($_SERVER['HTTPS']);
+} else {
+    $_SERVER['HTTPS'] = $prevHttps;
+}
+if ($prevProto === null) {
+    unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+} else {
+    $_SERVER['HTTP_X_FORWARDED_PROTO'] = $prevProto;
+}
+check($httpsIgnored === false && $httpsDirect === true, 'TRUSTED_PROXY=false: apakah_https() mengabaikan X-Forwarded-Proto dan hanya memakai $_SERVER[HTTPS]');
 
 // =========================================================================
 // 4. Tabel & Helper Pembatasan Laju (laju_terlampaui, catat_laju, reset_laju, batasi_laju)
