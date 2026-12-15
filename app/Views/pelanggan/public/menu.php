@@ -1,11 +1,10 @@
 <?php
 /**
  * Halaman Menu pelanggan. Daftar menu, judul kategori, dan pilihan kategori di dropdown dimuat
- * oleh menu.js dari API GET /api/menu.php (kartu dibuat dari <template> di component/menu-item.php).
+ * oleh menu.js dari API GET /api/pelanggan/menu.php (kartu dibuat dari <template> di component/menu-item.php).
  * Variabel dari PelangganController::menu():
- *   $menuApiUrl    string       URL API menu (mis. /public/api/menu.php)
+ *   $menuApiUrl    string       URL API menu (mis. /public/api/pelanggan/menu.php)
  *   $categoryIcons string[]     Slug kategori yang punya ikon icon-cat-<slug>.svg
- *   $custOptions   array        Isi app/Models/customization-options.php (belum ada di API)
  *   $tableNumber   string|null  Nomor meja dari QR (?meja=<kode_qr>)
  *   $orders        array        Pesanan di sesi ini (kartu "Pesanan Saya"), terbaru di depan: number, url, statusLabel
  *   $unpaidOrders  array        Bagian $orders yang belum dibayar (popup peringatan saat menambah menu):
@@ -13,7 +12,6 @@
  */
 /** @var string   $menuApiUrl */
 /** @var string[] $categoryIcons */
-/** @var array    $custOptions */
 /** @var ?string  $tableNumber */
 /** @var array    $orders */
 /** @var array    $unpaidOrders */
@@ -134,7 +132,7 @@ require __DIR__ . '/../../layouts/header.php';
   </div>
 <?php endif; ?>
 
-<?php render_customization_popup($custOptions); ?>
+<?php render_customization_popup(); ?>
 
   <template id="search-result-template">
     <li class="search-result">

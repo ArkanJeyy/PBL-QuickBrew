@@ -122,6 +122,16 @@
 }
 
 /* ===== Kartu opsi ===== */
+.cust-feedback:has(> :not([hidden])) {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: var(--space-page) var(--space-page) 0;
+  color: var(--color-text-dark);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-body);
+}
+
 .options {
   margin: 23px var(--space-page) 0; /* kartu y=267 */
   padding: 0 15px;
@@ -130,21 +140,9 @@
   box-shadow: var(--shadow-card);
 }
 
-/* Tinggi & padding tiap seksi diukur dari Figma (jarak antar garis tidak seragam) */
 .cust-section {
   position: relative;
-  height: 70px;
-  padding-top: 10px;
-}
-
-.cust-section:nth-child(2) { height: 73px; }
-.cust-section:nth-child(3) { height: 77px; padding-top: 14px; }
-.cust-section:nth-child(4) { height: 73px; padding-top: 11px; }
-.cust-section:nth-child(5) { height: 134px; padding-top: 14px; }
-
-.cust-section--size {
-  height: auto;
-  padding-bottom: 10px;
+  padding: 12px 0;
 }
 
 .cust-section + .cust-section::before {
@@ -168,29 +166,20 @@
 
 /* ===== Pill pilihan (radio) ===== */
 .option-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   margin-top: 8px;
 }
 
-.option-row--spread { justify-content: space-between; }
-
-/* Sejajarkan pilihan kiri, tengah, dan kanan walau lebar label berbeda. */
-.option-row--level,
-.option-row--size {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
 }
-
-/* Tipe Minuman: Hot rata kiri, Ice di tengah (revisi dari Figma: Ice dulu rata kanan) */
-.option-row--type {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-}
-
-:is(.option-row--level, .option-row--size) .option:first-child { justify-self: start; }
-:is(.option-row--level, .option-row--size) .option:last-child { justify-self: end; }
-
-.option { position: relative; display: inline-flex; }
 
 .option input {
   position: absolute;
@@ -204,7 +193,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--option-height);
+  min-height: var(--option-height);
+  padding: 4px;
   border: var(--border-option);
   border-radius: 99px;
   background: var(--color-white);
@@ -212,7 +202,7 @@
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
   line-height: 1;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .option input:checked + .option__face {
@@ -225,24 +215,13 @@
   outline-offset: 2px;
 }
 
-.option-row--size .option {
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.option-row--size .option__face { width: 48px; }
+.option-row--size .option__face { min-width: 48px; align-self: center; }
 
 .option__price {
   color: var(--color-brand-dark);
   font-size: var(--fs-caption);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-
-.option-row--type .option__face { width: 64px; }
-.option-row--level .option:nth-child(1) .option__face { width: 110px; }
-.option-row--level .option:nth-child(2) .option__face { width: 88px; }
-.option-row--level .option:nth-child(3) .option__face { width: 102px; }
 
 /* ===== Add-on / topping (checkbox) ===== */
 .addon-list {
@@ -256,7 +235,7 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  height: 20px;
+  min-height: 24px;
   cursor: pointer;
 }
 
@@ -341,3 +320,4 @@
 }
 
 .sheet__footer .btn { grid-column: 1 / -1; min-height: var(--control-touch-size); }
+.sheet__footer .btn:disabled { opacity: 0.6; cursor: default; }

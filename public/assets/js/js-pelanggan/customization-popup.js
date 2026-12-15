@@ -25,6 +25,13 @@
   var popupDesc = popup.querySelector('[data-popup-desc]');
   var popupPrice = popup.querySelector('[data-popup-price]');
   var popupNote = popup.querySelector('[data-popup-note]');
+  var optionsPanel = popup.querySelector('[data-popup-options]');
+  var optionGroups = Array.prototype.slice.call(popup.querySelectorAll('[data-option-group]'));
+  var addonGroup = popup.querySelector('[data-addon-group]');
+  var optionTemplate = document.getElementById('cust-option-template');
+  var addonTemplate = document.getElementById('cust-addon-template');
+  var message = popup.querySelector('[data-popup-message]');
+  var retryBtn = popup.querySelector('[data-popup-retry]');
   var qtyEl = popup.querySelector('[data-popup-qty]');
   var totalEl = popup.querySelector('[data-popup-total]');
   var submitBtn = popup.querySelector('[data-popup-submit]');
@@ -32,6 +39,8 @@
   var SUBMIT_ADD = submitBtn.textContent;
   var SUBMIT_EDIT = 'Simpan Perubahan';
   var state = { item: null, qty: 1, opener: null, line: null, onAdded: null, onClose: null };
+  var requestId = 0;
+  var ready = false;
 
   var formatRupiah = function (amount) {
     return 'Rp ' + String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -60,8 +69,12 @@
   };
 
   var refresh = function () {
+    var valid = ready && optionGroups.every(function (group) {
+      return selectedValue(group.getAttribute('data-option-group')) !== null;
+    });
     qtyEl.textContent = String(state.qty);
-    totalEl.textContent = 'Total: ' + formatRupiah(unitPrice() * state.qty);
+    totalEl.textContent = valid ? 'Total: ' + formatRupiah(unitPrice() * state.qty) : 'Total: —';
+    submitBtn.disabled = !valid;
   };
 
   var selectedValue = function (name) {
@@ -69,26 +82,122 @@
     return input ? input.value : null;
   };
 
-  /* Isi pilihan: default (mode tambah) atau sesuai baris keranjang (mode edit). */
-  var fillOptions = function (line) {
-    radios().forEach(function (radio) { radio.checked = radio.defaultChecked; });
-    addonBoxes().forEach(function (box) { box.checked = false; });
-    popupNote.value = line ? line.catatan || '' : '';
-    if (!line) return;
+  var showMessage = function (text) {
+    message.hidden = !text;
+    message.textContent = text;
+  };
 
-    ['size', 'type', 'sugar', 'ice'].forEach(function (name) {
-      // Nilai yang tidak lagi tersedia di opsi -> tetap pakai pilihan default
-      radios().forEach(function (radio) {
-        if (radio.name === name && radio.value === line[name]) radio.checked = true;
+  var renderOptions = function (options, line) {
+    var lostSelections = false;
+    optionGroups.forEach(function (section) {
+      var key = section.getAttribute('data-option-group');
+      var group = options[key];
+      var row = section.querySelector('.option-row');
+      if (line && group.options.indexOf(line[key]) === -1) lostSelections = true;
+
+      section.querySelector('.cust-section__label').textContent = group.label;
+      row.textContent = '';
+      group.options.forEach(function (value, index) {
+        var option = optionTemplate.content.firstElementChild.cloneNode(true);
+        var input = option.querySelector('input');
+        var price = Number((group.prices || {})[value]) || 0;
+        var priceLabel = option.querySelector('.option__price');
+        input.name = key;
+        input.value = value;
+        input.checked = line ? value === line[key] : index === 0;
+        input.setAttribute('data-price', price);
+        option.querySelector('.option__face').textContent = value;
+        priceLabel.hidden = price <= 0;
+        if (price > 0) priceLabel.textContent = '+' + formatRupiah(price);
+        row.appendChild(option);
       });
     });
-    var addonIds = (line.addons || []).map(function (a) { return a.id; });
-    addonBoxes().forEach(function (box) { box.checked = addonIds.indexOf(box.value) !== -1; });
+
+    var addons = options.addons;
+    var items = addons && Array.isArray(addons.items) ? addons.items : [];
+    var addonList = addonGroup.querySelector('.addon-list');
+    var selectedIds = line ? (line.addons || []).map(function (addon) { return addon.id; }) : [];
+    addonGroup.hidden = items.length === 0;
+    addonGroup.querySelector('.cust-section__label').textContent = addons ? addons.label : '';
+    addonList.textContent = '';
+    items.forEach(function (item) {
+      var addon = addonTemplate.content.firstElementChild.cloneNode(true);
+      var input = addon.querySelector('input');
+      input.value = item.id;
+      input.checked = selectedIds.indexOf(input.value) !== -1;
+      input.setAttribute('data-label', item.label);
+      input.setAttribute('data-price', item.price);
+      addon.querySelector('.addon__text').textContent = item.label + (item.price > 0 ? ' (+' + formatRupiah(item.price) + ')' : '');
+      addonList.appendChild(addon);
+    });
+
+    if (lostSelections || checkedAddons().length !== selectedIds.length) {
+      showMessage('Sebagian pilihan lama sudah tidak tersedia. Periksa kembali kustomisasi sebelum menyimpan.');
+    }
+  };
+
+  var loadOptions = function () {
+    var currentRequest = ++requestId;
+    var apiUrl = new URL(popup.getAttribute('data-popup-api'), window.location.href);
+    apiUrl.searchParams.set('id', state.item.id);
+    ready = false;
+    optionsPanel.hidden = true;
+    popupPrice.hidden = true;
+    retryBtn.hidden = true;
+    showMessage('Memuat pilihan kustomisasi…');
+    refresh();
+
+    fetch(apiUrl.href, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok || !body || body.success !== true) {
+            if (response.status === 403 && body && body.data && body.data.kode === 'lokasi_belum_terverifikasi') {
+              throw new Error('Muat ulang halaman untuk memverifikasi lokasi Anda.');
+            }
+            throw new Error('Pilihan kustomisasi gagal dimuat. Coba lagi.');
+          }
+          return body;
+        });
+      })
+      .then(function (body) {
+        if (currentRequest !== requestId) return;
+
+        var item = body.data && body.data[state.item.id];
+        if (!item || !item.active || !item.customizable || item.status !== 'available' || typeof item.price !== 'number') {
+          throw new Error('Minuman ini sedang tidak tersedia.');
+        }
+        var options = body.customization_options;
+        var complete = options && optionGroups.every(function (section) {
+          var group = options[section.getAttribute('data-option-group')];
+          return group && Array.isArray(group.options) && group.options.length > 0;
+        });
+        if (!complete) throw new Error('Kustomisasi minuman ini sedang tidak tersedia.');
+
+        state.item.name = item.name;
+        state.item.description = item.description;
+        state.item.priceValue = item.price;
+        popupName.textContent = item.name;
+        popupDesc.textContent = item.description;
+        popupPrice.textContent = formatRupiah(item.price);
+        popupPrice.hidden = false;
+        showMessage('');
+        renderOptions(options, state.line);
+        ready = true;
+        optionsPanel.hidden = false;
+        refresh();
+      })
+      .catch(function (error) {
+        if (currentRequest !== requestId) return;
+        showMessage(error instanceof SyntaxError || error instanceof TypeError
+          ? 'Pilihan kustomisasi gagal dimuat. Coba lagi.'
+          : error.message);
+        retryBtn.hidden = false;
+      });
   };
 
   var open = function (item, options) {
     options = options || {};
-    state.item = item;
+    state.item = Object.assign({}, item);
     state.line = options.line || null;
     state.qty = state.line ? state.line.quantity : 1;
     state.opener = options.opener || null;
@@ -97,20 +206,19 @@
 
     popupName.textContent = item.name;
     popupDesc.textContent = item.description;
-    popupPrice.textContent = formatRupiah(item.priceValue);
     popupImage.src = item.image;
+    popupNote.value = state.line ? state.line.catatan || '' : '';
     submitBtn.textContent = state.line ? SUBMIT_EDIT : SUBMIT_ADD;
-
-    fillOptions(state.line);
-    refresh();
 
     popup.hidden = false;
     root.classList.add('is-locked');
     scroller.scrollTop = 0;
     popup.querySelector('.sheet__back').focus();
+    loadOptions();
   };
 
   var close = function () {
+    requestId += 1;
     popup.hidden = true;
     root.classList.remove('is-locked');
     if (state.opener && document.contains(state.opener) && state.opener.offsetParent !== null) {
@@ -126,6 +234,11 @@
 
   popup.addEventListener('change', refresh);
 
+  retryBtn.addEventListener('click', function () {
+    popup.querySelector('.sheet__back').focus();
+    loadOptions();
+  });
+
   popup.querySelector('[data-popup-minus]').addEventListener('click', function () {
     if (state.qty > 1) {
       state.qty -= 1;
@@ -139,6 +252,7 @@
   });
 
   submitBtn.addEventListener('click', function () {
+    if (submitBtn.disabled) return;
     var item = state.item;
     var detail = {
       id: item.id,
@@ -181,7 +295,7 @@
     if (event.key !== 'Tab') return;
     // Jaga fokus tetap di dalam pop-up (lewati elemen yang tidak terlihat)
     var focusable = Array.prototype.filter.call(popup.querySelectorAll('button, input, textarea'), function (el) {
-      return el.offsetParent !== null;
+      return !el.disabled && el.offsetParent !== null;
     });
     var first = focusable[0];
     var last = focusable[focusable.length - 1];

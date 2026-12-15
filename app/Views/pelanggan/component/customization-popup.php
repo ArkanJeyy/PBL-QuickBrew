@@ -1,38 +1,12 @@
 <?php
 /**
  * Komponen: pop-up Customization (bottom sheet) khusus minuman - dibuka dari tombol + di Menu
- * dan tombol pensil di Keranjang. Isi (nama, foto, deskripsi, harga) diisi oleh
- * public/assets/js/js-pelanggan/customization-popup.js saat dibuka.
- *
- * @param array $options Isi app/Models/customization-options.php
+ * dan tombol pensil di Keranjang. Harga dan pilihan aktif dimuat dari API Menu saat dibuka.
  */
-/** Satu grup pilihan (radio) bergaya pill. */
-function render_option_group(string $key, array $group): void
-{
-    $labelId = 'cust-label-' . $key;
-    ?>
-        <section class="cust-section cust-section--<?= e($key) ?>">
-          <p class="cust-section__label" id="<?= e($labelId) ?>"><?= e($group['label']) ?></p>
-          <div class="option-row option-row--<?= e($group['layout']) ?> option-row--<?= e($key) ?>" role="radiogroup" aria-labelledby="<?= e($labelId) ?>">
-<?php foreach ($group['options'] as $i => $label): ?>
-<?php $tambahan = (int) ($group['prices'][$label] ?? 0); ?>
-            <label class="option">
-              <input type="radio" name="<?= e($key) ?>" value="<?= e($label) ?>" data-price="<?= $tambahan ?>"<?= $i === 0 ? ' checked' : '' ?>>
-              <span class="option__face"><?= e($label) ?></span>
-<?php if ($key === 'size' && $tambahan > 0): ?>
-              <span class="option__price">+<?= e(format_rupiah($tambahan)) ?></span>
-<?php endif; ?>
-            </label>
-<?php endforeach; ?>
-          </div>
-        </section>
-<?php
-}
-
-function render_customization_popup(array $options): void
+function render_customization_popup(): void
 {
     ?>
-  <div class="popup" data-popup hidden>
+  <div class="popup" data-popup data-popup-api="<?= e(BASE_URL . '/api/pelanggan/menu.php') ?>" hidden>
     <div class="popup__backdrop" data-popup-close></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="popup-title">
       <div class="sheet__scroll">
@@ -52,23 +26,21 @@ function render_customization_popup(array $options): void
           </div>
         </div>
 
-        <div class="options">
-<?php
-    foreach (['size', 'type', 'sugar', 'ice'] as $key) {
-        render_option_group($key, $options[$key]);
-    }
-?>
-          <section class="cust-section">
-            <p class="cust-section__label" id="cust-label-addons"><?= e($options['addons']['label']) ?></p>
-            <div class="addon-list" role="group" aria-labelledby="cust-label-addons">
-<?php foreach ($options['addons']['items'] as $addon): ?>
-              <label class="addon">
-                <input type="checkbox" name="addon" value="<?= e($addon['id']) ?>" data-addon data-label="<?= e($addon['label']) ?>" data-price="<?= (int) $addon['price'] ?>">
-                <span class="addon__mark"></span>
-                <span class="addon__text"><?= e($addon['label']) ?> (+<?= e(format_rupiah($addon['price'], false)) ?>)</span>
-              </label>
+        <div class="cust-feedback">
+          <p role="status" data-popup-message hidden></p>
+          <button type="button" class="btn btn--outline" data-popup-retry hidden>Coba Lagi</button>
+        </div>
+
+        <div class="options" data-popup-options hidden>
+<?php foreach (['size', 'type', 'sugar', 'ice'] as $key): ?>
+          <section class="cust-section" data-option-group="<?= e($key) ?>">
+            <p class="cust-section__label" id="cust-label-<?= e($key) ?>"></p>
+            <div class="option-row option-row--<?= e($key) ?>" role="radiogroup" aria-labelledby="cust-label-<?= e($key) ?>"></div>
+          </section>
 <?php endforeach; ?>
-            </div>
+          <section class="cust-section" data-addon-group hidden>
+            <p class="cust-section__label" id="cust-label-addons"></p>
+            <div class="addon-list" role="group" aria-labelledby="cust-label-addons"></div>
           </section>
         </div>
 
@@ -92,9 +64,25 @@ function render_customization_popup(array $options): void
           </button>
         </div>
         <p class="sheet__total" data-popup-total>Total: Rp 0</p>
-        <button type="button" class="btn btn--block" data-popup-submit>Tambah Keranjang</button>
+        <button type="button" class="btn btn--block" data-popup-submit disabled>Tambah Keranjang</button>
       </div>
     </section>
   </div>
+
+  <template id="cust-option-template">
+    <label class="option">
+      <input type="radio">
+      <span class="option__face"></span>
+      <span class="option__price" hidden></span>
+    </label>
+  </template>
+
+  <template id="cust-addon-template">
+    <label class="addon">
+      <input type="checkbox" name="addon" data-addon>
+      <span class="addon__mark"></span>
+      <span class="addon__text"></span>
+    </label>
+  </template>
 <?php
 }

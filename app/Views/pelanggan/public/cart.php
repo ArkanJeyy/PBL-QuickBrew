@@ -2,7 +2,6 @@
 /**
  * Halaman Keranjang pelanggan (isi keranjang disimpan di localStorage oleh cart-store.js).
  * Variabel dari PelangganController::cart():
- *   $custOptions array        Isi app/Models/customization-options.php (pop-up ubah pesanan minuman)
  *   $tableNumber string|null  Nomor meja dari QR (?meja=<kode_qr>)
  */
 require_once __DIR__ . '/../component/customization-popup.php';
@@ -65,7 +64,7 @@ require __DIR__ . '/../component/cart-header.php';
     </div>
   </div>
 
-<?php render_customization_popup($custOptions); ?>
+<?php render_customization_popup(); ?>
 
   <template id="cart-item-template">
     <li class="cart-item">
