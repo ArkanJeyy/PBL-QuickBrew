@@ -4016,3 +4016,43 @@ File pengujian: `tests/healthcheck_api_test.php`.
 | **Total** | **21** |
 
 Pengujian tidak mengubah data maupun menghentikan PostgreSQL.
+
+---
+
+## 16. Keamanan Session Staf
+
+### 16.1 Validasi Pembaruan Pengguna
+
+- Hasil `PenggunaModel::ubah()` diperiksa sebelum mengirim respons sukses.
+- Jika pengguna tidak ditemukan, server mengembalikan HTTP 404.
+- Session diperbarui hanya setelah perubahan database berhasil.
+- Session ID diregenerasi ketika admin mengganti password akunnya sendiri.
+
+### 16.2 Revalidasi Session
+
+Helper `revalidasi_session_staf()` memeriksa data pengguna pada database melalui guard `wajib_staf()` dan `wajib_role_api()`.
+
+| Kondisi | Perilaku |
+|---|---|
+| Akun masih valid | Akses sesuai role |
+| Nama atau username berubah | Session disinkronkan |
+| Role berubah | Hak akses mengikuti database |
+| Akun dihapus | Session staf dibersihkan |
+| Akun tidak ditemukan | HTTP 401 pada API |
+| Role tidak diizinkan | HTTP 403 |
+| Database bermasalah | Akses ditolak |
+
+### 16.3 Pengujian
+
+Pengujian revalidasi session dilakukan melalui `tests/revalidasi_session_test.php`.
+
+```powershell
+$env:DB_NAME = "quickbrew_test"
+php tests/revalidasi_session_test.php
+php tests/jalankan_semua.php
+Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
+```
+
+Pengujian mencakup sinkronisasi data pengguna, perubahan role, manipulasi role session, dan penghapusan akun aktif.
+
+Revalidasi belum mencabut session pada perangkat lain ketika password pengguna berubah.
