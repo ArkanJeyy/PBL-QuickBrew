@@ -109,12 +109,21 @@ check(
     'Akses tanpa login ditolak dengan HTTP 401'
 );
 
-$_SESSION['staf'] = [
-    'id' => 1,
-    'nama' => 'Kasir Testing',
-    'username' => 'kasir',
-    'role' => 'kasir',
-];
+$akunKasir = db()->query(
+    "SELECT id, nama, username, role
+     FROM pengguna
+     WHERE role = 'kasir'
+     ORDER BY id
+     LIMIT 1"
+)->fetch(PDO::FETCH_ASSOC);
+
+if (!$akunKasir) {
+    throw new RuntimeException(
+        'Akun kasir testing tidak ditemukan.'
+    );
+}
+
+$_SESSION['staf'] = $akunKasir;
 
 ob_start();
 $forbidden = wajib_admin_api(false);
@@ -130,12 +139,21 @@ check(
     'Role kasir ditolak dengan HTTP 403'
 );
 
-$_SESSION['staf'] = [
-    'id' => 1,
-    'nama' => 'Admin Testing',
-    'username' => 'admin',
-    'role' => 'admin',
-];
+$akunAdmin = db()->query(
+    "SELECT id, nama, username, role
+     FROM pengguna
+     WHERE role = 'admin'
+     ORDER BY id
+     LIMIT 1"
+)->fetch(PDO::FETCH_ASSOC);
+
+if (!$akunAdmin) {
+    throw new RuntimeException(
+        'Akun admin testing tidak ditemukan.'
+    );
+}
+
+$_SESSION['staf'] = $akunAdmin;
 
 check(
     wajib_admin_api(false) !== null,

@@ -206,10 +206,10 @@ try {
     );
 
     $_SESSION['staf'] = [
-        'id' => 1,
+        'id' => -1,
         'nama' => 'Pengguna Uji',
         'username' => 'uji',
-        'role' => 'pelanggan',
+        'role' => 'kasir',
     ];
 
     ob_start();
@@ -223,20 +223,46 @@ try {
 
     check(
         $forbidden === null
-        && http_response_code() === 403,
-        'Role selain kasir dan admin ditolak'
+        && http_response_code() === 401
+        && !isset($_SESSION['staf']),
+        'Session dengan akun tidak ditemukan ditolak'
     );
 
+    $akunStaf = [];
+
     foreach (['kasir', 'admin'] as $role) {
-        $_SESSION['staf']['role'] = $role;
+        $stmt = db()->prepare(
+            'SELECT id, nama, username, role
+            FROM pengguna
+            WHERE role = ?
+            ORDER BY id
+            LIMIT 1'
+        );
+
+        $stmt->execute([$role]);
+        $akunUji = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$akunUji) {
+            throw new RuntimeException(
+                "Akun testing {$role} tidak ditemukan."
+            );
+        }
+
+        $akunStaf[$role] = $akunUji;
+        $_SESSION['staf'] = $akunUji;
+
+        $auth = wajib_role_api(
+            ['kasir', 'admin'],
+            false
+        );
 
         check(
-            wajib_role_api(['kasir', 'admin'], false) !== null,
+            $auth !== null && $auth['role'] === $role,
             "Role {$role} diizinkan"
         );
     }
 
-    $_SESSION['staf']['role'] = 'kasir';
+    $_SESSION['staf'] = $akunStaf['kasir'];
 
     // =====================================================
     // 2. Catat jumlah data sebelum membuat fixture
