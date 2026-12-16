@@ -128,7 +128,9 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
             border-color: #D5C5B5;
             box-shadow: 0 6px 18px rgba(45, 35, 28, 0.075);
         }
-        .menu-card.tw-hidden {
+        .menu-card.tw-hidden,
+        #modalMenuFoto.tw-hidden,
+        #modalMenuFotoPlaceholder.tw-hidden {
             display: none !important;
         }
         .menu-card-desc {
@@ -366,17 +368,30 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                             </button>
                         </div>
 
-                        <!-- Gambar Produk Besar di Tengah Atas Kartu -->
-                        <div class="tw-mt-[6px] tw-mb-3 tw-flex tw-h-[112px] tw-items-center tw-justify-center tw-bg-transparent">
+                        <!-- Frame Gambar Produk Persegi (168px x 168px) di Tengah Atas Kartu -->
+                        <div class="tw-mx-auto tw-mt-[6px] tw-mb-3 tw-flex tw-h-[168px] tw-w-[168px] tw-shrink-0 tw-items-center tw-justify-center tw-overflow-hidden tw-rounded-[16px] tw-bg-[#F7F1E8] tw-border-0 tw-shadow-none">
                             <?php if ($gambarTersedia): ?>
-                                <img src="<?= e($urlGambar) ?>" alt="<?= e($namaMenu) ?>" class="tw-max-h-[104px] tw-max-w-[112px] tw-rounded-[10px] tw-object-contain" loading="lazy">
-                            <?php else: ?>
-                                <div class="tw-flex tw-h-[104px] tw-w-[112px] tw-items-center tw-justify-center tw-rounded-[10px] tw-bg-transparent" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
-                                    <svg class="tw-h-10 tw-w-10 tw-text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <img src="<?= e($urlGambar) ?>"
+                                     alt="<?= e($namaMenu) ?>"
+                                     class="tw-block tw-h-full tw-w-full tw-rounded-none tw-object-cover"
+                                     loading="lazy"
+                                     onerror="this.classList.add('tw-hidden'); if (this.nextElementSibling) { this.nextElementSibling.classList.remove('tw-hidden'); this.nextElementSibling.classList.add('tw-flex'); }">
+                                <div class="tw-hidden tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                    <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                                         <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                         <path d="m21 15-5-5L5 21"></path>
                                     </svg>
+                                    <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
+                                </div>
+                            <?php else: ?>
+                                <div class="tw-flex tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                    <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                        <path d="m21 15-5-5L5 21"></path>
+                                    </svg>
+                                    <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -433,16 +448,21 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                     <span>Perubahan menu hanya dapat dilakukan oleh Admin.</span>
                 </div>
 
-                <!-- 3. Foto Menu di Tengah (~120px, object-contain) -->
+                <!-- 3. Frame Foto Menu Persegi di Tengah (152px x 152px) -->
                 <div class="tw-flex tw-justify-center tw-py-1">
-                    <div class="tw-h-[120px] tw-w-[120px] tw-shrink-0 tw-flex tw-items-center tw-justify-center tw-bg-transparent">
-                        <img id="modalMenuFoto" src="" alt="" class="tw-h-[120px] tw-w-[120px] tw-object-contain tw-bg-transparent tw-hidden">
-                        <div id="modalMenuFotoPlaceholder" class="tw-flex tw-h-[120px] tw-w-[120px] tw-items-center tw-justify-center tw-rounded-2xl tw-bg-[#FBF8F3] tw-border tw-border-[#EFE6DA]" role="img" aria-label="Gambar menu tidak tersedia" style="border: 1px solid #EFE6DA;">
-                            <svg class="tw-h-12 tw-w-12 tw-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <div class="tw-flex tw-h-[152px] tw-w-[152px] tw-shrink-0 tw-items-center tw-justify-center tw-overflow-hidden tw-rounded-[16px] tw-bg-[#F7F1E8] tw-border-0 tw-shadow-none">
+                        <img id="modalMenuFoto"
+                             src=""
+                             alt=""
+                             class="tw-block tw-h-full tw-w-full tw-rounded-none tw-object-cover tw-hidden"
+                             onerror="this.classList.add('tw-hidden'); var ph = document.getElementById('modalMenuFotoPlaceholder'); if (ph) { ph.classList.remove('tw-hidden'); }">
+                        <div id="modalMenuFotoPlaceholder" class="tw-flex tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="Gambar menu tidak tersedia">
+                            <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                                 <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                 <path d="m21 15-5-5L5 21"></path>
                             </svg>
+                            <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
                         </div>
                     </div>
                 </div>
