@@ -22,12 +22,108 @@ final class KasirPemesananController
         );
     }
 
+    private const BATAS_RIWAYAT_HARI = 14;
+
+    /**
+     * Mengambil tanggal hari ini berdasarkan WIB.
+     */
+    private function tanggalHariIni(): string
+    {
+        return (new DateTimeImmutable(
+            'today',
+            new DateTimeZone('Asia/Jakarta')
+        ))->format('Y-m-d');
+    }
+
+    /**
+     * Mengambil batas tanggal riwayat kasir.
+     */
+    private function batasTanggalMin(): string
+    {
+        return (new DateTimeImmutable(
+            'today',
+            new DateTimeZone('Asia/Jakarta')
+        ))
+            ->modify('-' . (self::BATAS_RIWAYAT_HARI - 1) . ' days')
+            ->format('Y-m-d');
+    }
+
+    /**
+     * Memvalidasi format dan batas tanggal riwayat.
+     */
+    private function validasiTanggalRiwayat(
+        string $tanggal,
+        array $staf
+    ): bool {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $tanggal)) {
+            $this->kirim(400, false, 'Parameter tanggal tidak valid.');
+            return false;
+        }
+
+        [$tahun, $bulan, $hari] = array_map(
+            'intval',
+            explode('-', $tanggal)
+        );
+
+        if (!checkdate($bulan, $hari, $tahun)) {
+            $this->kirim(400, false, 'Parameter tanggal tidak valid.');
+            return false;
+        }
+
+        if ($tanggal > $this->tanggalHariIni()) {
+            $this->kirim(
+                400,
+                false,
+                'Tanggal tidak boleh melebihi hari ini.'
+            );
+
+            return false;
+        }
+
+        if (
+            ($staf['role'] ?? '') === 'kasir'
+            && $tanggal < $this->batasTanggalMin()
+        ) {
+            $this->kirim(
+                403,
+                false,
+                'Riwayat kasir dibatasi 14 hari terakhir.'
+            );
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Membatasi akses detail dan perubahan status pesanan.
+     * Owner tetap dapat mengakses seluruh riwayat.
+     */
+    private function bolehAksesPesanan(
+        array $order,
+        array $staf
+    ): bool {
+        if (($staf['role'] ?? '') === 'admin') {
+            return true;
+        }
+
+        $tanggal = substr(
+            (string) ($order['waktu_pemesanan'] ?? ''),
+            0,
+            10
+        );
+
+        return $tanggal >= $this->batasTanggalMin()
+            && $tanggal <= $this->tanggalHariIni();
+    }
+
     // -----------------------------------------------------------------
     // 1. Daftar pesanan (kasir / admin)
     // -----------------------------------------------------------------
     public function index(): void
     {
-        wajib_role_api(['kasir', 'admin']);
+        $staf = wajib_role_api(['kasir', 'admin']);
 
         $status = isset($_GET['status'])
             ? trim((string) $_GET['status'])
@@ -49,8 +145,35 @@ final class KasirPemesananController
         $offset = (int) ($_GET['offset'] ?? 0);
         $tanggal = $_GET['tanggal'] ?? null;
 
-        if ($tanggal !== null && !is_string($tanggal)) {
+        if (
+            $tanggal !== null
+            && (
+                !is_string($tanggal)
+                || strpos($tanggal, "\0") !== false
+            )
+        ) {
             $this->kirim(400, false, 'Parameter tanggal tidak valid.');
+            return;
+        }
+        if ($tanggal !== null) {
+            $tanggal = trim($tanggal);
+
+            if ($tanggal === '') {
+                $tanggal = null;
+            }
+        }
+
+        if (
+            $tanggal === null
+            && ($staf['role'] ?? '') === 'kasir'
+        ) {
+            $tanggal = $this->tanggalHariIni();
+        }
+
+        if (
+            $tanggal !== null
+            && !$this->validasiTanggalRiwayat($tanggal, $staf)
+        ) {
             return;
         }
 
@@ -86,7 +209,7 @@ final class KasirPemesananController
      */
     public function list(): void
     {
-        wajib_role_api(['kasir', 'admin']);
+        $staf = wajib_role_api(['kasir', 'admin']);
 
         header('Cache-Control: no-store');
 
@@ -125,6 +248,10 @@ final class KasirPemesananController
 
         if ($tanggal === '') {
             $tanggal = $hariIni;
+        }
+
+        if (!$this->validasiTanggalRiwayat($tanggal, $staf)) {
+            return;
         }
 
         if ($status === '') {
@@ -239,7 +366,7 @@ final class KasirPemesananController
     // -----------------------------------------------------------------
     public function show(): void
     {
-        wajib_role_api(['kasir', 'admin']);
+        $staf = wajib_role_api(['kasir', 'admin']);
 
         $id = (int) ($_GET['id'] ?? 0);
         if ($id <= 0) {
@@ -251,6 +378,15 @@ final class KasirPemesananController
             $order = PemesananModel::detail($id);
             if ($order === null) {
                 $this->kirim(404, false, 'Pesanan tidak ditemukan.');
+                return;
+            }
+            if (!$this->bolehAksesPesanan($order, $staf)) {
+                $this->kirim(
+                    403,
+                    false,
+                    'Riwayat kasir dibatasi 14 hari terakhir.'
+                );
+
                 return;
             }
             $this->kirim(200, true, 'Detail pesanan berhasil diambil.', $order);
@@ -300,8 +436,34 @@ final class KasirPemesananController
         }
 
         try {
+            $order = PemesananModel::detail($id);
+
+            if ($order === null) {
+                $this->kirim(
+                    404,
+                    false,
+                    'Pesanan tidak ditemukan.'
+                );
+
+                return;
+            }
+
+            if (!$this->bolehAksesPesanan($order, $staf)) {
+                $this->kirim(
+                    403,
+                    false,
+                    'Riwayat kasir dibatasi 14 hari terakhir.'
+                );
+
+                return;
+            }
+
             // ubahStatus() mengembalikan: 'ok' | 'tidak_ditemukan' | 'transisi_tidak_valid'
-            $hasil = PemesananModel::ubahStatus($id, $newStatus, $staf['id']);
+            $hasil = PemesananModel::ubahStatus(
+                $id,
+                $newStatus,
+                $staf['id']
+            );
         } catch (Throwable $e) {
             error_log('[QuickBrew API KasirPemesanan update] ' . $e->getMessage());
             $this->kirim(500, false, 'Terjadi kesalahan pada server.');
