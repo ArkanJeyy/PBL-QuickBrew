@@ -4,22 +4,17 @@
    Kartu & daftar item memakai checkout.css; header memakai cart.css.
    ========================================================================== */
 
-/* Latar abu-abu di bagian atas, kartu status "menimpa" latar ini (sesuai desain) */
 .status-main {
   padding-top: 40px;
-  background: linear-gradient(var(--color-placeholder) 0 170px, transparent 170px);
+  background: linear-gradient(var(--color-icon-bg), transparent 180px);
 }
 
 .status-main:not(:has(.status-submit:not([hidden]))) {
   --checkout-submit-height: 0px;
 }
 
-.status-main:has(.status-submit:not([hidden])) {
-  --checkout-submit-height: calc(80px + env(safe-area-inset-bottom, 0px));
-}
-
 .status-main:has(.status-submit > a:not([hidden]) ~ a:not([hidden])) {
-  --checkout-submit-height: calc(128px + env(safe-area-inset-bottom, 0px));
+  --checkout-submit-height: calc(2 * var(--control-touch-size) + 48px + env(safe-area-inset-bottom, 0px));
 }
 
 .status-submit {
@@ -53,6 +48,13 @@
 
 .status-card__icon svg { width: 28px; height: 28px; }
 
+.status-card__number {
+  margin-bottom: 4px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--color-brand-dark);
+}
+
 .status-card__title {
   font-size: var(--fs-title);
   font-weight: var(--fw-extrabold);
@@ -63,12 +65,9 @@
 .status-card__desc {
   max-width: 260px;
   margin: 8px auto 0;
-  padding-bottom: 14px;
   font-size: var(--fs-caption);
   line-height: 17px;
   color: var(--color-text-dark);
-  /* garis putus-putus di bawah teks (sesuai desain) */
-  background: linear-gradient(90deg, var(--color-divider) 70%, transparent 70%) bottom / 25% 1px repeat-x;
 }
 
 /* ===== Stepper 4 langkah ===== */
@@ -76,6 +75,8 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin-top: 16px;
+  padding-top: 14px;
+  background: linear-gradient(90deg, var(--color-divider) 70%, transparent 70%) top / 25% 1px repeat-x;
   list-style: none;
   --step-icon: 40px; /* diameter lingkaran ikon; dipakai juga untuk panjang garis penghubung */
 }
@@ -134,7 +135,7 @@
   padding: 0 2px;
   font-size: var(--fs-badge);
   line-height: 12px;
-  color: var(--color-disabled);
+  color: var(--color-text-muted);
 }
 
 .status-step--done .status-step__label,
@@ -153,29 +154,12 @@
 .status-estimate {
   display: flex;
   align-items: center;
-  gap: 16px;
-}
-
-.status-estimate__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--color-brand-dark);
-  color: var(--color-white);
-}
-
-.status-estimate__icon svg { width: 26px; height: 26px; }
-
-.status-estimate__label {
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
   font-size: var(--fs-caption);
-  color: var(--color-text-dark);
+  color: var(--color-brand-dark);
 }
 
-.status-estimate__value {
-  font-size: var(--fs-section-title);
-  font-weight: var(--fw-bold);
-  color: var(--color-black);
-}
+.status-estimate__icon { flex: none; }
+.status-estimate__icon svg { width: 18px; height: 18px; }

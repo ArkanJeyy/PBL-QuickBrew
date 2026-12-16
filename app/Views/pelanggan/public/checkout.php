@@ -74,9 +74,23 @@ require __DIR__ . '/../component/cart-header.php';
         </div>
       </section>
 
+      <fieldset class="checkout-card checkout-payment">
+        <legend class="checkout-card__title">Metode Pembayaran</legend>
+        <div class="pay-options">
+<?php foreach ($metodeList as $value => $label): ?>
+          <label class="pay-option">
+            <input type="radio" name="metode" value="<?= e($value) ?>"<?= $old['metode'] === $value ? ' checked' : '' ?> required>
+            <span class="pay-option__mark" aria-hidden="true"></span>
+            <span class="pay-option__label"><?= e($metodeShort[$value] ?? $label) ?></span>
+          </label>
+<?php endforeach; ?>
+        </div>
+<?php $fieldError('metode'); ?>
+      </fieldset>
+
       <section class="checkout-card" aria-labelledby="customer-title" aria-describedby="customer-help">
         <h2 class="checkout-card__title checkout-card__title--ruled" id="customer-title">Informasi Pemesan (Opsional)</h2>
-        <p class="checkout-customer-help" id="customer-help">Isi email untuk menerima invoice setelah pembayaran lunas. Jika diisi, nama Anda akan tercantum pada invoice.</p>
+        <p class="checkout-customer-help" id="customer-help">Isi email untuk menerima struk setelah pembayaran lunas. Jika diisi, nama Anda akan tercantum pada struk.</p>
         <div class="field">
           <label class="field__label" for="checkout-nama">Nama</label>
           <input class="field__input" type="text" id="checkout-nama" name="nama" value="<?= e($old['nama']) ?>"
@@ -92,20 +106,6 @@ require __DIR__ . '/../component/cart-header.php';
 <?php $fieldError('email'); ?>
         </div>
       </section>
-
-      <fieldset class="checkout-card checkout-payment">
-        <legend class="checkout-card__title">Metode Pembayaran</legend>
-        <div class="pay-options">
-<?php foreach ($metodeList as $value => $label): ?>
-          <label class="pay-option">
-            <input type="radio" name="metode" value="<?= e($value) ?>"<?= $old['metode'] === $value ? ' checked' : '' ?> required>
-            <span class="pay-option__mark" aria-hidden="true"></span>
-            <span class="pay-option__label"><?= e($metodeShort[$value] ?? $label) ?></span>
-          </label>
-<?php endforeach; ?>
-        </div>
-<?php $fieldError('metode'); ?>
-      </fieldset>
 
       <section class="checkout-card" aria-labelledby="note-title">
         <h2 class="checkout-card__title checkout-card__title--ruled" id="note-title">
@@ -141,7 +141,6 @@ require __DIR__ . '/../component/cart-header.php';
               <dl class="confirm-order__info">
                 <div><dt>Pemesan</dt><dd data-confirm-nama></dd></div>
                 <div><dt>Email</dt><dd data-confirm-email></dd></div>
-                <div><dt>Metode Pembayaran</dt><dd data-confirm-metode></dd></div>
                 <div class="confirm-order__info-note"><dt>Catatan</dt><dd data-confirm-catatan></dd></div>
               </dl>
             </section>
@@ -154,15 +153,15 @@ require __DIR__ . '/../component/cart-header.php';
                   <span>Pajak (<?= e((string) round($taxRate * 100)) ?>%)</span>
                   <span data-confirm-tax>Rp 0</span>
                 </div>
-                <div class="checkout-total__row checkout-total__row--grand">
-                  <span>Total</span>
-                  <span data-confirm-total>Rp 0</span>
-                </div>
               </div>
             </section>
           </div>
 
           <div class="sheet__footer confirm-order__footer">
+            <dl class="confirm-order__payment">
+              <div><dt>Metode Pembayaran</dt><dd data-confirm-metode></dd></div>
+              <div><dt>Total</dt><dd data-confirm-total>Rp 0</dd></div>
+            </dl>
             <button type="button" class="btn btn--block" data-confirm-submit>Konfirmasi Pesanan</button>
             <button type="button" class="btn btn--block btn--outline" data-confirm-edit>Edit</button>
           </div>

@@ -12,10 +12,10 @@
 
   var countEl = document.querySelector('[data-cart-count]');
   var emptyEl = document.querySelector('[data-cart-empty]');
+  var footer = document.querySelector('[data-cart-footer]');
   var subtotalEl = document.querySelector('[data-cart-subtotal]');
   var taxEl = document.querySelector('[data-cart-tax]');
   var totalEl = document.querySelector('[data-cart-total]');
-  var checkoutEl = document.querySelector('[data-cart-checkout]');
 
   var dialog = document.querySelector('[data-confirm]');
   var dialogText = dialog ? dialog.querySelector('[data-confirm-text]') : null;
@@ -98,20 +98,15 @@
     });
 
     var tax = Math.round(subtotal * TAX_RATE);
+    var hasItems = items.length > 0;
 
     countEl.textContent = 'Daftar Pesanan (' + quantity + ' Item)';
-    emptyEl.hidden = items.length > 0;
+    countEl.hidden = !hasItems;
+    emptyEl.hidden = hasItems;
+    footer.hidden = !hasItems;
     subtotalEl.textContent = formatRupiah(subtotal);
     taxEl.textContent = formatRupiah(tax);
     totalEl.textContent = formatRupiah(subtotal + tax);
-
-    if (items.length) {
-      checkoutEl.removeAttribute('aria-disabled');
-      checkoutEl.removeAttribute('tabindex');
-    } else {
-      checkoutEl.setAttribute('aria-disabled', 'true');
-      checkoutEl.setAttribute('tabindex', '-1');
-    }
   };
 
   /* Fokus ke tombol stepper ([data-cart-minus] / [data-cart-plus]) pada baris yang sama setelah render ulang. */
@@ -154,9 +149,9 @@
 
       cart.decrement(lineId); // jumlah 1 -> baris terhapus; memicu cart:change -> render ulang
 
-      // Fokus: tombol - item pertama yang tersisa, atau "Tambah Item" bila keranjang kosong
+      // Fokus ke item tersisa atau tautan menu bila keranjang kosong.
       var again = list.querySelector('[data-cart-minus]')
-        || document.querySelector('.cart-actions .btn');
+        || emptyEl.querySelector('a');
       if (again) again.focus();
     });
 

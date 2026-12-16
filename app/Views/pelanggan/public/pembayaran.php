@@ -5,7 +5,7 @@
  * Variabel dari PelangganController::pembayaran():
  *   $order        array|null  Hasil PemesananModel::find(); null bila id/token tidak cocok
  *   $justOrdered  bool        True tepat setelah pesanan dibuat -> keranjang dikosongkan (pembayaran.js)
- *   $statusUrl    string      URL halaman Status Pesanan (tombol "Lihat Status Pesanan")
+ *   $statusUrl    string      URL halaman Status Pesanan (tombol "Lihat Status Pembayaran")
  *   $tableNumber  string|null Nomor meja dari QR
  *   $paymentLabel array       Label status pembayaran (pending => "Belum Dibayar", ...)
  */
@@ -30,11 +30,11 @@ $backLabel   = 'Kembali ke beranda';
 
 // Teks kotak info & judul mengikuti status terbaru dari database
 if ($isFailed) {
-    [$headline, $subline, $notice] = ['Pesanan Dibatalkan', 'Pembayaran tidak diterima', 'Pesanan ini dibatalkan. Silakan hubungi kasir bila ada pertanyaan.'];
+    [$headline, $subline] = ['Pesanan Dibatalkan', 'Silakan hubungi kasir bila ada pertanyaan.'];
 } elseif ($isPaid) {
-    [$headline, $subline, $notice] = ['Pembayaran Diterima', 'Terima kasih, pesanan Anda sedang diproses', 'Pembayaran sudah dikonfirmasi kasir. Pesanan sedang diproses.'];
+    [$headline, $subline] = ['Pembayaran Diterima', 'Pesanan Anda sedang diproses.'];
 } else {
-    [$headline, $subline, $notice] = ['Selesaikan Pembayaran', 'Pesanan telah dibuat, tetapi belum diproses', 'Belum ada pembayaran yang dikonfirmasi. Pesanan belum diproses.'];
+    [$headline, $subline] = ['Selesaikan Pembayaran', 'Pesanan diproses setelah pembayaran dikonfirmasi.'];
 }
 
 require __DIR__ . '/../../layouts/header.php';
@@ -74,13 +74,14 @@ require __DIR__ . '/../component/cart-header.php';
       <p class="pay-amount__label" id="pay-amount-title">Total yang perlu dibayar</p>
       <p class="pay-amount__value"><?= e($totalText) ?></p>
 <?php if ($isQris): ?>
+      <p class="pay-amount__instruction">Pindai QR dengan aplikasi pembayaran Anda</p>
 <?php if (!empty($qrSvg)): ?>
       <?= $qrSvg ?>
 <?php else: ?>
       <img class="pay-qr" src="<?= e($qrImgSrc ?? asset('images/qris-placeholder.svg')) ?>" alt="Kode QRIS untuk membayar <?= e($totalText) ?>">
 <?php endif; ?>
 <?php if ($order['deadline'] !== ''): ?>
-      <p class="pay-amount__deadline">Batas bayar pukul <?= e($order['deadline']) ?></p>
+      <p class="pay-amount__deadline">Batas bayar pukul <strong><?= e($order['deadline']) ?></strong></p>
 <?php endif; ?>
       <a class="btn btn--block btn--outline pay-amount__save" href="<?= e($qrDownloadHref ?? asset('images/qris-placeholder.svg')) ?>"
          download="<?= e($qrDownloadName ?? ('qris-quickbrew-' . ltrim($order['number'], '#') . '.svg')) ?>">Simpan QR</a>
@@ -95,14 +96,12 @@ require __DIR__ . '/../component/cart-header.php';
 <?php endif; ?>
 <?php else: ?>
       <div class="pay-cashier">
-        <p class="pay-cashier__title">Sebutkan <?= e($order['number']) ?> di kasir</p>
-        <p class="pay-cashier__text">Tunjukkan nomor pesanan ini dan lakukan pembayaran <?= e($totalText) ?> kepada kasir</p>
+        <p class="pay-cashier__title">Sebutkan nomor pesanan di kasir</p>
+        <p class="pay-cashier__number"><?= e($order['number']) ?></p>
       </div>
 <?php endif; ?>
     </section>
 <?php endif; ?>
-
-    <p class="pay-notice<?= $isPaid ? ' pay-notice--paid' : '' ?>" role="status"><?= e($notice) ?></p>
 
     <section class="checkout-card" aria-labelledby="pay-summary-title">
       <h3 class="checkout-card__title checkout-card__title--ruled" id="pay-summary-title">Ringkasan Pesanan</h3>

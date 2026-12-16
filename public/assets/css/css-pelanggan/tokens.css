@@ -9,6 +9,7 @@
   --color-primary: #6f4e37;        /* [Figma] Primary/Brown */
   --color-brand-dark: #593e2c;     /* [Figma] warna judul & logo teks (nilai dari kode Figma) */
   --color-text-dark: #2e1f1a;      /* [Figma] Text/Dark */
+  --color-text-muted: #667085;     /* Teks pendukung pada latar terang */
   --color-white: #ffffff;          /* [Figma] */
   --color-black: #000000;          /* [Figma] */
   --color-placeholder: #b2b2b2;    /* [Figma] kartu Menu Favorit (placeholder) */
@@ -22,7 +23,9 @@
   --fw-bold: 700;                  /* [Figma] "Menu Favorit" */
   --fw-extrabold: 800;             /* [Figma] brand & headline */
   --fs-caption: 12px;              /* [Figma] */
+  --fs-card-desc: 11px;            /* Deskripsi kartu menu pelanggan */
   --fs-section-title: 16px;        /* [Figma] */
+  --fs-page-title: 18px;           /* Judul halaman pelanggan */
   --fs-title: 20px;                /* [Figma] */
   --lh-normal: normal;             /* [Figma] headline & judul */
   --lh-body: 15px;                 /* [Figma] subjudul hero */
@@ -38,13 +41,15 @@
   --page-max-width: 480px;         /* [Asumsi] desain hanya mobile 390px; layar lebar dipusatkan */
   --logo-width: 32px;              /* [Figma] */
   --logo-height: 34px;             /* [Figma] */
-  --site-header-height: 76px;      /* [Figma] tinggi header pelanggan */
+  --site-header-height: 56px;      /* Tinggi navbar pelanggan */
   --hero-height: 240px;            /* [Referensi baru] sebelumnya 281px (Figma) */
   --hero-image-opacity: 0.4;       /* [Figma] */
   --button-width: 234px;           /* [Figma] */
   --button-height: 33px;           /* [Figma] */
+  --control-touch-size: 44px;      /* Ukuran minimum kontrol utama pada layar sentuh */
   --card-width: 171px;             /* [Figma] */
   --card-height: 130px;            /* [Figma] */
+  --favorite-image-size: 112px;   /* Sisi foto persegi di Menu Favorit */
   --bottom-bar-height: 61px;       /* [Figma] */
 
   /* Radius & border */
@@ -56,11 +61,12 @@
   --color-disabled: #9ca3af;       /* [Figma] Netral/Disabled (border input, placeholder) */
   --color-success: #22c55e;        /* [Figma] Success/Available */
   --color-error: #ef4444;          /* [Figma] Error/Not Available */
+  --color-stock-available: #15803d; /* Latar status stok dengan teks putih */
+  --color-stock-soldout: #b91c1c;
   --color-overlay-modal: rgba(0, 0, 0, 0.4);    /* [Figma] overlay modal pencarian (hitam 40%) */
   --color-overlay-dropdown: rgba(0, 0, 0, 0.2); /* [Asumsi] overlay dropdown; nilai SVG Figma belum terbaca */
   --color-image-dim: rgba(0, 0, 0, 0.2);        /* [Figma] overlay pada foto Beef Toast */
 
-  --fs-micro: 6px;                 /* [Figma] teks chip di hasil pencarian */
   --fs-small: 8px;                 /* [Figma] deskripsi menu */
   --fs-search-result: 13px;        /* [Figma] nama menu & input di modal pencarian */
   --fs-empty: 14px;                /* [Figma] teks state kosong pencarian */
@@ -77,6 +83,7 @@
   --menu-image-size: 110px;        /* [Figma] foto di kartu menu */
   --menu-card-gap: 19.2px;         /* [Figma] pitch kartu 154,2px (tinggi 135px) */
   --add-button-size: 30px;         /* [Figma] */
+  --add-button-target: var(--control-touch-size);
 
   /* ===== Tambahan pop-up Customization ===== */
   --radius-sheet: 25px;            /* [Figma] sudut atas bottom sheet */
@@ -89,18 +96,16 @@
 
   /* ===== Tambahan halaman Keranjang (Cart - HiFi) ===== */
   --color-summary-bg: rgba(217, 217, 217, 0.4); /* [Figma] kartu ringkasan pembayaran */
-  --cart-footer-height: 222px;     /* [Figma] panel bawah y=622..844 */
   --cart-thumb-size: 90px;         /* [Figma] foto item keranjang */
   --cart-action-size: 30px;        /* [Figma] tombol ubah/hapus */
   --fs-summary: 13px;              /* [Figma] label Subtotal/Tax */
   --fs-summary-value: 14px;        /* [Figma] nilai Subtotal/Tax */
 
-  --fs-badge: 10px;                /* [Asumsi] angka badge keranjang */
+  --fs-badge: 10px;                /* Ukuran teks badge keranjang dan status pencarian */
 
   /* ===== Landing page baru (referensi gambar) - nilai diperkirakan dari gambar beresolusi kecil ===== */
   --color-icon-bg: #f1e5d8;        /* [Asumsi] lingkaran ikon kartu fitur */
   --fs-subtitle: 10px;             /* [Asumsi] subjudul "Kenapa pilih QuickBrew?" */
-  --fs-card-desc: 7px;             /* [Asumsi] deskripsi kartu menu favorit */
   --fs-footer: 9px;                /* [Asumsi] teks hak cipta footer */
 
   /* ===== Stepper jumlah di daftar menu (referensi screenshot) & jarak section ===== */
@@ -110,5 +115,4 @@
 
   /* ===== Halaman Pembayaran (referensi screenshot) ===== */
   --color-warning-bg: #f9d27c;     /* [Asumsi] badge "Belum Dibayar" (kuning) */
-  --color-notice-bg: #f5ebe1;      /* [Asumsi] kotak info "Belum ada pembayaran yang dikonfirmasi" (krem) */
 }

@@ -15,7 +15,7 @@
 
 .receipt-toolbar {
   display: flex;
-  min-height: 36px;
+  min-height: var(--site-header-height);
   align-items: center;
   gap: 6px;
   padding: 0 8px;
@@ -31,8 +31,8 @@
 .receipt-toolbar__action {
   display: grid;
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: var(--control-touch-size);
+  height: var(--control-touch-size);
   place-items: center;
   padding: 0;
   border: 0;

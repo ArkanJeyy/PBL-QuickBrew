@@ -120,7 +120,7 @@ final class PelangganController
 
     /**
      * Halaman Menu: hanya kerangka halaman. Daftar menu & kategori dimuat menu.js dari API
-     * GET /api/menu.php (MenuController). Opsi kustomisasi belum ada di API -> tetap dari file.
+     * GET /api/pelanggan/menu.php (MenuController), termasuk opsi aktif saat kustomisasi dibuka.
      */
     public function menu(): void
     {
@@ -139,7 +139,6 @@ final class PelangganController
         view('pelanggan/public/menu', [
             'menuApiUrl'    => BASE_URL . '/api/pelanggan/menu.php',
             'categoryIcons' => $categoryIcons,
-            'custOptions'   => require APP_ROOT . '/app/Models/customization-options.php',
             'tableNumber'   => $this->tableNumber(),
             'orders'        => $orders, // kartu "Pesanan Saya" setelah keranjang dikosongkan
             // popup "pesanan belum dibayar" saat menambah menu
@@ -154,7 +153,6 @@ final class PelangganController
         }
 
         view('pelanggan/public/cart', [
-            'custOptions' => require APP_ROOT . '/app/Models/customization-options.php', // pop-up ubah minuman
             'tableNumber' => $this->tableNumber(),
         ]);
     }

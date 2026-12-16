@@ -40,7 +40,7 @@
   justify-content: space-between;
   gap: 8px;
   height: var(--site-header-height);
-  padding: 36px var(--space-page) 0;
+  padding: 0 var(--space-page);
   background: var(--color-white);
   box-shadow: inset 0 -1px 0 var(--color-divider);
 }
@@ -291,26 +291,52 @@
   line-height: 1;
 }
 
-.chip--available { background: var(--color-success); }
-.chip--soldout { background: var(--color-error); }
+.chip--available { background: var(--color-stock-available); }
+.chip--soldout { background: var(--color-stock-soldout); }
 
 .chip--small {
-  width: 40px;
-  height: 14px;
-  font-size: var(--fs-micro);
+  width: auto;
+  height: 16px;
+  padding-inline: 6px;
+  font-size: var(--fs-badge);
   font-weight: var(--fw-regular);
 }
+
+/* ===== Foto dan aksi kartu menu ===== */
+.menu-photo {
+  aspect-ratio: 1;
+  align-self: start;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.menu-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.menu-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-height: var(--add-button-target);
+}
+
+.menu-card-actions > :is(.btn-add, .qty-stepper) { margin-inline-start: auto; }
 
 /* ===== Tombol tambah ===== */
 .btn-add {
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--add-button-size);
-  height: var(--add-button-size);
+  width: var(--add-button-target);
+  height: var(--add-button-target);
   padding: 0;
   border: 0;
-  background: url("../../images/icons/btn-add-bg.svg") center / 100% 100% no-repeat;
+  background: url("../../images/icons/btn-add-bg.svg") center / var(--add-button-size) var(--add-button-size) no-repeat;
   cursor: pointer;
 }
 
@@ -436,14 +462,14 @@
 .field__input {
   display: block;
   width: 100%;
-  height: 40px;
-  padding: 0 18px;
+  min-height: var(--control-touch-size);
+  padding: 8px 14px;
   border: var(--border-input);
   border-radius: 8px;
   background: var(--color-white);
   color: var(--color-text-dark);
   font: inherit;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-section-title);
 }
 
 .field__input--area {
@@ -454,11 +480,12 @@
   resize: vertical;
 }
 
-.field__input::placeholder { color: var(--color-disabled); opacity: 1; }
+.field__input::placeholder { color: var(--color-text-muted); opacity: 1; }
 
 .field__input:focus-visible {
   border-color: var(--color-primary);
-  outline: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 
 /* Pintasan invoice pada halaman pelanggan */
