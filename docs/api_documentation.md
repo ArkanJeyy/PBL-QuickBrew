@@ -4147,3 +4147,32 @@ Keamanan autentikasi API diselaraskan dengan autentikasi halaman web.
 Pengujian keamanan autentikasi diperbarui pada `tests/auth_staf_test.php`.
 
 Tidak terdapat perubahan skema database maupun alur login dan logout halaman web.
+
+---
+
+## 20. Pembatasan Riwayat API Kasir
+
+Akses riwayat pesanan kasir dibatasi maksimal 14 hari kalender, termasuk hari ini, berdasarkan zona waktu Asia/Jakarta.
+
+### Ketentuan Akses
+
+| Akses | Kasir | Owner |
+|---|---|---|
+| Daftar pesanan 14 hari terakhir | Diizinkan | Diizinkan |
+| Daftar pesanan lebih dari 14 hari | Ditolak | Diizinkan |
+| Detail pesanan lebih dari 14 hari | Ditolak | Diizinkan |
+| Ubah status pesanan lebih dari 14 hari | Ditolak | Diizinkan |
+
+### Perubahan API
+
+- Pembatasan diterapkan pada method `index()`, `list()`, `show()`, dan `updateStatus()`.
+- API mengembalikan HTTP 403 apabila kasir mengakses pesanan di luar batas riwayat.
+- Parameter tanggal tidak valid atau melebihi hari ini mengembalikan HTTP 400.
+- Daftar pesanan kasir tanpa parameter tanggal menggunakan tanggal hari ini.
+- Owner tetap dapat mengakses seluruh riwayat pesanan.
+
+### Pengujian
+
+Menambahkan 16 skenario pengujian pada `tests/filter_tanggal_pesanan_test.php`.
+
+Tidak terdapat perubahan skema database maupun endpoint baru.
