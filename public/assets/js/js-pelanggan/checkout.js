@@ -109,7 +109,7 @@
         size: item.size,
         type: item.type,
         sugar: item.sugar,
-        ice: item.ice,
+        ice: item.type === 'Ice' ? item.ice : undefined,
         addons: item.addons.map(function (a) { return a.id; }),
         catatan_item: item.catatan || null
       };

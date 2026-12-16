@@ -19,6 +19,7 @@
     var quantity = Math.floor(Number(raw.quantity));
     var unitPrice = Number(raw.unitPrice);
     if (!raw.id || !raw.name || !isFinite(unitPrice) || !(quantity >= 1)) return null;
+    var type = raw.type ? String(raw.type) : '';
     return {
       lineId: String(raw.lineId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8))),
       id: String(raw.id),
@@ -30,9 +31,9 @@
       customizable: raw.customizable != null ? Boolean(raw.customizable) : Boolean(raw.size),
       quantity: quantity,
       size: raw.size ? String(raw.size) : '',
-      type: raw.type ? String(raw.type) : '',
+      type: type,
       sugar: raw.sugar ? String(raw.sugar) : '',
-      ice: raw.ice ? String(raw.ice) : '',
+      ice: type === 'Ice' && raw.ice ? String(raw.ice) : '',
       catatan: typeof raw.catatan === 'string' ? raw.catatan.trim() : '',
       addons: Array.isArray(raw.addons) ? raw.addons.map(function (a) {
         return { id: String(a.id), label: String(a.label), price: Number(a.price) || 0 };

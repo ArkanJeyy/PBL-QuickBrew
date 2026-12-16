@@ -227,6 +227,9 @@ final class PemesananModel
 
                 // Validasi pilihan wajib minuman.
                 foreach (['size', 'type', 'sugar', 'ice'] as $key) {
+                    if ($key === 'ice' && $raw['type'] !== 'Ice') {
+                        continue;
+                    }
                     $value = $raw[$key] ?? null;
 
                     if (
