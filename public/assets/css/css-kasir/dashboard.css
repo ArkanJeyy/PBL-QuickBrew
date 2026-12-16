@@ -2635,6 +2635,11 @@ body {
   }
 }
 
+.struk-modal-box .verify-item-thumb,
+.struk-modal-box .verify-badge-rows {
+  display: none !important;
+}
+
 .detail-modal-box.is-kitchen-receipt .detail-meta-payment,
 .detail-modal-box.is-kitchen-receipt .detail-item-price,
 .detail-modal-box.is-kitchen-receipt .detail-sub-row,

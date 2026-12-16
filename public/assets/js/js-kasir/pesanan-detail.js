@@ -715,7 +715,7 @@
         badgeStatus.textContent = pres.badgeStatusText;
       }
 
-      K.renderVerifyModalItems(smItemsList, order.items || [], assetsUrl, true);
+      K.renderVerifyModalItems(smItemsList, order.items || [], assetsUrl, true, true);
     });
   }
 
