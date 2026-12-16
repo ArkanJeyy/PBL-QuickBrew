@@ -175,14 +175,45 @@
   });
 
   /* ===================== FALLBACK GAMBAR RUSAK ===================== */
+  function showThumbPlaceholder(imgEl) {
+    if (!imgEl) return;
+    var ph = imgEl.nextElementSibling;
+    if (ph && ph.classList.contains('owner-card-thumb-placeholder')) {
+      imgEl.classList.add('is-hidden');
+      ph.classList.remove('is-hidden');
+    } else if (fallbackImgUrl && imgEl.src !== fallbackImgUrl) {
+      imgEl.src = fallbackImgUrl;
+    }
+  }
+
   function attachImageFallback(imgEl) {
     if (!imgEl) return;
+    if (imgEl.complete && imgEl.naturalWidth === 0) {
+      showThumbPlaceholder(imgEl);
+      return;
+    }
     imgEl.addEventListener('error', function onErr() {
       imgEl.removeEventListener('error', onErr);
-      if (fallbackImgUrl && imgEl.src !== fallbackImgUrl) {
-        imgEl.src = fallbackImgUrl;
-      }
+      showThumbPlaceholder(imgEl);
     });
+  }
+
+  function createThumbPlaceholder(nama) {
+    var box = document.createElement('div');
+    box.className = 'owner-card-thumb-placeholder';
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', 'Gambar ' + String(nama || 'menu') + ' tidak tersedia');
+    box.appendChild(createSvgIcon(
+      '<svg class="owner-thumb-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="3" y="3" width="18" height="18" rx="2"></rect>' +
+      '<circle cx="8.5" cy="8.5" r="1.5"></circle>' +
+      '<path d="m21 15-5-5L5 21"></path></svg>'
+    ));
+    var lbl = document.createElement('span');
+    lbl.className = 'owner-thumb-placeholder-text';
+    lbl.textContent = 'Tidak ada gambar';
+    box.appendChild(lbl);
+    return box;
   }
 
   document.querySelectorAll('.owner-card-thumb').forEach(attachImageFallback);
@@ -237,10 +268,12 @@
     filtered.forEach(function (item) {
       var id        = Number(item.id || 0);
       var nama      = String(item.name || '');
-      var desc      = String(item.description || '').trim() || '-';
+      var desc      = String(item.description || '').trim() || 'Belum ada deskripsi.';
       var harga     = Number(item.price || 0);
       var kat       = String(item.category || 'minuman');
       var available = isMenuAvailable(item);
+      var rawImg    = String(item.image || '').trim();
+      var hasImage  = rawImg !== '' && rawImg !== 'images/logo.png';
 
       var card = document.createElement('article');
       card.className = 'owner-menu-card';
@@ -309,16 +342,21 @@
       kebabWrap.appendChild(kebabMenu);
       card.appendChild(kebabWrap);
 
-      // Gambar
+      // Gambar (Frame 168x168 seragam dengan Menu Kasir)
       var thumbWrap = document.createElement('div');
       thumbWrap.className = 'owner-card-thumb-wrap';
-      var img = document.createElement('img');
-      img.className = 'owner-card-thumb';
-      img.loading = 'lazy';
-      img.alt = nama;
-      img.src = resolveImageUrl(item.image);
-      attachImageFallback(img);
-      thumbWrap.appendChild(img);
+      var placeholderEl = createThumbPlaceholder(nama);
+      if (hasImage) {
+        var img = document.createElement('img');
+        img.className = 'owner-card-thumb';
+        img.loading = 'lazy';
+        img.alt = nama;
+        img.src = resolveImageUrl(rawImg);
+        placeholderEl.classList.add('is-hidden');
+        attachImageFallback(img);
+        thumbWrap.appendChild(img);
+      }
+      thumbWrap.appendChild(placeholderEl);
       card.appendChild(thumbWrap);
 
       // Nama & Deskripsi
