@@ -27,6 +27,7 @@
   var popupNote = popup.querySelector('[data-popup-note]');
   var optionsPanel = popup.querySelector('[data-popup-options]');
   var optionGroups = Array.prototype.slice.call(popup.querySelectorAll('[data-option-group]'));
+  var iceGroup = popup.querySelector('[data-option-group="ice"]');
   var addonGroup = popup.querySelector('[data-addon-group]');
   var optionTemplate = document.getElementById('cust-option-template');
   var addonTemplate = document.getElementById('cust-addon-template');
@@ -47,7 +48,7 @@
   };
 
   var radios = function () {
-    return Array.prototype.slice.call(popup.querySelectorAll('input[type="radio"]'));
+    return Array.prototype.slice.call(popup.querySelectorAll('input[type="radio"]:enabled'));
   };
 
   var addonBoxes = function () {
@@ -69,8 +70,12 @@
   };
 
   var refresh = function () {
+    iceGroup.hidden = selectedValue('type') !== 'Ice';
+    Array.prototype.forEach.call(iceGroup.querySelectorAll('input'), function (input) {
+      input.disabled = iceGroup.hidden;
+    });
     var valid = ready && optionGroups.every(function (group) {
-      return selectedValue(group.getAttribute('data-option-group')) !== null;
+      return group.hidden || selectedValue(group.getAttribute('data-option-group')) !== null;
     });
     qtyEl.textContent = String(state.qty);
     totalEl.textContent = valid ? 'Total: ' + formatRupiah(unitPrice() * state.qty) : 'Total: —';
@@ -78,7 +83,7 @@
   };
 
   var selectedValue = function (name) {
-    var input = popup.querySelector('input[name="' + name + '"]:checked');
+    var input = popup.querySelector('input[name="' + name + '"]:checked:enabled');
     return input ? input.value : null;
   };
 
@@ -93,18 +98,22 @@
       var key = section.getAttribute('data-option-group');
       var group = options[key];
       var row = section.querySelector('.option-row');
-      if (line && group.options.indexOf(line[key]) === -1) lostSelections = true;
+      var selected = line ? line[key] : group.options[0];
+      if (key === 'ice' && (!line || line.type !== 'Ice' || !line.ice)) {
+        selected = group.options.indexOf('Normal Ice') !== -1 ? 'Normal Ice' : group.options[0];
+      }
+      if (line && group.options.indexOf(selected) === -1) lostSelections = true;
 
       section.querySelector('.cust-section__label').textContent = group.label;
       row.textContent = '';
-      group.options.forEach(function (value, index) {
+      group.options.forEach(function (value) {
         var option = optionTemplate.content.firstElementChild.cloneNode(true);
         var input = option.querySelector('input');
         var price = Number((group.prices || {})[value]) || 0;
         var priceLabel = option.querySelector('.option__price');
         input.name = key;
         input.value = value;
-        input.checked = line ? value === line[key] : index === 0;
+        input.checked = value === selected;
         input.setAttribute('data-price', price);
         option.querySelector('.option__face').textContent = value;
         priceLabel.hidden = price <= 0;
