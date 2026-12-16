@@ -477,7 +477,7 @@
       if (pres.status !== 'menunggu_pembayaran') {
         closeQrisModal();
         K.showToast(toastContainer, 'info', 'Status pesanan ini sudah berubah. Memuat ulang daftar...');
-        fetchSnapshot(state.status, state.q, state.hal, state.per, state.tanggal, true);
+        refreshSnapshot(state.status, state.q, state.hal, state.per, null, state.tanggal);
         return;
       }
       var sum   = K.summarizeOrderItems(order.items || []);

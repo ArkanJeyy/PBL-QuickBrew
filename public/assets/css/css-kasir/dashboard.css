@@ -2614,7 +2614,7 @@ body {
     width: 100%;
     align-items: flex-start;
   }
-  .top-header-right .date-dropdown-menu {
+  .kasir-main:not(.owner-main) .date-dropdown-menu {
     left: 0;
     right: auto;
     max-width: calc(100vw - 28px);
@@ -2622,6 +2622,12 @@ body {
   .header-top-row {
     width: 100%;
     justify-content: flex-end;
+  }
+  .top-header-divider .header-top-row,
+  .owner-topbar .header-top-row {
+    width: auto;
+    flex: 1;
+    min-width: 0;
   }
   .donut-chart-container {
     flex-direction: column;
