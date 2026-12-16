@@ -75,10 +75,18 @@ function requestPesanan(
 
     $controller = new KasirPemesananController();
 
-    if ($action === 'index') {
-        $controller->index();
-    } else {
-        $controller->list();
+    switch ($action) {
+        case 'index':
+            $controller->index();
+            break;
+
+        case 'show':
+            $controller->show();
+            break;
+
+        default:
+            $controller->list();
+            break;
     }
 
     $output = (string) ob_get_clean();
@@ -797,6 +805,8 @@ try {
     // 9. Pengujian API melalui controller
     // =====================================================
 
+    $_SESSION['staf'] = $akunStaf['admin'];
+
     $response = requestPesanan([
         'tanggal' => $tanggalLama,
         'q' => $prefix,
@@ -864,7 +874,7 @@ try {
         'q' => $prefix,
     ]);
 
-    $_SESSION['staf']['role'] = 'admin';
+    $_SESSION['staf'] = $akunStaf['admin'];
 
     $adminResponse = requestPesanan([
         'tanggal' => $tanggalLama,
@@ -876,7 +886,7 @@ try {
         'Admin dapat mengakses API list'
     );
 
-    $_SESSION['staf']['role'] = 'kasir';
+    $_SESSION['staf'] = $akunStaf['kasir'];
 
     // =====================================================
     // 10. Validasi parameter API
@@ -933,6 +943,8 @@ try {
         'API lama tetap mengembalikan array pesanan'
     );
 
+    $_SESSION['staf'] = $akunStaf['admin'];
+
     $legacyDate = requestPesanan([
         'tanggal' => $tanggalLama,
         'limit' => '200',
@@ -959,6 +971,8 @@ try {
         'API lama mendukung filter tanggal'
     );
 
+    $_SESSION['staf'] = $akunStaf['kasir'];
+
     $legacyInvalid = requestPesanan([
         'tanggal' => '2026-02-30',
     ], 'index');
@@ -977,6 +991,212 @@ try {
         'API lama menolak tanggal mengandung NUL'
     );
 
+    // =====================================================
+    // 12. Pembatasan riwayat API kasir 14 hari
+    // =====================================================
+
+    $tanggalBatas = $today
+        ->modify('-13 days')
+        ->format('Y-m-d');
+
+    $tanggalDiLuarBatas = $today
+        ->modify('-14 days')
+        ->format('Y-m-d');
+
+    $idBatas = buatPesananUji(
+        $pdo,
+        $mejaId,
+        $prefix . '-Batas14Hari',
+        'selesai',
+        $tanggalBatas . ' 00:00:00'
+    );
+
+    $idDiLuarBatas = buatPesananUji(
+        $pdo,
+        $mejaId,
+        $prefix . '-DiLuarBatas',
+        'selesai',
+        $tanggalDiLuarBatas . ' 23:59:59'
+    );
+
+    $idAktifLama = buatPesananUji(
+        $pdo,
+        $mejaId,
+        $prefix . '-AktifLama',
+        'diproses',
+        $tanggalDiLuarBatas . ' 12:00:00'
+    );
+
+    $_SESSION['staf'] = $akunStaf['kasir'];
+
+    // Kasir: hari ini.
+    $response = requestPesanan([
+        'tanggal' => $hariIni,
+    ]);
+
+    check(
+        $response['status'] === 200,
+        'Kasir dapat mengakses pesanan hari ini'
+    );
+
+    // Kasir: batas hari ke-14.
+    $response = requestPesanan([
+        'tanggal' => $tanggalBatas,
+    ]);
+
+    check(
+        $response['status'] === 200,
+        'Kasir dapat mengakses batas hari ke-14'
+    );
+
+    // Kasir: hari ke-15.
+    $response = requestPesanan([
+        'tanggal' => $tanggalDiLuarBatas,
+    ]);
+
+    check(
+        $response['status'] === 403,
+        'Kasir ditolak mengakses riwayat hari ke-15'
+    );
+
+    // Kasir: riwayat lama melalui index.
+    $response = requestPesanan([
+        'tanggal' => $tanggalDiLuarBatas,
+    ], 'index');
+
+    check(
+        $response['status'] === 403,
+        'API index membatasi riwayat kasir'
+    );
+
+    // Kasir: detail dalam batas.
+    $response = requestPesanan([
+        'id' => $idBatas,
+    ], 'show');
+
+    check(
+        $response['status'] === 200,
+        'Kasir dapat membuka detail pada batas hari ke-14'
+    );
+
+    // Kasir: detail di luar batas.
+    $response = requestPesanan([
+        'id' => $idDiLuarBatas,
+    ], 'show');
+
+    check(
+        $response['status'] === 403,
+        'Kasir ditolak membuka detail pesanan lama'
+    );
+
+    // Kasir: pesanan aktif tetap dibatasi.
+    $response = requestPesanan([
+        'id' => $idAktifLama,
+    ], 'show');
+
+    check(
+        $response['status'] === 403,
+        'Pesanan aktif lama tetap tidak dapat diakses kasir'
+    );
+
+    // Kasir: tanggal berbentuk array.
+    $response = requestPesanan([
+        'tanggal' => [$hariIni],
+    ], 'index');
+
+    check(
+        $response['status'] === 400,
+        'API index menolak parameter tanggal array'
+    );
+
+    // Kasir: tanggal masa depan.
+    $response = requestPesanan([
+        'tanggal' => $besok,
+    ], 'index');
+
+    check(
+        $response['status'] === 400,
+        'API index menolak tanggal masa depan'
+    );
+
+    // Owner tidak dibatasi riwayat.
+    $_SESSION['staf'] = $akunStaf['admin'];
+
+    $response = requestPesanan([
+        'tanggal' => $tanggalDiLuarBatas,
+    ]);
+
+    check(
+        $response['status'] === 200,
+        'Owner dapat mengakses daftar pesanan lama'
+    );
+
+    $response = requestPesanan([
+        'tanggal' => $tanggalDiLuarBatas,
+    ], 'index');
+
+    check(
+        $response['status'] === 200,
+        'Owner dapat mengakses riwayat lama melalui index'
+    );
+
+    $response = requestPesanan([
+        'id' => $idDiLuarBatas,
+    ], 'show');
+
+    check(
+        $response['status'] === 200,
+        'Owner dapat membuka detail pesanan lama'
+    );
+
+    $response = requestPesanan([
+        'id' => $idAktifLama,
+    ], 'show');
+
+    check(
+        $response['status'] === 200,
+        'Owner dapat membuka pesanan aktif lama'
+    );
+
+    // Uji helper otorisasi yang digunakan show dan updateStatus.
+    $controllerRiwayat = new KasirPemesananController();
+
+    $methodAkses = new ReflectionMethod(
+        KasirPemesananController::class,
+        'bolehAksesPesanan'
+    );
+
+    $methodAkses->setAccessible(true);
+
+    $orderLama = PemesananModel::detail($idAktifLama);
+    $orderBatas = PemesananModel::detail($idBatas);
+
+    check(
+        $methodAkses->invoke(
+            $controllerRiwayat,
+            $orderLama,
+            $akunStaf['kasir']
+        ) === false,
+        'Otorisasi perubahan pesanan lama menolak kasir'
+    );
+
+    check(
+        $methodAkses->invoke(
+            $controllerRiwayat,
+            $orderBatas,
+            $akunStaf['kasir']
+        ) === true,
+        'Otorisasi pesanan dalam batas mengizinkan kasir'
+    );
+
+    check(
+        $methodAkses->invoke(
+            $controllerRiwayat,
+            $orderLama,
+            $akunStaf['admin']
+        ) === true,
+        'Otorisasi pesanan lama mengizinkan owner'
+    );
 } catch (Throwable $e) {
     check(
         false,
