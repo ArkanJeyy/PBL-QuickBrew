@@ -563,6 +563,7 @@ if ($isHariIni) {
                 <div>
                     <h3 class="verify-modal-title" id="strukModalTitle">Cetak Struk</h3>
                 </div>
+                <span class="struk-print-brand">Pesanan - QuickBrew</span>
                 <button type="button" class="verify-modal-close" id="btnCloseStrukModal" aria-label="Tutup">&times;</button>
             </div>
 
