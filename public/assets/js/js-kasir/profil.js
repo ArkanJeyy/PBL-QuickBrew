@@ -46,72 +46,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 dropdownBtn.setAttribute('aria-expanded', 'false');
             }
         });
-    }
 
-    /* ===================== MODAL UBAH PASSWORD ===================== */
-    const modalOverlay = document.getElementById('passwordModalOverlay');
-    const btnOpenModal = document.getElementById('btnOpenPasswordModal');
-    const btnCancel    = document.getElementById('btnCancelPasswordModal');
-    const btnSave      = document.getElementById('btnSavePassword');
-    const formPassword = document.getElementById('formChangePassword');
-
-    function openPasswordModal() {
-        if (modalOverlay) {
-            modalOverlay.classList.add('active');
-            const currentPassInput = document.getElementById('currentPassword');
-            if (currentPassInput) currentPassInput.focus();
-        }
-    }
-
-    function closePasswordModal() {
-        if (modalOverlay) {
-            modalOverlay.classList.remove('active');
-            if (formPassword) formPassword.reset();
-        }
-    }
-
-    if (btnOpenModal) btnOpenModal.addEventListener('click', openPasswordModal);
-    if (btnCancel)    btnCancel.addEventListener('click', closePasswordModal);
-
-    if (btnSave) {
-        btnSave.addEventListener('click', function () {
-            const currentPassword = document.getElementById('currentPassword');
-            const newPassword     = document.getElementById('newPassword');
-            const confirmPassword = document.getElementById('confirmPassword');
-
-            if (!currentPassword.value || !newPassword.value || !confirmPassword.value) {
-                alert('Silakan lengkapi semua kolom password.');
-                return;
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                dropdownWrapper.classList.remove('active');
+                dropdownBtn.setAttribute('aria-expanded', 'false');
             }
-
-            if (newPassword.value.length < 8) {
-                alert('Password baru minimal 8 karakter.');
-                return;
-            }
-
-            if (newPassword.value !== confirmPassword.value) {
-                alert('Konfirmasi password baru tidak cocok.');
-                return;
-            }
-
-            alert('Password berhasil diperbarui (Simulasi tampilan).');
-            closePasswordModal();
         });
     }
-
-    // Tutup modal jika klik di luar area box
-    if (modalOverlay) {
-        modalOverlay.addEventListener('click', function (e) {
-            if (e.target === modalOverlay) closePasswordModal();
-        });
-    }
-
-    // Tutup modal dengan tombol Escape
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && modalOverlay && modalOverlay.classList.contains('active')) {
-            closePasswordModal();
-        }
-    });
 
     /* ===================== SIMPAN PERUBAHAN PROFIL ===================== */
     const btnSaveProfile = document.querySelector('.btn-save-profile');

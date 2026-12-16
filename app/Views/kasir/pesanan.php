@@ -77,7 +77,7 @@ if ($isHariIni) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/pesanan.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/pesanan.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/pesanan.css')) ?>">
 
     <!-- Tailwind CDN dengan prefix tw- -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -184,7 +184,7 @@ if ($isHariIni) {
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
-                    <a href="<?= e($pesananTabUrl('menunggu', '', 1)) ?>" class="btn-icon-bell" id="btnBellPending" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
+                    <a href="<?= e($pesananTabUrl('menunggu', '', 1)) ?>" class="btn-icon-bell" id="btnBellPending" aria-label="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -347,7 +347,7 @@ if ($isHariIni) {
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
                     </button>
-                    <input type="text" id="searchPesanan" name="q" value="<?= e($cari) ?>" class="search-input" placeholder="Cari ID, meja, atau nama..">
+                    <input type="text" id="searchPesanan" name="q" value="<?= e($cari) ?>" class="search-input" placeholder="Cari ID, meja, atau nama.." aria-label="Cari pesanan berdasarkan ID, meja, atau nama">
                     <?php if ($cari !== ''): ?>
                         <a href="<?= e($pesananTabUrl($statusFilter, '', 1)) ?>" class="search-clear-btn" title="Hapus pencarian" aria-label="Hapus pencarian">&times;</a>
                     <?php endif; ?>
@@ -468,11 +468,11 @@ if ($isHariIni) {
     ?>
 
     <!-- ==================== MODAL 2: VERIFIKASI PEMBAYARAN QRIS (POST + CSRF) ==================== -->
-    <div class="modal-overlay" id="qrisVerifyModal">
+    <div class="modal-overlay" id="qrisVerifyModal" role="dialog" aria-modal="true" aria-labelledby="qrisVerifyModalTitle">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Verifikasi Pembayaran QRIS</h3>
+                    <h3 class="verify-modal-title" id="qrisVerifyModalTitle">Verifikasi Pembayaran QRIS</h3>
                     <p class="verify-modal-subtitle">Sinkronkan status pembayaran digital pelanggan.</p>
                 </div>
                 <button type="button" class="verify-modal-close" id="btnCloseQrisModal" aria-label="Tutup">&times;</button>
@@ -557,12 +557,13 @@ if ($isHariIni) {
     </div>
 
     <!-- ==================== MODAL 3: CETAK STRUK DAPUR (TANPA HARGA) ==================== -->
-    <div class="modal-overlay" id="strukModal">
+    <div class="modal-overlay" id="strukModal" role="dialog" aria-modal="true" aria-labelledby="strukModalTitle">
         <div class="verify-modal-box struk-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Cetak Struk</h3>
+                    <h3 class="verify-modal-title" id="strukModalTitle">Cetak Struk</h3>
                 </div>
+                <span class="struk-print-brand">Pesanan - QuickBrew</span>
                 <button type="button" class="verify-modal-close" id="btnCloseStrukModal" aria-label="Tutup">&times;</button>
             </div>
 
@@ -604,7 +605,7 @@ if ($isHariIni) {
     </div>
 
     <!-- ==================== MODAL KONFIRMASI AKSI STATUS (SIAP / SELESAI / BATAL) ==================== -->
-    <div class="modal-overlay" id="confirmModal">
+    <div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
         <form class="modal-box" id="confirmModalForm" method="POST" action="<?= e($pesananUrl) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="pesanan_id" id="confirmOrderId" value="">

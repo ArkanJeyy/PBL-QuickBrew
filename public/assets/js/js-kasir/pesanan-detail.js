@@ -191,7 +191,7 @@
         bBatal2.type = 'button';
         bBatal2.id = 'btnOpenCancelModal';
         acts.appendChild(bBatal2);
-      } else if (pres.status === 'diproses' || pres.status === 'dibayar') {
+      } else if (pres.status === 'diproses') {
         var bSiap = el('button', 'btn-detail-primary btn-detail-status', 'Siap Antar');
         bSiap.type = 'button';
         bSiap.setAttribute('data-order-id', String(order.id));
@@ -449,6 +449,12 @@
 
       var order = result.data;
       var pres  = K.mapOrderPresentation(order);
+      if (pres.status !== 'menunggu_pembayaran') {
+        closeTunaiModal();
+        K.showToast(toastContainer, 'info', 'Status pesanan ini sudah berubah. Memuat ulang rincian...');
+        fetchDetailSnapshot();
+        return;
+      }
       var sum   = K.summarizeOrderItems(order.items || []);
 
       tunaiLoading = false;
@@ -524,6 +530,8 @@
         var json = result.json;
         if (json && json.flash && json.flash.pesan) {
           K.showToast(toastContainer, json.flash.tipe || (result.ok ? 'sukses' : 'galat'), json.flash.pesan);
+        } else if (!result.ok) {
+          K.showToast(toastContainer, 'galat', (json && json.message) || 'Gagal memproses pembayaran tunai.');
         }
         if (json && json.order) {
           applyOrderUpdate(
@@ -586,6 +594,12 @@
 
       var order = result.data;
       var pres  = K.mapOrderPresentation(order);
+      if (pres.status !== 'menunggu_pembayaran') {
+        closeQrisModal();
+        K.showToast(toastContainer, 'info', 'Status pesanan ini sudah berubah. Memuat ulang rincian...');
+        fetchDetailSnapshot();
+        return;
+      }
       var sum   = K.summarizeOrderItems(order.items || []);
       qrisLoading = false;
 
@@ -634,6 +648,8 @@
         var json = result.json;
         if (json && json.flash && json.flash.pesan) {
           K.showToast(toastContainer, json.flash.tipe || (result.ok ? 'info' : 'galat'), json.flash.pesan);
+        } else if (!result.ok) {
+          K.showToast(toastContainer, 'galat', (json && json.message) || 'Gagal mengecek status pembayaran QRIS.');
         }
         if (json && json.order) {
           applyOrderUpdate(
@@ -699,7 +715,7 @@
         badgeStatus.textContent = pres.badgeStatusText;
       }
 
-      K.renderVerifyModalItems(smItemsList, order.items || [], assetsUrl, true);
+      K.renderVerifyModalItems(smItemsList, order.items || [], assetsUrl, true, true);
     });
   }
 

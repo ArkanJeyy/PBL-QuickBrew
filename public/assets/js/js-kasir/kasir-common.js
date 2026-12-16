@@ -504,7 +504,7 @@
   /**
    * Render daftar item bergambar + kustomisasi untuk modal 2 kolom di halaman Pesanan.
    */
-  function renderVerifyModalItems(container, items, assetsBaseUrl, hidePrices) {
+  function renderVerifyModalItems(container, items, assetsBaseUrl, hidePrices, hideImages) {
     if (!container) return;
     while (container.firstChild) {
       container.removeChild(container.firstChild);
@@ -529,13 +529,15 @@
       var head = document.createElement('div');
       head.className = 'verify-item-head';
 
-      var rawImg = String(it.image || 'images/logo.png');
-      var imgSrc = /^https?:\/\//i.test(rawImg) ? rawImg : (base + rawImg.replace(/^\/+/, ''));
-      var img = document.createElement('img');
-      img.className = 'verify-item-thumb';
-      img.src = imgSrc;
-      img.alt = String(it.nama_menu || '');
-      head.appendChild(img);
+      if (!hideImages) {
+        var rawImg = String(it.image || 'images/logo.png');
+        var imgSrc = /^https?:\/\//i.test(rawImg) ? rawImg : (base + rawImg.replace(/^\/+/, ''));
+        var img = document.createElement('img');
+        img.className = 'verify-item-thumb';
+        img.src = imgSrc;
+        img.alt = String(it.nama_menu || '');
+        head.appendChild(img);
+      }
 
       var info = document.createElement('div');
       var opt = it.options || {};

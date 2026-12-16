@@ -846,11 +846,29 @@
     }
 }
 
+.struk-print-brand {
+    display: none;
+}
+
 @media print {
+    @page {
+        margin: 0;
+    }
+
     .struk-toast,
     .verify-modal-close,
     .verify-modal-actions {
         display: none !important;
+    }
+
+    .struk-print-brand {
+        display: block !important;
+        margin-left: auto;
+        font-size: 10.5pt;
+        font-weight: 600;
+        color: #6E5F53;
+        text-align: right;
+        white-space: nowrap;
     }
 
     .verify-modal-box,
@@ -860,7 +878,7 @@
         max-height: none !important;
         overflow: visible !important;
         margin: 0 !important;
-        padding: 0 !important;
+        padding: 10mm 12mm !important;
         border-radius: 0 !important;
         box-shadow: none !important;
         animation: none !important;
