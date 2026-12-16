@@ -15,11 +15,11 @@ $tunaiFormAction = isset($tunaiFormAction) ? (string) $tunaiFormAction : url('ka
 $returnTanggal   = isset($returnTanggal) ? (string) $returnTanggal : '';
 ?>
     <!-- ==================== MODAL KONFIRMASI PEMBAYARAN TUNAI (POST + CSRF) ==================== -->
-    <div class="modal-overlay" id="tunaiVerifyModal">
+    <div class="modal-overlay" id="tunaiVerifyModal" role="dialog" aria-modal="true" aria-labelledby="tunaiVerifyModalTitle">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Konfirmasi Pembayaran Tunai</h3>
+                    <h3 class="verify-modal-title" id="tunaiVerifyModalTitle">Konfirmasi Pembayaran Tunai</h3>
                     <p class="verify-modal-subtitle">Periksa ulang total sebelum konfirmasi.</p>
                 </div>
                 <button type="button" class="verify-modal-close" id="btnCloseTunaiModal" aria-label="Tutup">&times;</button>
