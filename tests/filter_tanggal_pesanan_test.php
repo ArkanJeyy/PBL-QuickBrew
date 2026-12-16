@@ -27,6 +27,7 @@ require_once APP_ROOT . '/app/Helpers/helpers.php';
 require_once APP_ROOT . '/app/Models/MenuModel.php';
 require_once APP_ROOT . '/app/Models/PemesananModel.php';
 require_once APP_ROOT . '/app/Controllers/Kasir/KasirPemesananController.php';
+require_once APP_ROOT . '/app/Controllers/Kasir/KasirController.php';
 
 $pdo = db();
 
@@ -361,6 +362,151 @@ try {
         'selesai',
         $kemarin . ' 12:00:00'
     );
+
+    // =====================================================
+    // Pengujian regresi controller halaman kasir
+    // =====================================================
+
+    $prefixController = 'AntreanUji-' . bin2hex(random_bytes(4));
+
+    for ($i = 0; $i < 125; $i++) {
+        buatPesananUji(
+            $pdo,
+            $mejaId,
+            $prefixController . '-HariIni-' . $i,
+            'selesai',
+            $hariIni . ' 12:00:00'
+        );
+
+        buatPesananUji(
+            $pdo,
+            $mejaId,
+            $prefixController . '-Kemarin-' . $i,
+            'selesai',
+            $kemarin . ' 12:00:00'
+        );
+    }
+
+    $controller = new KasirController();
+
+    $method = new ReflectionMethod(
+        KasirController::class,
+        'ambilDataAntreanHarian'
+    );
+
+    $method->setAccessible(true);
+
+    $hasil = $method->invoke(
+        $controller,
+        'semua',
+        $prefixController,
+        1,
+        10,
+        $kemarin
+    );
+
+    $paginasi = $hasil['paginasi'];
+
+    check(
+        $paginasi['total'] === 125,
+        'Controller kasir menampilkan seluruh pesanan kemarin'
+    );
+
+    check(
+        $paginasi['total_halaman'] === 13,
+        'Controller menghitung jumlah halaman dengan benar'
+    );
+
+    check(
+        count($paginasi['items']) === 10,
+        'Controller membatasi data sesuai per halaman'
+    );
+
+    check(
+        count(array_filter(
+            $paginasi['items'],
+            static fn (array $row): bool =>
+                substr($row['waktu_pemesanan'], 0, 10) === $kemarin
+        )) === 10,
+        'Seluruh pesanan sesuai tanggal yang dipilih'
+    );
+
+    $halamanTerakhir = $method->invoke(
+        $controller,
+        'semua',
+        $prefixController,
+        13,
+        10,
+        $kemarin
+    );
+
+    check(
+        count($halamanTerakhir['paginasi']['items']) === 5,
+        'Pesanan setelah batas 100 tetap dapat diakses'
+    );
+
+    $hasilSelesai = $method->invoke(
+        $controller,
+        'selesai',
+        $prefixController,
+        1,
+        10,
+        $kemarin
+    );
+
+    check(
+        $hasilSelesai['paginasi']['total'] === 125,
+        'Filter status dan tanggal pada controller bekerja'
+    );
+
+    $hasilMenunggu = $method->invoke(
+        $controller,
+        'menunggu',
+        $prefixController,
+        1,
+        10,
+        $kemarin
+    );
+
+    check(
+        $hasilMenunggu['paginasi']['total'] === 0,
+        'Controller tidak menampilkan status yang berbeda'
+    );
+
+    $ringkasTanggal = PemesananModel::hitungRingkas($kemarin);
+
+    check(
+        $hasil['tabCounts']['semua']
+            === array_sum($ringkasTanggal['per_status']),
+        'Jumlah seluruh tab sesuai agregasi database'
+    );
+
+    check(
+        $hasil['tabCounts']['selesai']
+            === $ringkasTanggal['per_status']['selesai'],
+        'Jumlah tab selesai tidak terpotong batas 100'
+    );
+
+    $ringkasGlobal = PemesananModel::hitungRingkas();
+
+    check(
+        $hasil['ringkas']['lunas_hari_ini']
+            === $ringkasGlobal['lunas_hari_ini'],
+        'Statistik pembayaran hari ini tetap konsisten'
+    );
+
+    check(
+        $hasil['ringkas']['pendapatan_hari_ini']
+            === $ringkasGlobal['pendapatan_hari_ini'],
+        'Statistik pendapatan hari ini tetap konsisten'
+    );
+
+    // Hapus fixture tambahan agar tidak mengganggu tes lama.
+    $stmtCleanup = $pdo->prepare(
+        'DELETE FROM pemesanan WHERE nama_pelanggan LIKE ?'
+    );
+
+    $stmtCleanup->execute([$prefixController . '%']);
 
     // =====================================================
     // 4. Pengujian pagination lebih dari 100 data

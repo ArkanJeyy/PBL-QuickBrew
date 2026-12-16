@@ -4101,3 +4101,21 @@ Remove-Item Env:DB_NAME -ErrorAction SilentlyContinue
 ```
 
 Pengujian mencakup otorisasi, kelengkapan transaksi, konsistensi ringkasan, dan batas periode ekspor.
+
+---
+
+## 18. Perbaikan Filter dan Paginasi Antrean Kasir
+
+Filter tanggal, status, pencarian, dan paginasi antrean kasir dilakukan langsung melalui query database.
+
+### Perubahan
+
+- Filter tanggal diterapkan sebelum LIMIT dan OFFSET.
+- Jumlah transaksi tidak lagi terbatas pada 100 pesanan global.
+- Jumlah pesanan per status dihitung berdasarkan tanggal terpilih.
+- Statistik pembayaran dan pendapatan hari ini tetap menggunakan data pembayaran hari berjalan.
+- Struktur respons dan endpoint tidak berubah.
+
+### Pengujian
+
+Pengujian tambahan pada `tests/filter_tanggal_pesanan_test.php` mencakup 250 pesanan dummy, filter tanggal, paginasi, pencarian, status, dan konsistensi ringkasan.
