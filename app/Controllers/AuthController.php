@@ -257,6 +257,23 @@ final class AuthController
                 return;
             }
 
+            $appEnv = (string) env(
+                'APP_ENV',
+                defined('APP_ENV') ? APP_ENV : 'production'
+            );
+
+            if ($appEnv === 'production' && $password === 'password') {
+                http_response_code(403);
+
+                echo json_encode([
+                    'success' => false,
+                    'message' => 'Password default harus diganti.',
+                    'data'    => null,
+                ]);
+
+                return;
+            }
+
             // Jika algoritma hash butuh rehash otomatis
             if (password_needs_rehash((string) $pengguna['password'], PASSWORD_DEFAULT)) {
                 $hashBaru = password_hash($password, PASSWORD_DEFAULT);
@@ -281,6 +298,8 @@ final class AuthController
                 'role'     => (string) $pengguna['role'],
             ];
 
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
             http_response_code(200);
             echo json_encode([
                 'success' => true,
@@ -290,6 +309,7 @@ final class AuthController
                     'nama'     => (string) $pengguna['nama'],
                     'username' => (string) $pengguna['username'],
                     'role'     => (string) $pengguna['role'],
+                    'csrf_token' => $_SESSION['csrf_token'],
                 ],
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
@@ -314,11 +334,13 @@ final class AuthController
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
+
             echo json_encode([
                 'success' => false,
                 'message' => 'Method tidak diizinkan. Gunakan POST.',
                 'data'    => null,
             ]);
+
             return;
         }
 
@@ -326,12 +348,43 @@ final class AuthController
             @session_start();
         }
 
-        unset($_SESSION['staf']);
+        if (!csrf_check($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            http_response_code(403);
+
+            echo json_encode([
+                'success' => false,
+                'message' => 'Token CSRF tidak valid.',
+                'data'    => null,
+            ]);
+
+            return;
+        }
+
+        $_SESSION = [];
+
+        if (ini_get('session.use_cookies') && !headers_sent()) {
+            $params = session_get_cookie_params();
+
+            setcookie(
+                session_name(),
+                '',
+                [
+                    'expires'  => time() - 42000,
+                    'path'     => $params['path'] ?? '/',
+                    'domain'   => $params['domain'] ?? '',
+                    'secure'   => (bool) ($params['secure'] ?? false),
+                    'httponly' => (bool) ($params['httponly'] ?? true),
+                    'samesite' => $params['samesite'] ?? 'Lax',
+                ]
+            );
+        }
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             @session_destroy();
         }
 
         http_response_code(200);
+
         echo json_encode([
             'success' => true,
             'message' => 'Logout berhasil. Sesi telah dihapus.',
@@ -351,19 +404,22 @@ final class AuthController
             @session_start();
         }
 
-        $staf = $_SESSION['staf'] ?? null;
+        $staf = revalidasi_session_staf();
 
         if (!$staf) {
             http_response_code(401);
+
             echo json_encode([
                 'success' => false,
                 'message' => 'Belum login atau sesi telah berakhir.',
                 'data'    => null,
             ]);
+
             return;
         }
 
         http_response_code(200);
+
         echo json_encode([
             'success' => true,
             'message' => 'Sesi aktif.',

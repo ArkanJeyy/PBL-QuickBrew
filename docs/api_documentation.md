@@ -4119,3 +4119,31 @@ Filter tanggal, status, pencarian, dan paginasi antrean kasir dilakukan langsung
 ### Pengujian
 
 Pengujian tambahan pada `tests/filter_tanggal_pesanan_test.php` mencakup 250 pesanan dummy, filter tanggal, paginasi, pencarian, status, dan konsistensi ringkasan.
+
+---
+
+## 19. Penyelarasan Keamanan API Auth
+
+Keamanan autentikasi API diselaraskan dengan autentikasi halaman web.
+
+### Perubahan
+
+- Password default `password` ditolak pada mode production.
+- Session ID dan token CSRF diperbarui setelah login berhasil.
+- API logout mewajibkan token CSRF yang valid.
+- Logout menghapus seluruh session dan cookie sesi.
+- Endpoint `me` melakukan revalidasi akun terhadap database.
+
+### Kontrak API
+
+| Endpoint | Perubahan |
+|---|---|
+| POST `/api/auth.php?action=login` | Menambahkan `data.csrf_token` pada respons berhasil |
+| POST `/api/auth.php?action=logout` | Mewajibkan header `X-CSRF-Token` |
+| GET `/api/auth.php?action=me` | Mengembalikan HTTP 401 apabila akun tidak valid |
+
+### Pengujian
+
+Pengujian keamanan autentikasi diperbarui pada `tests/auth_staf_test.php`.
+
+Tidak terdapat perubahan skema database maupun alur login dan logout halaman web.
