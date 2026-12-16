@@ -196,9 +196,11 @@ $fallbackImgUrl = asset('images/logo.png');
                         $namaMenu    = (string) ($item['name'] ?? '');
                         $katSlug     = (string) ($item['category'] ?? 'minuman');
                         $hargaMenu   = (int) ($item['price'] ?? 0);
-                        $deskMenu    = (string) ($item['description'] ?? '');
-                        $imgRel      = (string) ($item['image'] ?? 'images/logo.png');
-                        $imgUrl      = preg_match('#^https?://#i', $imgRel) ? $imgRel : asset($imgRel);
+                        $deskRaw     = trim((string) ($item['description'] ?? ''));
+                        $deskMenu    = $deskRaw !== '' ? $deskRaw : 'Belum ada deskripsi.';
+                        $imgRel      = trim((string) ($item['image'] ?? ''));
+                        $hasImage    = $imgRel !== '' && $imgRel !== 'images/logo.png';
+                        $imgUrl      = $hasImage ? (preg_match('#^https?://#i', $imgRel) ? $imgRel : asset($imgRel)) : '';
                         $isAvailable = ($item['status'] ?? 'available') === 'available' && !empty($item['active'] ?? true);
                     ?>
                         <article class="owner-menu-card"
@@ -242,15 +244,33 @@ $fallbackImgUrl = asset('images/logo.png');
                             </div>
 
                             <div class="owner-card-thumb-wrap">
-                                <img src="<?= e($imgUrl) ?>"
-                                     alt="<?= e($namaMenu) ?>"
-                                     class="owner-card-thumb"
-                                     loading="lazy"
-                                     data-fallback="<?= e($fallbackImgUrl) ?>">
+                                <?php if ($hasImage): ?>
+                                    <img src="<?= e($imgUrl) ?>"
+                                         alt="<?= e($namaMenu) ?>"
+                                         class="owner-card-thumb"
+                                         loading="lazy">
+                                    <div class="owner-card-thumb-placeholder is-hidden" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                        <svg class="owner-thumb-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                            <path d="m21 15-5-5L5 21"></path>
+                                        </svg>
+                                        <span class="owner-thumb-placeholder-text">Tidak ada gambar</span>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="owner-card-thumb-placeholder" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                        <svg class="owner-thumb-placeholder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                            <path d="m21 15-5-5L5 21"></path>
+                                        </svg>
+                                        <span class="owner-thumb-placeholder-text">Tidak ada gambar</span>
+                                    </div>
+                                <?php endif; ?>
                             </div>
 
                             <h2 class="owner-card-title"><?= e($namaMenu) ?></h2>
-                            <p class="owner-card-desc"><?= e($deskMenu !== '' ? $deskMenu : '-') ?></p>
+                            <p class="owner-card-desc"><?= e($deskMenu) ?></p>
 
                             <div class="owner-card-footer">
                                 <span class="owner-card-price"><?= e(format_rupiah($hargaMenu)) ?></span>
