@@ -119,6 +119,26 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
         outline: 0 !important;
         box-shadow: none !important;
         }
+        .menu-card {
+            border: 1px solid #E6DDD3;
+            box-shadow: 0 2px 10px rgba(45, 35, 28, 0.045), 0 1px 2px rgba(45, 35, 28, 0.025);
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .menu-card:hover {
+            border-color: #D5C5B5;
+            box-shadow: 0 6px 18px rgba(45, 35, 28, 0.075);
+        }
+        .menu-card.tw-hidden,
+        #modalMenuFoto.tw-hidden,
+        #modalMenuFotoPlaceholder.tw-hidden {
+            display: none !important;
+        }
+        .menu-card-desc {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body class="tw-font-sans">
@@ -304,7 +324,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 </div>
             </div>
 
-            <div id="menuGrid" class="tw-grid tw-grid-cols-1 tw-gap-4 sm:tw-grid-cols-2 md:tw-grid-cols-2 lg:tw-grid-cols-4" aria-live="polite">
+            <div id="menuGrid" class="tw-grid tw-grid-cols-1 tw-gap-[18px] sm:tw-grid-cols-2 md:tw-grid-cols-2 lg:tw-grid-cols-4" aria-live="polite">
                 <?php foreach ($menu as $item): ?>
                     <?php
                     $namaMenu = (string) ($item['nama_menu'] ?? $item['name'] ?? '');
@@ -320,30 +340,15 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                     $pathGambar = APP_ROOT . '/public/assets/images/menu/' . $namaFileGambar;
                     $gambarTersedia = $namaFileGambar !== '' && is_file($pathGambar);
                     $urlGambar = $gambarTersedia ? asset('images/menu/' . rawurlencode($namaFileGambar)) : '';
-                    $deskripsiMenu = trim((string) ($item['deskripsi'] ?? $item['description'] ?? ''));
-                    if ($deskripsiMenu === '') {
-                        $deskripsiMenu = 'Belum ada deskripsi.';
-                    }
+                    $deskripsiRaw = trim((string) ($item['deskripsi'] ?? $item['description'] ?? ''));
+                    $deskripsiMenu = $deskripsiRaw !== '' ? $deskripsiRaw : 'Belum ada deskripsi.';
                     ?>
-                    <article class="menu-card tw-relative tw-min-w-0 tw-rounded-2xl tw-border tw-border-border tw-bg-white tw-p-3.5 tw-shadow-sm" data-kategori="<?= e($kategoriSlug) ?>" data-nama="<?= e(strtolower($namaMenu)) ?>">
-                        <div class="tw-mb-2.5 tw-flex tw-items-start tw-justify-between">
-                            <div class="tw-h-[72px] tw-w-[72px] tw-shrink-0 tw-bg-transparent">
-                                <?php if ($gambarTersedia): ?>
-                                    <img src="<?= e($urlGambar) ?>" alt="<?= e($namaMenu) ?>" class="tw-h-full tw-w-full tw-object-contain">
-                                <?php else: ?>
-                                    <div class="tw-flex tw-h-full tw-w-full tw-items-center tw-justify-center tw-bg-transparent" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
-                                        <svg class="tw-h-8 tw-w-8 tw-text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-                                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                                            <path d="m21 15-5-5L5 21"></path>
-                                        </svg>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-                            <!-- Tombol Titik Tiga: Pop Up Detail Menu (Read-Only) -->
-                            <button type="button" 
-                                class="menu-detail-btn tw-rounded-full tw-border-0 tw-bg-transparent tw-p-1 tw-text-muted hover:tw-bg-brand-light hover:tw-text-brand tw-transition-colors" 
-                                aria-label="Lihat detail <?= e($namaMenu) ?>" 
+                    <article class="menu-card tw-relative tw-flex tw-min-w-0 tw-flex-col tw-rounded-[16px] tw-border tw-border-solid tw-border-[#E6DDD3] tw-bg-white tw-px-4 tw-pt-[18px] tw-pb-[15px]" data-kategori="<?= e($kategoriSlug) ?>" data-nama="<?= e(strtolower($namaMenu)) ?>">
+                        <!-- Tombol Titik Tiga di Pojok Kanan Atas: Pop Up Detail Menu (Read-Only) -->
+                        <div class="tw-absolute tw-top-[10px] tw-right-[10px] tw-z-[8]">
+                            <button type="button"
+                                class="menu-detail-btn tw-inline-flex tw-h-[30px] tw-w-[30px] tw-cursor-pointer tw-items-center tw-justify-center tw-rounded-[8px] tw-border-0 tw-bg-transparent tw-text-[#6E5F53] tw-transition-colors tw-duration-150 hover:tw-bg-[#F4ECE1] hover:tw-text-[#2D231C]"
+                                aria-label="Lihat detail <?= e($namaMenu) ?>"
                                 aria-haspopup="dialog"
                                 data-nama="<?= e($namaMenu) ?>"
                                 data-kategori="<?= e($kategoriLabel) ?>"
@@ -355,20 +360,51 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                                 data-stok="<?= e($stokMenu) ?>"
                                 data-aktif="<?= e($aktifMenu ? '1' : '0') ?>"
                                 data-tersedia="<?= e($tersedia ? '1' : '0') ?>">
-                                <svg class="tw-h-4 tw-w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <circle cx="12" cy="5" r="1.7"></circle>
-                                    <circle cx="12" cy="12" r="1.7"></circle>
-                                    <circle cx="12" cy="19" r="1.7"></circle>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="12" cy="5" r="2"></circle>
+                                    <circle cx="12" cy="12" r="2"></circle>
+                                    <circle cx="12" cy="19" r="2"></circle>
                                 </svg>
                             </button>
                         </div>
-                        <div class="tw-flex tw-items-end tw-justify-between tw-gap-2">
-                            <div class="tw-min-w-0">
-                                <h2 class="tw-truncate tw-text-sm tw-font-semibold tw-text-main"><?= e($namaMenu) ?></h2>
-                                <p class="tw-mt-1 tw-text-xs tw-text-muted">Rp <?= e(number_format($hargaMenu, 0, ',', '.')) ?></p>
-                                <span class="tw-sr-only"><?= e($kategoriLabel) ?></span>
-                            </div>
-                            <span class="tw-shrink-0 tw-rounded-full tw-px-2 tw-py-0.5 tw-text-[9px] tw-font-medium <?= e($tersedia ? 'tw-bg-green-100 tw-text-green-600' : 'tw-bg-red-100 tw-text-red-500') ?>">
+
+                        <!-- Frame Gambar Produk Persegi (168px x 168px) di Tengah Atas Kartu -->
+                        <div class="tw-mx-auto tw-mt-[6px] tw-mb-3 tw-flex tw-h-[168px] tw-w-[168px] tw-shrink-0 tw-items-center tw-justify-center tw-overflow-hidden tw-rounded-[16px] tw-bg-[#F7F1E8] tw-border-0 tw-shadow-none">
+                            <?php if ($gambarTersedia): ?>
+                                <img src="<?= e($urlGambar) ?>"
+                                     alt="<?= e($namaMenu) ?>"
+                                     class="tw-block tw-h-full tw-w-full tw-rounded-none tw-object-cover"
+                                     loading="lazy"
+                                     onerror="this.classList.add('tw-hidden'); if (this.nextElementSibling) { this.nextElementSibling.classList.remove('tw-hidden'); this.nextElementSibling.classList.add('tw-flex'); }">
+                                <div class="tw-hidden tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                    <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                        <path d="m21 15-5-5L5 21"></path>
+                                    </svg>
+                                    <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
+                                </div>
+                            <?php else: ?>
+                                <div class="tw-flex tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="<?= e('Gambar ' . $namaMenu . ' tidak tersedia') ?>">
+                                    <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                        <path d="m21 15-5-5L5 21"></path>
+                                    </svg>
+                                    <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Nama Menu & Deskripsi Singkat Maks 2 Baris -->
+                        <h2 class="tw-m-0 tw-mb-1 tw-truncate tw-text-[14px] tw-font-bold tw-leading-[1.35] tw-text-main"><?= e($namaMenu) ?></h2>
+                        <p class="menu-card-desc tw-m-0 tw-mb-3 tw-min-h-[34px] tw-pb-[1px] tw-text-[11.5px] tw-leading-[1.45] tw-text-muted"><?= e($deskripsiRaw) ?></p>
+                        <span class="tw-sr-only"><?= e($kategoriLabel) ?></span>
+
+                        <!-- Baris Bawah: Harga (Kiri) & Badge Status (Kanan) -->
+                        <div class="tw-mt-auto tw-flex tw-items-center tw-justify-between tw-gap-[10px] tw-pt-1">
+                            <span class="tw-text-[13px] tw-font-bold tw-text-main tw-tabular-nums">Rp <?= e(number_format($hargaMenu, 0, ',', '.')) ?></span>
+                            <span class="tw-inline-flex tw-shrink-0 tw-items-center tw-justify-center tw-whitespace-nowrap tw-rounded-full tw-px-[11px] tw-py-[3px] tw-text-[10.5px] tw-font-semibold <?= e($tersedia ? 'tw-bg-[#DCFCE7] tw-text-[#15803D]' : 'tw-bg-[#FEE2E2] tw-text-[#DC2626]') ?>">
                                 <?= e($tersedia ? 'Tersedia' : 'Habis') ?>
                             </span>
                         </div>
@@ -412,16 +448,21 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                     <span>Perubahan menu hanya dapat dilakukan oleh Admin.</span>
                 </div>
 
-                <!-- 3. Foto Menu di Tengah (~120px, object-contain) -->
+                <!-- 3. Frame Foto Menu Persegi di Tengah (152px x 152px) -->
                 <div class="tw-flex tw-justify-center tw-py-1">
-                    <div class="tw-h-[120px] tw-w-[120px] tw-shrink-0 tw-flex tw-items-center tw-justify-center tw-bg-transparent">
-                        <img id="modalMenuFoto" src="" alt="" class="tw-h-[120px] tw-w-[120px] tw-object-contain tw-bg-transparent tw-hidden">
-                        <div id="modalMenuFotoPlaceholder" class="tw-flex tw-h-[120px] tw-w-[120px] tw-items-center tw-justify-center tw-rounded-2xl tw-bg-[#FBF8F3] tw-border tw-border-[#EFE6DA]" role="img" aria-label="Gambar menu tidak tersedia" style="border: 1px solid #EFE6DA;">
-                            <svg class="tw-h-12 tw-w-12 tw-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <div class="tw-flex tw-h-[152px] tw-w-[152px] tw-shrink-0 tw-items-center tw-justify-center tw-overflow-hidden tw-rounded-[16px] tw-bg-[#F7F1E8] tw-border-0 tw-shadow-none">
+                        <img id="modalMenuFoto"
+                             src=""
+                             alt=""
+                             class="tw-block tw-h-full tw-w-full tw-rounded-none tw-object-cover tw-hidden"
+                             onerror="this.classList.add('tw-hidden'); var ph = document.getElementById('modalMenuFotoPlaceholder'); if (ph) { ph.classList.remove('tw-hidden'); }">
+                        <div id="modalMenuFotoPlaceholder" class="tw-flex tw-h-full tw-w-full tw-flex-col tw-items-center tw-justify-center tw-gap-1.5 tw-bg-[#F7F1E8]" role="img" aria-label="Gambar menu tidak tersedia">
+                            <svg class="tw-h-10 tw-w-10 tw-text-[#9E8E7E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                                 <circle cx="8.5" cy="8.5" r="1.5"></circle>
                                 <path d="m21 15-5-5L5 21"></path>
                             </svg>
+                            <span class="tw-text-[11px] tw-font-medium tw-text-[#9E8E7E]">Tidak ada gambar</span>
                         </div>
                     </div>
                 </div>
