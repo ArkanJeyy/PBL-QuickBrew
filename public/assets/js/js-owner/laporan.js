@@ -809,11 +809,15 @@
     }
   }
 
-  function requestSnapshotRange(dari, sampai) {
+  function requestSnapshotRange(dari, sampai, untukEkspor) {
     var url = new URL(pageUrl, window.location.origin);
     url.searchParams.set('ajax', '1');
     url.searchParams.set('dari', dari);
     url.searchParams.set('sampai', sampai);
+
+    if (untukEkspor === true) {
+      url.searchParams.set('export', '1');
+    }
 
     return fetch(url.pathname + url.search, {
       credentials: 'same-origin',
@@ -1146,11 +1150,16 @@
         btnConfirmExport.textContent = 'Memproses...';
       }
 
-      var dataPromise = (dariExp === state.dari && sampExp === state.sampai && state.snapshot)
-        ? Promise.resolve({ ok: true, snapshot: state.snapshot })
-        : requestSnapshotRange(dariExp, sampExp).then(function (r) {
-            return { ok: r.ok, snapshot: r.json ? r.json.snapshot : null };
-          });
+      var dataPromise = requestSnapshotRange(
+        dariExp,
+        sampExp,
+        true
+      ).then(function (r) {
+        return {
+          ok: r.ok,
+          snapshot: r.json ? r.json.snapshot : null
+        };
+      });
 
       dataPromise.then(function (res) {
         if (btnConfirmExport) {

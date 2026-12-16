@@ -97,7 +97,7 @@ final class OwnerLaporanController
      *
      * @return array<int, array<string, mixed>>
      */
-    private function ambilTransaksiPeriode(string $dariTs, string $sampaiExclTs, int $limit = 100): array
+    private function ambilTransaksiPeriode(string $dariTs, string $sampaiExclTs, ?int $limit = 100): array
     {
         $stmt = db()->prepare("
             SELECT p.id,
@@ -126,11 +126,16 @@ final class OwnerLaporanController
              WHERE p.waktu_pemesanan >= :dari_ts
                AND p.waktu_pemesanan < :sampai_excl_ts
              ORDER BY p.waktu_pemesanan DESC, p.id DESC
-             LIMIT :limit
-        ");
+             " . ($limit !== null ? " LIMIT :limit" : ""));
         $stmt->bindValue(':dari_ts', $dariTs, PDO::PARAM_STR);
         $stmt->bindValue(':sampai_excl_ts', $sampaiExclTs, PDO::PARAM_STR);
-        $stmt->bindValue(':limit', max(1, min(250, $limit)), PDO::PARAM_INT);
+                if ($limit !== null) {
+            $stmt->bindValue(
+                ':limit',
+                max(1, min(250, $limit)),
+                PDO::PARAM_INT
+            );
+        }
         $stmt->execute();
 
         return array_map(static function (array $r): array {
@@ -192,7 +197,7 @@ final class OwnerLaporanController
      *
      * @return array<string, mixed>
      */
-    private function buildLaporanSnapshot(string $dari, string $sampai): array
+    private function buildLaporanSnapshot(string $dari, string $sampai, bool $untukEkspor = false): array
     {
         $dariTs       = $dari . ' 00:00:00';
         $sampaiExclTs = (new DateTimeImmutable($sampai))->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
@@ -202,7 +207,7 @@ final class OwnerLaporanController
         $perJamMentah     = LaporanModel::perJam($dari, $sampai);
         $perKategoriRaw   = LaporanModel::perKategori($dari, $sampai);
         $terlarisRaw      = LaporanModel::menuTerlaris($dari, $sampai, 10);
-        $transaksi        = $this->ambilTransaksiPeriode($dariTs, $sampaiExclTs, 100);
+        $transaksi        = $this->ambilTransaksiPeriode($dariTs, $sampaiExclTs, $untukEkspor ? null : 100);
         $pesananMasuk     = array_slice($transaksi, 0, 15);
 
         $menuById = [];
@@ -281,7 +286,30 @@ final class OwnerLaporanController
         }
 
         $rentang  = $this->normalisasiRentangTanggal($_GET['dari'] ?? null, $_GET['sampai'] ?? null);
-        $snapshot = $this->buildLaporanSnapshot($rentang['dari'], $rentang['sampai']);
+        $untukEkspor = $isAjax
+            && ($_GET['export'] ?? null) === '1';
+
+        if ($untukEkspor) {
+            $awal = new DateTimeImmutable($rentang['dari']);
+            $akhir = new DateTimeImmutable($rentang['sampai']);
+
+            $jumlahHari = (int) $awal->diff($akhir)->days + 1;
+
+            if ($jumlahHari > 31) {
+                $this->kirimJson(400, [
+                    'success' => false,
+                    'message' => 'Periode ekspor maksimal 31 hari.',
+                ]);
+
+                return;
+            }
+        }
+
+        $snapshot = $this->buildLaporanSnapshot(
+            $rentang['dari'],
+            $rentang['sampai'],
+            $untukEkspor
+        );
 
         if ($isAjax) {
             $this->kirimJson(200, [
