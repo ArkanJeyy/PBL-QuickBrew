@@ -665,5 +665,72 @@ check(
     'API login ke-6 ditolak dengan HTTP 429'
 );
 
+// ============================================================
+// Uji perubahan jendela rate limit login menjadi 5 menit.
+// ============================================================
+
+check(
+    AuthController::JENDELA_DETIK === 300,
+    'Jendela rate limit login adalah 300 detik (5 menit)'
+);
+
+check(
+    str_contains(
+        (string) ($jsonThrottle['message'] ?? ''),
+        'dalam 5 menit'
+    ),
+    'Pesan rate limit API menampilkan durasi 5 menit'
+);
+
+// Simulasikan seluruh percobaan gagal terjadi 4 menit lalu.
+$pdo->exec("
+    UPDATE pembatasan_laju
+    SET waktu = CURRENT_TIMESTAMP - INTERVAL '4 minutes'
+");
+
+$_POST = [
+    'username' => 'kasir',
+    'password' => $strongPassKasir,
+];
+
+ob_start();
+$authCtrl->apiLogin();
+ob_end_clean();
+
+check(
+    http_response_code() === 429,
+    'Login masih dibatasi setelah 4 menit'
+);
+
+// Simulasikan seluruh percobaan gagal terjadi 301 detik lalu.
+$pdo->exec("
+    UPDATE pembatasan_laju
+    SET waktu = CURRENT_TIMESTAMP - INTERVAL '301 seconds'
+");
+
+$_POST = [
+    'username' => 'kasir',
+    'password' => $strongPassKasir,
+];
+
+ob_start();
+$authCtrl->apiLogin();
+$jsonCooldown = json_decode(
+    (string) ob_get_clean(),
+    true
+);
+
+check(
+    http_response_code() === 200
+    && ($jsonCooldown['success'] ?? false) === true,
+    'Login berhasil setelah melewati jendela 5 menit'
+);
+
+check(
+    isset($_SESSION['staf'])
+    && $_SESSION['staf']['role'] === 'kasir',
+    'Session kasir terbentuk setelah cooldown berakhir'
+);
+
 echo "\nRingkasan Paket 2 (Auth Staf): {$passed} lulus, {$failed} gagal.\n";
 exit($failed === 0 ? 0 : 1);
