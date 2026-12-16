@@ -384,13 +384,69 @@ check(
 );
 
 // =========================================================================
-// 7. Endpoint API JSON (apiLogin, me, apiLogout) + Rate Limit di apiLogin()
+// 7. Endpoint API JSON dan Keamanan Session
 // =========================================================================
+
 $pdo->exec('TRUNCATE TABLE pembatasan_laju');
+
 $_SESSION = [];
-$_SERVER['REMOTE_ADDR']    = '198.51.100.88';
+$_SERVER['REMOTE_ADDR'] = '198.51.100.88';
 $_SERVER['REQUEST_METHOD'] = 'POST';
-$_POST = ['username' => 'kasir', 'password' => $strongPassKasir];
+
+// Uji password default di production.
+putenv('APP_ENV=production');
+
+PenggunaModel::perbaruiPassword(
+    (int) $kasir['id'],
+    password_hash('password', PASSWORD_DEFAULT)
+);
+
+$_POST = [
+    'username' => 'kasir',
+    'password' => 'password',
+];
+
+ob_start();
+$authCtrl->apiLogin();
+$jsonDefault = json_decode((string) ob_get_clean(), true);
+
+check(
+    http_response_code() === 403
+    && ($jsonDefault['success'] ?? true) === false
+    && empty($_SESSION['staf']),
+    'API login production menolak password default'
+);
+
+// Uji password default di development.
+putenv('APP_ENV=development');
+
+ob_start();
+$authCtrl->apiLogin();
+$jsonDemo = json_decode((string) ob_get_clean(), true);
+
+check(
+    http_response_code() === 200
+    && ($jsonDemo['success'] ?? false) === true,
+    'API login development mengizinkan password demo'
+);
+
+// Kembalikan password kuat.
+putenv('APP_ENV=production');
+
+PenggunaModel::perbaruiPassword(
+    (int) $kasir['id'],
+    password_hash($strongPassKasir, PASSWORD_DEFAULT)
+);
+
+$_SESSION = [];
+
+$tokenSebelum = csrf_token();
+$sidSebelum = session_id();
+
+$_POST = [
+    'username' => 'kasir',
+    'password' => $strongPassKasir,
+];
 
 ob_start();
 $authCtrl->apiLogin();
@@ -398,62 +454,215 @@ $jsonLogin = json_decode((string) ob_get_clean(), true);
 
 check(
     http_response_code() === 200
-    && is_array($jsonLogin)
     && ($jsonLogin['success'] ?? false) === true
     && ($jsonLogin['data']['username'] ?? '') === 'kasir'
     && ($jsonLogin['data']['role'] ?? '') === 'kasir',
-    'AuthController->apiLogin() mengembalikan JSON login berhasil'
+    'API login berhasil'
 );
 
+check(
+    session_id() !== ''
+    && session_id() !== $sidSebelum,
+    'API login meregenerasi session ID'
+);
+
+$tokenBaru = $jsonLogin['data']['csrf_token'] ?? '';
+
+check(
+    is_string($tokenBaru)
+    && strlen($tokenBaru) === 64
+    && $tokenBaru !== $tokenSebelum
+    && csrf_check($tokenBaru),
+    'API login menghasilkan token CSRF baru'
+);
+
+check(
+    !csrf_check($tokenSebelum),
+    'Token CSRF lama tidak berlaku'
+);
+
+// Uji endpoint me.
 $_SERVER['REQUEST_METHOD'] = 'GET';
+
 ob_start();
 $authCtrl->me();
 $jsonMe = json_decode((string) ob_get_clean(), true);
 
 check(
     http_response_code() === 200
-    && is_array($jsonMe)
     && ($jsonMe['success'] ?? false) === true
     && ($jsonMe['data']['username'] ?? '') === 'kasir',
-    'AuthController->me() mengembalikan JSON sesi staf aktif'
+    'Endpoint me mengembalikan sesi aktif'
 );
 
+// Uji revalidasi nama dari database.
+$namaAsli = $kasir['nama'];
+
+$stmt = $pdo->prepare(
+    'UPDATE pengguna SET nama = ? WHERE id = ?'
+);
+
+$stmt->execute([
+    'Kasir Revalidasi Test',
+    $kasir['id'],
+]);
+
+ob_start();
+$authCtrl->me();
+$jsonMe = json_decode((string) ob_get_clean(), true);
+
+check(
+    ($jsonMe['data']['nama'] ?? '') === 'Kasir Revalidasi Test'
+    && ($_SESSION['staf']['nama'] ?? '') === 'Kasir Revalidasi Test',
+    'Endpoint me menyinkronkan nama terbaru dari database'
+);
+
+$stmt->execute([
+    $namaAsli,
+    $kasir['id'],
+]);
+
+// Uji logout dengan method GET.
+$_SERVER['REQUEST_METHOD'] = 'GET';
+
+ob_start();
+$authCtrl->apiLogout();
+ob_end_clean();
+
+check(
+    http_response_code() === 405
+    && !empty($_SESSION['staf']),
+    'API logout melalui GET ditolak'
+);
+
+// Uji logout tanpa token.
 $_SERVER['REQUEST_METHOD'] = 'POST';
+
+unset($_SERVER['HTTP_X_CSRF_TOKEN']);
+
+ob_start();
+$authCtrl->apiLogout();
+ob_end_clean();
+
+check(
+    http_response_code() === 403
+    && !empty($_SESSION['staf']),
+    'API logout tanpa CSRF ditolak'
+);
+
+// Uji logout dengan token lama.
+$_SERVER['HTTP_X_CSRF_TOKEN'] = $tokenSebelum;
+
+ob_start();
+$authCtrl->apiLogout();
+ob_end_clean();
+
+check(
+    http_response_code() === 403
+    && !empty($_SESSION['staf']),
+    'API logout dengan token lama ditolak'
+);
+
+// Uji logout dengan token palsu.
+$_SERVER['HTTP_X_CSRF_TOKEN'] = 'token-palsu';
+
+ob_start();
+$authCtrl->apiLogout();
+ob_end_clean();
+
+check(
+    http_response_code() === 403
+    && !empty($_SESSION['staf']),
+    'API logout dengan token palsu ditolak'
+);
+
+// Uji logout dengan token valid.
+$_SERVER['HTTP_X_CSRF_TOKEN'] = $tokenBaru;
+
 ob_start();
 $authCtrl->apiLogout();
 $jsonLogout = json_decode((string) ob_get_clean(), true);
 
 check(
     http_response_code() === 200
-    && is_array($jsonLogout)
     && ($jsonLogout['success'] ?? false) === true
-    && empty($_SESSION['staf']),
-    'AuthController->apiLogout() menghapus sesi dan mengembalikan JSON logout berhasil'
+    && empty($_SESSION),
+    'API logout valid menghapus seluruh session'
 );
 
-// Uji Rate Limiting pada apiLogin(): 5 gagal -> percobaan ke-6 ditolak HTTP 429
+check(
+    session_status() === PHP_SESSION_NONE,
+    'API logout menghancurkan session aktif'
+);
+
+unset($_SERVER['HTTP_X_CSRF_TOKEN']);
+
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
+
+// Uji me setelah logout.
+ob_start();
+$authCtrl->me();
+ob_end_clean();
+
+check(
+    http_response_code() === 401,
+    'Endpoint me setelah logout ditolak'
+);
+
+// Uji session dengan akun tidak ditemukan.
+$_SESSION['staf'] = [
+    'id' => -1,
+    'nama' => 'Akun Tidak Valid',
+    'username' => 'tidak-valid',
+    'role' => 'kasir',
+];
+
+ob_start();
+$authCtrl->me();
+ob_end_clean();
+
+check(
+    http_response_code() === 401
+    && !isset($_SESSION['staf']),
+    'Endpoint me menolak akun yang tidak ditemukan'
+);
+
+// Uji rate limiting API login.
 for ($i = 1; $i <= 5; $i++) {
-    $_POST = ['username' => 'kasir', 'password' => 'SalahApi' . $i];
+    $_POST = [
+        'username' => 'kasir',
+        'password' => 'SalahApi' . $i,
+    ];
+
     ob_start();
     $authCtrl->apiLogin();
     ob_end_clean();
 }
-check(http_response_code() === 401, 'apiLogin() percobaan gagal ke-5 masih mengembalikan HTTP 401');
 
-$_POST = ['username' => 'kasir', 'password' => $strongPassKasir];
+check(
+    http_response_code() === 401,
+    'API login gagal ke-5 mengembalikan HTTP 401'
+);
+
+$_POST = [
+    'username' => 'kasir',
+    'password' => $strongPassKasir,
+];
+
 ob_start();
 $authCtrl->apiLogin();
 $jsonThrottle = json_decode((string) ob_get_clean(), true);
 
 check(
     http_response_code() === 429
-    && is_array($jsonThrottle)
     && ($jsonThrottle['success'] ?? true) === false
-    && str_contains((string) ($jsonThrottle['message'] ?? ''), 'Terlalu banyak percobaan login'),
-    'apiLogin() percobaan ke-6 untuk (username + IP) yang sama ditolak HTTP 429 JSON'
+    && str_contains(
+        (string) ($jsonThrottle['message'] ?? ''),
+        'Terlalu banyak percobaan login'
+    ),
+    'API login ke-6 ditolak dengan HTTP 429'
 );
 
 echo "\nRingkasan Paket 2 (Auth Staf): {$passed} lulus, {$failed} gagal.\n";
