@@ -7,14 +7,14 @@
  */
 final class AuthController
 {
-    /** Batas gagal login per (username + IP): 5 percobaan / 15 menit. */
+    /** Batas gagal login per (username + IP): 5 percobaan / 5 menit. */
     public const BATAS_GAGAL_USER_IP = 5;
 
-    /** Batas gagal login per IP: 20 percobaan / 15 menit. */
+    /** Batas gagal login per IP: 20 percobaan / 5 menit. */
     public const BATAS_GAGAL_IP = 20;
 
-    /** Jendela waktu pembatasan laju login (15 menit = 900 detik). */
-    public const JENDELA_DETIK = 900;
+    /** Jendela waktu pembatasan laju login (5 menit = 300 detik). */
+    public const JENDELA_DETIK = 300;
 
     /** Hash bcrypt dummy untuk menjaga waktu verifikasi konstan saat username tidak ditemukan. */
     private const DUMMY_BCRYPT_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
@@ -82,7 +82,7 @@ final class AuthController
         ) {
             http_response_code(429);
             $this->renderForm(
-                'Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam 15 menit.',
+                'Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam 5 menit.',
                 $username,
                 $amanBack ?? ''
             );
@@ -234,7 +234,7 @@ final class AuthController
                 http_response_code(429);
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam 15 menit.',
+                    'message' => 'Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam 5 menit.',
                     'data'    => null,
                 ]);
                 return;
