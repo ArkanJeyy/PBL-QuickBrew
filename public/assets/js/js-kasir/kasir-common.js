@@ -412,9 +412,11 @@
     var bellBtn = document.getElementById('btnBellPending');
     if (bellBtn) {
       var belumBayar = Number(counts.menunggu || 0);
-      bellBtn.title = belumBayar > 0
+      var bellLabel = belumBayar > 0
         ? (belumBayar + ' pesanan menunggu pembayaran')
         : 'Tidak ada pesanan menunggu pembayaran';
+      bellBtn.title = bellLabel;
+      bellBtn.setAttribute('aria-label', bellLabel);
       var bellBadge = bellBtn.querySelector('.bell-badge');
       if (bellBadge) {
         bellBadge.style.display = belumBayar > 0 ? '' : 'none';
@@ -476,6 +478,14 @@
         note.className = 'detail-item-sub';
         note.textContent = String(item.catatan);
         left.appendChild(note);
+      }
+
+      var itemNote = String(item.catatan_item || '').trim();
+      if (itemNote !== '') {
+        var extraNote = document.createElement('div');
+        extraNote.className = 'detail-item-sub';
+        extraNote.textContent = 'Catatan item: ' + itemNote;
+        left.appendChild(extraNote);
       }
 
       row.appendChild(left);
@@ -558,6 +568,10 @@
       }
       if (lines.length === 0 && (opt.raw || it.catatan)) {
         lines.push(String(opt.raw || it.catatan));
+      }
+      var itemNote = String(it.catatan_item || '').trim();
+      if (itemNote !== '') {
+        lines.push('Catatan item: ' + itemNote);
       }
 
       if (lines.length > 0) {
@@ -741,6 +755,13 @@
 
       document.addEventListener('click', function (e) {
         if (!dropdownWrapper.contains(e.target)) {
+          dropdownWrapper.classList.remove('active');
+          dropdownBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
           dropdownWrapper.classList.remove('active');
           dropdownBtn.setAttribute('aria-expanded', 'false');
         }

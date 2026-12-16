@@ -131,6 +131,124 @@
     }
   }
 
+  function createSvgEl(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      node.setAttribute(k, String(attrs[k]));
+    });
+    return node;
+  }
+
+  function renderPerJamChart(perJamList) {
+    var svg = document.getElementById('pesananPerJamSvg');
+    if (!svg) return;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var list = Array.isArray(perJamList) && perJamList.length > 0 ? perJamList.slice() : [];
+    if (list.length === 0) {
+      for (var slot = 0; slot <= 7; slot++) {
+        list.push({ label: String(slot * 3).padStart(2, '0') + '.00', jumlah: 0 });
+      }
+    }
+
+    var maxPerJam = 0;
+    list.forEach(function (pj) {
+      maxPerJam = Math.max(maxPerJam, Number(pj.jumlah || 0));
+    });
+
+    var yStep   = Math.max(1, Math.ceil(Math.max(maxPerJam, 7) / 7));
+    var yMax    = yStep * 7;
+    var xStart  = 42.0;
+    var xEnd    = 310.0;
+    var xSpan   = xEnd - xStart;
+    var yTop    = 13.0;
+    var yBottom = 111.0;
+    var ySpan   = yBottom - yTop;
+
+    for (var g = 0; g <= 7; g++) {
+      var yGrid = 13 + g * 14;
+      var yVal  = yMax - (g * yStep);
+      var lblY  = createSvgEl('text', {
+        x: 5,
+        y: yGrid + 3,
+        'font-size': '8.5',
+        fill: '#8C7E74',
+        'font-family': 'Poppins, sans-serif'
+      });
+      lblY.textContent = String(yVal);
+      svg.appendChild(lblY);
+      svg.appendChild(createSvgEl('line', {
+        x1: 25,
+        y1: yGrid,
+        x2: 325,
+        y2: yGrid,
+        stroke: '#EFE8DF',
+        'stroke-width': 1
+      }));
+    }
+
+    var slotTotal = Math.max(1, list.length - 1);
+    var points = list.map(function (pj, idx) {
+      var val = Number(pj.jumlah || 0);
+      var x   = Number((xStart + (idx / slotTotal) * xSpan).toFixed(1));
+      var y   = Number((yBottom - (yMax > 0 ? (val / yMax) * ySpan : 0)).toFixed(1));
+      return { x: x, y: y, val: val, label: String(pj.label || '') };
+    });
+
+    var xAxisIndices = [0, 2, 4, 6, 7];
+    xAxisIndices.forEach(function (slotIdx) {
+      var ptAxis = points[slotIdx];
+      if (!ptAxis) return;
+      svg.appendChild(createSvgEl('line', {
+        x1: ptAxis.x,
+        y1: 13,
+        x2: ptAxis.x,
+        y2: 111,
+        stroke: '#EFE8DF',
+        'stroke-width': 1
+      }));
+      var lblX = createSvgEl('text', {
+        x: ptAxis.x,
+        y: 126,
+        'text-anchor': 'middle',
+        'font-size': '8.5',
+        fill: '#8C7E74',
+        'font-family': 'Poppins, sans-serif'
+      });
+      lblX.textContent = ptAxis.label;
+      svg.appendChild(lblX);
+    });
+
+    svg.appendChild(createSvgEl('polyline', {
+      points: points.map(function (p) { return p.x + ',' + p.y; }).join(' '),
+      fill: 'none',
+      stroke: '#5A3E2B',
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }));
+
+    points.forEach(function (pt) {
+      svg.appendChild(createSvgEl('circle', {
+        cx: pt.x,
+        cy: pt.y,
+        r: '3.5',
+        fill: '#5A3E2B'
+      }));
+      var lblVal = createSvgEl('text', {
+        x: pt.x,
+        y: Math.max(8, pt.y - 6),
+        'text-anchor': 'middle',
+        'font-size': '7.5',
+        'font-weight': '600',
+        fill: '#5A3E2B',
+        'font-family': 'Poppins, sans-serif'
+      });
+      lblVal.textContent = String(pt.val);
+      svg.appendChild(lblVal);
+    });
+  }
+
   function updateDashboardAnalytics(ringkas, analitik) {
     var perStatus = (ringkas && ringkas.per_status) || {};
     var statMap = {
@@ -146,6 +264,7 @@
     });
 
     if (!analitik) return;
+    renderPerJamChart(analitik.per_jam);
     var donutSvg = document.getElementById('donutChartSvg');
     var donutTotalText = document.getElementById('donutTotalText');
     var donutLegends = document.getElementById('donutChartLegends');
