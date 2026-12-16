@@ -40,8 +40,8 @@ class KasirController
     }
 
     /**
-     * Saring antrean per tanggal di sisi controller tanpa mengubah kontrak PemesananModel.
-     * Dibatasi maksimal 14 hari terakhir (BATAS_RIWAYAT_HARI) untuk tampilan kasir.
+     * Mengambil antrean, ringkasan, dan paginasi berdasarkan
+     * tanggal yang dipilih langsung dari database.
      *
      * @return array{ringkas:array<string,mixed>, paginasi:array<string,mixed>, tabCounts:array<string,int>}
      */
@@ -52,89 +52,46 @@ class KasirController
         int $perHalaman,
         string $tanggalFilter
     ): array {
-        $ringkasGlobal = PemesananModel::hitungRingkas();
-        $tanggalTarget = $this->normalisasiTanggalPesanan($tanggalFilter);
+        $tanggalTarget = $this->normalisasiTanggalPesanan(
+            $tanggalFilter
+        );
 
-        $cocokTanggal = static fn (array $r): bool => substr((string) ($r['waktu_pemesanan'] ?? ''), 0, 10) === $tanggalTarget;
-        $semuaTanggal = array_values(array_filter(
-            PemesananModel::daftarAntreanPaginasi('semua', '', 1, 100)['items'] ?? [],
-            $cocokTanggal
-        ));
+        $ringkasHarian = PemesananModel::hitungRingkas(
+            $tanggalTarget
+        );
+
+        $ringkasGlobal = PemesananModel::hitungRingkas();
+
+        $ringkasHarian['lunas_hari_ini'] =
+            $ringkasGlobal['lunas_hari_ini'];
+
+        $ringkasHarian['pendapatan_hari_ini'] =
+            $ringkasGlobal['pendapatan_hari_ini'];
+
+        $perStatus = $ringkasHarian['per_status'];
 
         $tabCounts = [
-            'menunggu' => 0,
-            'diproses' => 0,
-            'siap'     => 0,
-            'selesai'  => 0,
-            'batal'    => 0,
+            'menunggu' => (int) ($perStatus['menunggu_pembayaran'] ?? 0),
+            'diproses' => (int) ($perStatus['diproses'] ?? 0),
+            'siap'     => (int) ($perStatus['siap'] ?? 0),
+            'selesai'  => (int) ($perStatus['selesai'] ?? 0),
+            'batal'    => (int) ($perStatus['batal'] ?? 0),
         ];
-        foreach ($semuaTanggal as $row) {
-            $st = (string) ($row['status_pemesanan'] ?? '');
-            if ($st === 'menunggu_pembayaran') {
-                $tabCounts['menunggu']++;
-            } elseif ($st === 'diproses' || $st === 'dibayar') {
-                $tabCounts['diproses']++;
-            } elseif ($st === 'siap') {
-                $tabCounts['siap']++;
-            } elseif ($st === 'selesai') {
-                $tabCounts['selesai']++;
-            } elseif ($st === 'batal') {
-                $tabCounts['batal']++;
-            }
-        }
+
         $tabCounts['semua'] = array_sum($tabCounts);
 
-        $ringkasHarian                = $ringkasGlobal;
-        $ringkasHarian['belum_bayar'] = $tabCounts['menunggu'];
-        $ringkasHarian['per_status']  = [
-            'menunggu_pembayaran' => $tabCounts['menunggu'],
-            'diproses'            => $tabCounts['diproses'],
-            'siap'                => $tabCounts['siap'],
-            'selesai'             => $tabCounts['selesai'],
-            'batal'               => $tabCounts['batal'],
-        ];
-
-        if ($cari !== '') {
-            $filtered = array_values(array_filter(
-                PemesananModel::daftarAntreanPaginasi($statusFilter, $cari, 1, 100)['items'] ?? [],
-                $cocokTanggal
-            ));
-        } elseif ($statusFilter === 'semua') {
-            $filtered = $semuaTanggal;
-        } else {
-            $filtered = array_values(array_filter($semuaTanggal, static function (array $row) use ($statusFilter): bool {
-                $st = (string) ($row['status_pemesanan'] ?? '');
-                return match ($statusFilter) {
-                    'menunggu' => $st === 'menunggu_pembayaran',
-                    'diproses' => $st === 'diproses' || $st === 'dibayar',
-                    'siap'     => $st === 'siap',
-                    'selesai'  => $st === 'selesai',
-                    'batal'    => $st === 'batal',
-                    default    => true,
-                };
-            }));
-        }
-
-        $total        = count($filtered);
-        $totalHalaman = max(1, (int) ceil($total / $perHalaman));
-        $halamanAktif = min(max(1, $halaman), $totalHalaman);
-        $offset       = ($halamanAktif - 1) * $perHalaman;
-        $items        = $total > 0 ? array_slice($filtered, $offset, $perHalaman) : [];
-        $dari         = $total > 0 && $items !== [] ? ($offset + 1) : 0;
-        $sampai       = $total > 0 && $items !== [] ? ($offset + count($items)) : 0;
+        $paginasi = PemesananModel::daftarAntreanPaginasi(
+            $statusFilter,
+            $cari,
+            $halaman,
+            $perHalaman,
+            $tanggalTarget
+        );
 
         return [
             'ringkas'   => $ringkasHarian,
             'tabCounts' => $tabCounts,
-            'paginasi'  => [
-                'items'         => $items,
-                'total'         => $total,
-                'halaman'       => $halamanAktif,
-                'per_halaman'   => $perHalaman,
-                'total_halaman' => $totalHalaman,
-                'dari'          => $dari,
-                'sampai'        => $sampai,
-            ],
+            'paginasi'  => $paginasi,
         ];
     }
 
