@@ -126,8 +126,8 @@ if ($tglPesananDetail === $hariIniDetailIso) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/pesanan.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/pesanan.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/pesanan.css')) ?>">
 </head>
 <body>
 
@@ -210,7 +210,7 @@ if ($tglPesananDetail === $hariIniDetailIso) {
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
-                    <a href="<?= e(url('kasir-pesanan', ['status' => 'menunggu'])) ?>#antreanSection" class="btn-icon-bell" id="btnBellPending" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
+                    <a href="<?= e(url('kasir-pesanan', ['status' => 'menunggu'])) ?>#antreanSection" class="btn-icon-bell" id="btnBellPending" aria-label="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -257,7 +257,7 @@ if ($tglPesananDetail === $hariIniDetailIso) {
 
                 <!-- Baris Bawah: Komponen Pintasan Tanggal Realtime -->
                 <div class="date-dropdown-wrapper" id="dateDropdownWrapper">
-                    <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" data-live-date="1" aria-expanded="false" title="Pintasan tanggal pesanan">
+                    <button type="button" class="date-badge pesanan-date-filter" id="dateFilterBtn" aria-expanded="false" title="Pintasan tanggal pesanan">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                             <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -406,6 +406,10 @@ if ($tglPesananDetail === $hariIniDetailIso) {
                         if ($varLines === [] && (!empty($opt['raw']) || !empty($item['catatan']))) {
                             $varLines[] = (string) ($opt['raw'] ?? $item['catatan']);
                         }
+                        $catatanItem = trim((string) ($item['catatan_item'] ?? ''));
+                        if ($catatanItem !== '') {
+                            $varLines[] = 'Catatan item: ' . $catatanItem;
+                        }
                         ?>
                         <div class="detail-item-card">
                             <div class="detail-item-top">
@@ -541,7 +545,7 @@ if ($tglPesananDetail === $hariIniDetailIso) {
                             <?php elseif ($statusPemesanan === 'menunggu_pembayaran' && $isQris): ?>
                                 <button type="button" class="btn-detail-primary btn-open-qris-modal" data-order-id="<?= $pid ?>">Cek Status QRIS</button>
                                 <button type="button" class="btn-detail-outline" id="btnOpenCancelModal">Batalkan Pesanan</button>
-                            <?php elseif ($statusPemesanan === 'diproses' || $statusPemesanan === 'dibayar'): ?>
+                            <?php elseif ($statusPemesanan === 'diproses'): ?>
                                 <button type="button" class="btn-detail-primary btn-detail-status" data-order-id="<?= $pid ?>" data-order-nomor="<?= e($orderNumber) ?>" data-aksi="siap">Siap Antar</button>
                                 <button type="button" class="btn-detail-outline btn-open-struk-modal" data-order-id="<?= $pid ?>">Cetak Struk</button>
                             <?php elseif ($statusPemesanan === 'siap'): ?>
@@ -621,11 +625,11 @@ if ($tglPesananDetail === $hariIniDetailIso) {
     </main>
 
     <!-- ==================== MODAL 1: KONFIRMASI PEMBAYARAN TUNAI (TERINTEGRASI DB) ==================== -->
-    <div class="modal-overlay" id="tunaiVerifyModal">
+    <div class="modal-overlay" id="tunaiVerifyModal" role="dialog" aria-modal="true" aria-labelledby="tunaiVerifyModalTitle">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Konfirmasi Pembayaran Tunai</h3>
+                    <h3 class="verify-modal-title" id="tunaiVerifyModalTitle">Konfirmasi Pembayaran Tunai</h3>
                     <p class="verify-modal-subtitle">Periksa ulang total sebelum konfirmasi.</p>
                 </div>
                 <button type="button" class="verify-modal-close" id="btnCloseTunaiModal" aria-label="Tutup">&times;</button>
@@ -718,11 +722,11 @@ if ($tglPesananDetail === $hariIniDetailIso) {
     </div>
 
     <!-- ==================== MODAL 2: VERIFIKASI PEMBAYARAN QRIS (TERINTEGRASI DB) ==================== -->
-    <div class="modal-overlay" id="qrisVerifyModal">
+    <div class="modal-overlay" id="qrisVerifyModal" role="dialog" aria-modal="true" aria-labelledby="qrisVerifyModalTitle">
         <div class="verify-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Verifikasi Pembayaran QRIS</h3>
+                    <h3 class="verify-modal-title" id="qrisVerifyModalTitle">Verifikasi Pembayaran QRIS</h3>
                     <p class="verify-modal-subtitle">Sinkronkan status pembayaran digital pelanggan dari Midtrans.</p>
                 </div>
                 <button type="button" class="verify-modal-close" id="btnCloseQrisModal" aria-label="Tutup">&times;</button>
@@ -799,11 +803,11 @@ if ($tglPesananDetail === $hariIniDetailIso) {
     </div>
 
     <!-- ==================== MODAL 3: CETAK STRUK DAPUR (TANPA HARGA) ==================== -->
-    <div class="modal-overlay" id="strukModal">
+    <div class="modal-overlay" id="strukModal" role="dialog" aria-modal="true" aria-labelledby="strukModalTitle">
         <div class="verify-modal-box struk-modal-box">
             <div class="verify-modal-header">
                 <div>
-                    <h3 class="verify-modal-title">Cetak Struk</h3>
+                    <h3 class="verify-modal-title" id="strukModalTitle">Cetak Struk</h3>
                 </div>
                 <button type="button" class="verify-modal-close" id="btnCloseStrukModal" aria-label="Tutup">&times;</button>
             </div>
@@ -844,7 +848,7 @@ if ($tglPesananDetail === $hariIniDetailIso) {
     </div>
 
     <!-- ==================== MODAL 4: KONFIRMASI AKSI STATUS (SIAP / SELESAI / BATAL) ==================== -->
-    <div class="modal-overlay" id="confirmModal">
+    <div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
         <form class="modal-box" id="confirmModalForm" method="POST" action="<?= e($detailSelfUrl) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="pesanan_id" id="confirmOrderId" value="<?= $pid ?>">
@@ -864,8 +868,8 @@ if ($tglPesananDetail === $hariIniDetailIso) {
         </form>
     </div>
 
-    <script src="<?= e(asset('js/js-kasir/kasir-common.js')) ?>"></script>
-    <script src="<?= e(asset('js/js-kasir/pesanan-detail.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/kasir-common.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/kasir-common.js')) ?>"></script>
+    <script src="<?= e(asset('js/js-kasir/pesanan-detail.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/pesanan-detail.js')) ?>"></script>
 
 </body>
 </html>

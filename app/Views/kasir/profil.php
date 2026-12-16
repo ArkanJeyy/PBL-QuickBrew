@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
 
     <!-- Tailwind CDN dengan prefix tw- -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -126,29 +126,21 @@
                     </a>
                     <div>
                         <h1>Profil Akun</h1>
-                        <p>Kelola informasi pribadi dan keamanan akun Anda.</p>
+                        <p>Kelola informasi profil akun Anda.</p>
                     </div>
                 </div>
             </div>
             <div class="top-header-right">
                 <div class="header-top-row">
-                    <button type="button" class="btn-icon-bell" title="Notifikasi">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                        </svg>
-                        <span class="bell-badge"></span>
-                    </button>
-
                     <!-- Profil Kasir dengan Dropdown -->
                     <div class="profile-dropdown-wrapper" id="profileDropdownWrapper">
                         <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
                             <div class="profile-avatar">
-                                <?= strtoupper(substr($user['nama'] ?? 'J', 0, 1)) ?>
+                                <?= e(strtoupper(function_exists('mb_substr') ? mb_substr((string) ($user['nama'] ?? 'J'), 0, 1) : substr((string) ($user['nama'] ?? 'J'), 0, 1))) ?>
                             </div>
                             <div class="profile-info">
                                 <span class="profile-name"><?= e($user['nama'] ?? 'Jihan Amanda') ?></span>
-                                <span class="profile-role">Kasir - Profil Akun</span>
+                                <span class="profile-role"><?= e(ucfirst((string) ($user['role'] ?? 'kasir'))) ?> - Profil Akun</span>
                             </div>
                             <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 12 15 18 9"></polyline>
@@ -190,23 +182,17 @@
             <!-- Bagian Foto Profil -->
             <div class="profile-photo-row">
                 <div class="profile-avatar-large">
-                    <?= strtoupper(substr($user['nama'] ?? 'J', 0, 1)) ?>
+                    <?= e(strtoupper(function_exists('mb_substr') ? mb_substr((string) ($user['nama'] ?? 'J'), 0, 1) : substr((string) ($user['nama'] ?? 'J'), 0, 1))) ?>
                 </div>
                 <button type="button" class="btn-change-photo">Ubah Foto</button>
             </div>
 
             <!-- Form Edit Profil -->
             <form action="#" method="POST" class="profile-form">
-                <!-- Baris 1: 2 Kolom (Nama Lengkap & No Telepon) -->
-                <div class="profile-form-grid-2">
-                    <div class="form-group-item">
-                        <label for="inputNama" class="profile-field-label">Nama Lengkap</label>
-                        <input type="text" id="inputNama" name="nama" class="profile-field-input" value="<?= e($user['nama'] ?? 'Jihan Amanda') ?>" required>
-                    </div>
-                    <div class="form-group-item">
-                        <label for="inputTelepon" class="profile-field-label">Nomor Telepon</label>
-                        <input type="text" id="inputTelepon" name="telepon" class="profile-field-input" value="0858-0768-4575" placeholder="08xx-xxxx-xxxx">
-                    </div>
+                <!-- Baris 1: Nama Lengkap -->
+                <div class="form-group-item">
+                    <label for="inputNama" class="profile-field-label">Nama Lengkap</label>
+                    <input type="text" id="inputNama" name="nama" class="profile-field-input" value="<?= e($user['nama'] ?? 'Jihan Amanda') ?>" required>
                 </div>
 
                 <!-- Baris 2: Email (Readonly) -->
@@ -228,52 +214,10 @@
             </form>
         </section>
 
-        <!-- ===== Card 2: Pengaturan Password ===== -->
-        <section class="profile-section-card password-card-row">
-            <div class="password-card-info">
-                <h2>Ubah Password</h2>
-                <p>Atur password akun Anda.</p>
-            </div>
-            <button type="button" class="btn-open-password-modal" id="btnOpenPasswordModal">Ganti Password</button>
-        </section>
-
     </main>
 
-    <!-- ==================== MODAL POPUP: UBAH PASSWORD ==================== -->
-    <div class="modal-overlay" id="passwordModalOverlay">
-        <div class="password-modal-box">
-            <div class="password-modal-header">
-                <h3>Ubah Password</h3>
-                <p>Masukkan password saat ini, lalu password baru.</p>
-            </div>
-
-            <form action="#" method="POST" id="formChangePassword">
-                <div class="modal-form-group">
-                    <label for="currentPassword" class="modal-field-label">Password Saat Ini</label>
-                    <input type="password" id="currentPassword" name="current_password" class="modal-field-input" placeholder="••••••" required>
-                </div>
-
-                <div class="modal-form-group">
-                    <label for="newPassword" class="modal-field-label">Password Baru</label>
-                    <input type="password" id="newPassword" name="new_password" class="modal-field-input" placeholder="••••••••" minlength="8" required>
-                    <span class="modal-field-help">Minimal 8 karakter</span>
-                </div>
-
-                <div class="modal-form-group">
-                    <label for="confirmPassword" class="modal-field-label">Konfirmasi Password Baru</label>
-                    <input type="password" id="confirmPassword" name="confirm_password" class="modal-field-input" placeholder="••••••••" minlength="8" required>
-                </div>
-
-                <div class="password-modal-actions">
-                    <button type="button" class="btn-modal-cancel-pill" id="btnCancelPasswordModal">Batal</button>
-                    <button type="button" class="btn-modal-save-pill" id="btnSavePassword">Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Script Interaktif Profil & Modal -->
-    <script src="<?= e(asset('js/js-kasir/profil.js')) ?>"></script>
+    <!-- Script Interaktif Profil -->
+    <script src="<?= e(asset('js/js-kasir/profil.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/profil.js')) ?>"></script>
 
 </body>
 </html>

@@ -33,7 +33,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= htmlspecialchars(asset('css/css-kasir/dashboard.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= e(asset('css/css-kasir/dashboard.css') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/css/css-kasir/dashboard.css')) ?>">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -207,11 +207,11 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                 <div class="profile-dropdown-wrapper tw-relative" id="profileDropdownWrapper">
                     <button type="button" class="profile-card" id="profileDropdownBtn" aria-expanded="false" title="Menu Profil Kasir">
                         <div class="profile-avatar">
-                            <?= strtoupper(substr($user['nama'] ?? $namaKasir, 0, 1)) ?>
+                            <?= e(strtoupper(function_exists('mb_substr') ? mb_substr((string) ($user['nama'] ?? $namaKasir), 0, 1) : substr((string) ($user['nama'] ?? $namaKasir), 0, 1))) ?>
                         </div>
                         <div class="profile-info">
                             <span class="profile-name"><?= e($user['nama'] ?? $namaKasir) ?></span>
-                            <span class="profile-role">Kasir</span>
+                            <span class="profile-role"><?= e(ucfirst((string) ($user['role'] ?? 'kasir'))) ?></span>
                         </div>
                         <svg class="chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8C7E74" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 12 15 18 9"></polyline>
@@ -335,11 +335,17 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
                     $stokMenu = (int) ($item['stok'] ?? $item['stock'] ?? 0);
                     $aktifMenu = filter_var($item['aktif'] ?? $item['active'] ?? true, FILTER_VALIDATE_BOOLEAN);
                     $tersedia = $stokMenu > 0 && $aktifMenu;
-                    $gambarMenu = (string) ($item['gambar'] ?? $item['image'] ?? '');
-                    $namaFileGambar = basename($gambarMenu);
-                    $pathGambar = APP_ROOT . '/public/assets/images/menu/' . $namaFileGambar;
-                    $gambarTersedia = $namaFileGambar !== '' && is_file($pathGambar);
-                    $urlGambar = $gambarTersedia ? asset('images/menu/' . rawurlencode($namaFileGambar)) : '';
+                    $gambarMenu = trim((string) ($item['gambar'] ?? $item['image'] ?? ''));
+                    if (preg_match('#^https?://#i', $gambarMenu)) {
+                        $namaFileGambar = $gambarMenu;
+                        $gambarTersedia = true;
+                        $urlGambar = $gambarMenu;
+                    } else {
+                        $namaFileGambar = basename($gambarMenu);
+                        $pathGambar = APP_ROOT . '/public/assets/images/menu/' . $namaFileGambar;
+                        $gambarTersedia = $namaFileGambar !== '' && $namaFileGambar !== 'logo.png' && is_file($pathGambar);
+                        $urlGambar = $gambarTersedia ? asset('images/menu/' . rawurlencode($namaFileGambar)) : '';
+                    }
                     $deskripsiRaw = trim((string) ($item['deskripsi'] ?? $item['description'] ?? ''));
                     $deskripsiMenu = $deskripsiRaw !== '' ? $deskripsiRaw : 'Belum ada deskripsi.';
                     ?>
@@ -417,7 +423,7 @@ $namaKasir = (string) ($kasirUser['nama'] ?? 'Jihan Amanda');
     </main>
 
     <!-- ==================== POP UP DETAIL MENU (READ-ONLY) ==================== -->
-    <div id="menuDetailModal" class="tw-fixed tw-inset-0 tw-z-50 tw-hidden tw-items-center tw-justify-center tw-p-4 tw-overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="menuDetailModalTitle">
+    <div id="menuDetailModal" class="tw-fixed tw-inset-0 tw-z-[10000] tw-hidden tw-items-center tw-justify-center tw-p-4 tw-overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="menuDetailModalTitle">
         <!-- Backdrop Overlay -->
         <div id="menuDetailModalBackdrop" class="tw-fixed tw-inset-0 tw-bg-black/50 tw-backdrop-blur-sm" aria-hidden="true"></div>
 

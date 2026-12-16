@@ -49,7 +49,7 @@
 
                 <div class="form-group">
                     <label for="username">Username</label>
-                    <input type="text" id="username" name="username" value="<?= e($username ?? '') ?>" placeholder="Masukkan email Anda" maxlength="50" autocomplete="username" required autofocus>
+                    <input type="text" id="username" name="username" value="<?= e($username ?? '') ?>" placeholder="Masukkan username Anda" maxlength="50" autocomplete="username" required autofocus>
                 </div>
 
                 <div class="form-group">
@@ -90,6 +90,6 @@
     </div>
 </div>
 
-<script src="<?= e(asset('js/js-kasir/login.js')) ?>"></script>
+<script src="<?= e(asset('js/js-kasir/login.js') . '?v=' . (int) @filemtime(APP_ROOT . '/public/assets/js/js-kasir/login.js')) ?>"></script>
 </body>
 </html>

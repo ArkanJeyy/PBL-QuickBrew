@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 modalFoto.classList.remove('tw-hidden');
                 modalFotoPlaceholder.classList.add('tw-hidden');
             } else {
-                modalFoto.src = '';
+                modalFoto.removeAttribute('src');
                 modalFoto.alt = '';
                 modalFoto.classList.add('tw-hidden');
                 modalFotoPlaceholder.classList.remove('tw-hidden');
