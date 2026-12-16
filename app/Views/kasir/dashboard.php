@@ -227,7 +227,7 @@ foreach ($itemPerKategori as $idx => $kat) {
             <div class="top-header-right">
                 <!-- Baris Atas: Notifikasi & Akun Kasir (Dropdown) -->
                 <div class="header-top-row">
-                    <a href="<?= e($kasirTabUrl('menunggu', '', 1)) ?>" class="btn-icon-bell" id="btnBellPending" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
+                    <a href="<?= e($kasirTabUrl('menunggu', '', 1)) ?>" class="btn-icon-bell" id="btnBellPending" aria-label="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>" title="<?= $belumBayarCnt > 0 ? e($belumBayarCnt . ' pesanan menunggu pembayaran') : 'Tidak ada pesanan menunggu pembayaran' ?>">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                             <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -457,7 +457,7 @@ foreach ($itemPerKategori as $idx => $kat) {
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
                     </button>
-                    <input type="text" id="searchPesanan" name="q" value="<?= e($cari) ?>" class="search-input" placeholder="Cari ID, meja, atau nama..">
+                    <input type="text" id="searchPesanan" name="q" value="<?= e($cari) ?>" class="search-input" placeholder="Cari ID, meja, atau nama.." aria-label="Cari pesanan berdasarkan ID, meja, atau nama">
                     <?php if ($cari !== ''): ?>
                         <a href="<?= e($kasirTabUrl($statusFilter, '', 1)) ?>" class="search-clear-btn" title="Hapus pencarian" aria-label="Hapus pencarian">&times;</a>
                     <?php endif; ?>
@@ -578,7 +578,7 @@ foreach ($itemPerKategori as $idx => $kat) {
             <div class="bottom-card">
                 <h3 class="bottom-card-title">Pesanan per Jam</h3>
                 <div class="chart-area">
-                    <svg viewBox="0 0 330 135" style="width:100%;height:auto;display:block;overflow:visible;">
+                    <svg id="pesananPerJamSvg" viewBox="0 0 330 135" style="width:100%;height:auto;display:block;overflow:visible;">
                         <!-- Y-axis labels & Horizontal Grid Lines (8 baris: 0 .. yMax) -->
                         <?php for ($g = 0; $g <= 7; $g++): ?>
                             <?php
@@ -694,7 +694,7 @@ foreach ($itemPerKategori as $idx => $kat) {
     ?>
 
     <!-- ==================== MODAL KONFIRMASI AKSI PESANAN (POST + CSRF) ==================== -->
-    <div class="modal-overlay" id="confirmModal">
+    <div class="modal-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
         <form class="modal-box" id="confirmModalForm" method="POST" action="<?= e(url('kasir')) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="pesanan_id" id="confirmOrderId" value="">
@@ -719,7 +719,7 @@ foreach ($itemPerKategori as $idx => $kat) {
     </div>
 
     <!-- ==================== MODAL DETAIL & STRUK PESANAN ==================== -->
-    <div class="modal-overlay" id="detailOrderModal">
+    <div class="modal-overlay" id="detailOrderModal" role="dialog" aria-modal="true" aria-labelledby="detailOrderTitle">
         <div class="modal-box detail-modal-box">
             <div class="detail-modal-header">
                 <div>
