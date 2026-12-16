@@ -14,7 +14,8 @@ body, html {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    padding: 40px 20px;
+    min-height: 100dvh;
+    padding: 20px 20px 120px;
     background: url('../../images/hero.jpg') no-repeat center center;
     background-size: cover;
     position: relative;
@@ -41,7 +42,7 @@ body, html {
 
 .login-header {
     text-align: center;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 }
 
 .brand-header {
@@ -49,7 +50,7 @@ body, html {
     justify-content: center;
     align-items: center;
     gap: 10px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
 }
 
 .brand-icon {
@@ -82,10 +83,10 @@ body, html {
 
 .login-card {
     background-color: #ffffff;
-    padding: 40px 44px 36px 44px;
+    padding: 36px 40px;
     border-radius: 20px;
     width: 100%;
-    max-width: 500px;
+    max-width: 480px;
     box-shadow: 0 16px 40px rgba(90, 61, 43, 0.1), 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
@@ -99,6 +100,22 @@ body, html {
     font-size: 13px;
     text-align: center;
     line-height: 1.4;
+    overflow: hidden;
+    max-height: 120px;
+    transition: opacity 0.3s ease, max-height 0.3s ease, margin-bottom 0.3s ease, padding 0.3s ease, border-width 0.3s ease;
+}
+
+.login-alert-error.is-hiding {
+    opacity: 0;
+    max-height: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+}
+
+.login-alert-error[hidden] {
+    display: none;
 }
 
 .form-group {
@@ -222,6 +239,11 @@ body, html {
     background-color: #483021;
 }
 
+.btn-primary:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
 .divider {
     display: flex;
     align-items: center;
@@ -263,4 +285,16 @@ body, html {
     background-color: #FAF6F2;
     border-color: #C4B7AA;
     color: #2D1A0E;
+}
+
+@media (max-height: 660px) {
+    .login-wrapper {
+        padding: 16px 20px 24px;
+    }
+}
+
+@media (max-width: 480px) {
+    .login-card {
+        padding: 30px 22px 28px;
+    }
 }
