@@ -37,19 +37,19 @@
         </div>
 
         <div class="login-card">
-            <?php if (!empty($error)): ?>
-                <div role="alert" class="login-alert-error">
-                    <?= e($error) ?>
-                </div>
-            <?php endif; ?>
+            <div role="alert" class="login-alert-error" id="loginAlertError"<?= empty($error) ? ' hidden' : '' ?>><?= !empty($error) ? e($error) : '' ?></div>
 
-            <form action="<?= e(url('login')) ?>" method="POST">
+            <form action="<?= e(url('login')) ?>" method="POST"
+                  data-api-login="<?= e(BASE_URL . '/api/auth.php?action=login') ?>"
+                  data-kasir-url="<?= e(url('kasir')) ?>"
+                  data-owner-url="<?= e(url('owner')) ?>"
+                  data-home-url="<?= e(url('home')) ?>">
                 <input type="hidden" name="csrf_token" value="<?= e($csrfToken ?? csrf_token()) ?>">
                 <input type="hidden" name="redirect" value="<?= e($redirect ?? '') ?>">
 
                 <div class="form-group">
                     <label for="username">Username</label>
-                    <input type="text" id="username" name="username" value="<?= e($username ?? '') ?>" placeholder="Masukkan username Anda" maxlength="50" autocomplete="username" required autofocus>
+                    <input type="text" id="username" name="username" value="" placeholder="Masukkan username Anda" maxlength="50" autocomplete="off" required autofocus>
                 </div>
 
                 <div class="form-group">
